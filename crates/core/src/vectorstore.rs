@@ -8,12 +8,6 @@ pub(crate) type PointId = String;
 
 pub(crate) type DenseVector = Vec<f32>;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub(crate) struct SparseVector {
-    pub indices: Vec<u32>,
-    pub values: Vec<f32>,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct Filter {
     pub must: HashMap<String, String>,
@@ -42,7 +36,6 @@ pub(crate) type Payload = serde_json::Value;
 pub struct Point {
     pub id: PointId,
     pub dense: Option<DenseVector>,
-    pub sparse: Option<SparseVector>,
     pub payload: Payload,
 }
 

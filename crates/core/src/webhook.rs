@@ -103,21 +103,14 @@ pub(crate) fn insert_webhook_event(
                 "UPDATE webhook_events SET processing_state = 'pending',
                      processing_error = NULL, attempts = 0, received_at = ?2
                    WHERE id = ?1",
-                params![
-                    id,
-                    chrono::Utc::now()
-                        .format("%Y-%m-%dT%H:%M:%S%.3fZ")
-                        .to_string()
-                ],
+                params![id, crate::timefmt::iso_millis(jiff::Timestamp::now())],
             )?;
             return Ok((id, false));
         }
         return Ok((id, true));
     }
 
-    let now = chrono::Utc::now()
-        .format("%Y-%m-%dT%H:%M:%S%.3fZ")
-        .to_string();
+    let now = crate::timefmt::iso_millis(jiff::Timestamp::now());
     conn.execute(
         "INSERT INTO webhook_events (event_id, event_hash, event_type, received_at, payload, processing_state)
          VALUES (?1, ?2, ?3, ?4, ?5, 'pending')",
@@ -142,8 +135,8 @@ pub(crate) fn set_webhook_event_state(
 pub(crate) fn recover_stale_webhook_events(conn: &Connection) -> Result<usize> {
     const LEASE_MINUTES: i64 = 15;
     const MAX_STALE_ATTEMPTS: i64 = 5;
-    let cutoff = (chrono::Utc::now() - chrono::Duration::minutes(LEASE_MINUTES))
-        .format("%Y-%m-%dT%H:%M:%S%.3fZ")
+    let cutoff = (crate::timefmt::minutes_before(jiff::Timestamp::now(), LEASE_MINUTES))
+        .strftime("%Y-%m-%dT%H:%M:%S%.3fZ")
         .to_string();
     let stranded: Vec<i64> = crate::db::query_rows(
         conn,

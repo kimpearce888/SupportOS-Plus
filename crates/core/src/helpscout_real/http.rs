@@ -163,9 +163,11 @@ impl RealHelpScoutProvider {
             };
         }
         let expires_soon = match row.expires_at.as_deref() {
-            Some(exp) => match chrono::DateTime::parse_from_rfc3339(exp) {
-                Ok(t) => t.timestamp() < chrono::Utc::now().timestamp() + TOKEN_EXPIRY_MARGIN_SECS,
-                Err(_) => true,
+            Some(exp) => match crate::timefmt::parse_rfc3339(exp) {
+                Some(t) => {
+                    t.as_second() < jiff::Timestamp::now().as_second() + TOKEN_EXPIRY_MARGIN_SECS
+                }
+                None => true,
             },
             None => true,
         };
@@ -264,8 +266,8 @@ impl RealHelpScoutProvider {
         scope: Option<&str>,
     ) -> Result<()> {
         let expires_at =
-            chrono::Utc::now() + chrono::Duration::seconds(expires_in.unwrap_or(172_800));
-        let expires_iso = expires_at.to_rfc3339();
+            crate::timefmt::seconds_after(jiff::Timestamp::now(), expires_in.unwrap_or(172_800));
+        let expires_iso = crate::timefmt::rfc3339(expires_at);
         let conn = self.conn_lock();
         ensure_account_row(&conn);
         crate::settings::set_secret(&conn, SECRET_OAUTH_ACCESS, access_token.as_bytes())?;

@@ -139,7 +139,9 @@ fn record_outcome(
 }
 
 fn datetime_now() -> String {
-    chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string()
+    jiff::Timestamp::now()
+        .strftime("%Y-%m-%d %H:%M:%S")
+        .to_string()
 }
 
 pub(super) fn ensure_recipient_updated_at(conn: &Connection) -> Result<()> {

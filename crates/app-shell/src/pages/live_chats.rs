@@ -10,9 +10,9 @@ const LIST_COL_W: f32 = 340.0;
 const SCROLL_H: f32 = 360.0;
 
 fn compact_chat_time(iso: &str) -> String {
-    chrono::DateTime::parse_from_rfc3339(iso)
-        .map(|dt| dt.format("%Y-%m-%d %H:%M").to_string())
-        .unwrap_or_else(|_| {
+    spp_core::timefmt::parse_rfc3339(iso)
+        .map(|dt| dt.strftime("%Y-%m-%d %H:%M").to_string())
+        .unwrap_or_else(|| {
             let mut out = iso.replacen('T', " ", 1);
             out.truncate(out.len().min(16));
             out
@@ -34,6 +34,7 @@ pub struct LiveChatsPage {
     draft: String,
     notice: Option<String>,
     detail_cache: Option<ChatDetailCache>,
+    refresh_asked_at: Option<(String, std::time::Instant)>,
 }
 
 struct ChatDetailCache {
@@ -44,6 +45,7 @@ struct ChatDetailCache {
 }
 
 const DETAIL_TTL: std::time::Duration = std::time::Duration::from_secs(1);
+const REFRESH_COOLDOWN: std::time::Duration = std::time::Duration::from_secs(10);
 
 impl LiveChatsPage {
     #[must_use]
@@ -55,6 +57,7 @@ impl LiveChatsPage {
             draft: String::new(),
             notice: None,
             detail_cache: None,
+            refresh_asked_at: None,
         }
     }
 
@@ -154,8 +157,10 @@ impl LiveChatsPage {
                 ui,
                 Icon::Send,
                 "No live chats yet",
-                "Chats appear here in real time once the webhook relay is connected \
-                 in Settings → Help Scout.",
+                "Live chats arrive here by webhook only: Help Scout exposes no list \
+                 endpoint for chats, so chats that started before the relay was \
+                 connected are not backfilled. New chats appear in real time once \
+                 the webhook relay is connected in Settings → Help Scout.",
                 Icon::Sliders,
                 "Open Settings",
             ) {
@@ -169,7 +174,7 @@ impl LiveChatsPage {
                 .horizontal(|ui| {
                     ui.vertical(|ui| {
                         ui.set_width(LIST_COL_W);
-                        self.chat_list_ui(ui, &visible);
+                        self.chat_list_ui(ui, db, &visible);
                     });
                     ui.add_space(design::scale::space::PAD_CARD);
                     ui.vertical(|ui| self.chat_detail_or_hint_ui(ui, db, &model))
@@ -181,7 +186,7 @@ impl LiveChatsPage {
             }
         } else {
             ui.vertical(|ui| {
-                self.chat_list_ui(ui, &visible);
+                self.chat_list_ui(ui, db, &visible);
                 ui.add_space(design::scale::space::SP2);
             });
             if let Some(request) = ui
@@ -202,7 +207,7 @@ impl LiveChatsPage {
         None
     }
 
-    fn chat_list_ui(&mut self, ui: &mut egui::Ui, visible: &[MirrorChat]) {
+    fn chat_list_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, visible: &[MirrorChat]) {
         design::section_title(ui, "Chats");
         let t = design::tokens(ui);
         egui::Frame::new()
@@ -217,13 +222,13 @@ impl LiveChatsPage {
                     .auto_shrink([false; 2])
                     .show(ui, |ui| {
                         for chat in visible {
-                            self.chat_row_ui(ui, chat);
+                            self.chat_row_ui(ui, db, chat);
                         }
                     });
             });
     }
 
-    fn chat_row_ui(&mut self, ui: &mut egui::Ui, chat: &MirrorChat) {
+    fn chat_row_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, chat: &MirrorChat) {
         let selected = self.selected.as_deref() == Some(chat.chat_id.as_str());
         let title = chat
             .customer_name
@@ -317,8 +322,38 @@ impl LiveChatsPage {
         ui.painter()
             .galley(preview_pos, preview_galley, t.muted_foreground);
 
+        let resp = resp.on_hover_text(
+            "open the chat — selecting it also asks Help Scout for anything the \
+             webhook has not delivered yet",
+        );
         if resp.clicked() {
             self.select_chat(&chat.chat_id);
+            self.refresh_from_platform(db, &chat.chat_id);
+        }
+    }
+
+    fn refresh_from_platform(&mut self, db: &DbHandle, chat_id: &str) {
+        let connected = self
+            .model
+            .as_ref()
+            .is_some_and(|model| model.me_remote_id.is_some());
+        let cooling_down = self
+            .refresh_asked_at
+            .as_ref()
+            .is_some_and(|(asked_chat, asked_at)| {
+                asked_chat == chat_id && asked_at.elapsed() < REFRESH_COOLDOWN
+            });
+        if !connected || cooling_down {
+            return;
+        }
+        let payload = serde_json::json!({ "chatId": chat_id }).to_string();
+        match db.with_write(|conn| {
+            spp_core::jobs::enqueue_on(conn, "sync", "refresh_chat", &payload, 1, 2)
+        }) {
+            Ok(_) => {
+                self.refresh_asked_at = Some((chat_id.to_owned(), std::time::Instant::now()));
+            }
+            Err(e) => self.notice = Some(format!("could not queue a platform refresh: {e}")),
         }
     }
 
@@ -594,6 +629,7 @@ fn message_card_ui(ui: &mut egui::Ui, message: &MirrorMessage) {
     let (role, role_label, fallback): (MessageRole, Option<String>, &str) =
         match message.direction.as_str() {
             "agent" => (MessageRole::Agent, None, "you"),
+            "note" => (MessageRole::Agent, Some("internal note".to_string()), "you"),
             "customer" => (MessageRole::Customer, None, "visitor"),
             other => (MessageRole::Customer, Some(other.to_string()), other),
         };
@@ -926,6 +962,78 @@ mod tests {
         assert_eq!(
             page.notice.as_deref(),
             Some("this chat is not in the mirror (yet)")
+        );
+    }
+
+    fn queued_refreshes(db: &DbHandle) -> Vec<String> {
+        db.with_read(|conn| {
+            conn.prepare(
+                "SELECT payload FROM jobs
+                  WHERE type = 'refresh_chat' AND status = 'queued' ORDER BY id",
+            )
+            .expect("prepare")
+            .query_map([], |row| row.get::<_, String>(0))
+            .expect("queued refreshes")
+            .map(|row| row.expect("payload"))
+            .collect()
+        })
+    }
+
+    #[test]
+    fn selecting_a_chat_queues_one_platform_refresh_per_cooldown() {
+        let db = fixture(vec![]);
+        db.with_write(|conn| {
+            conn.execute(
+                "INSERT INTO accounts (remote_id, plan, raw_json, last_seen_at)
+                 VALUES (9, 'owner', '{}', datetime('now'))",
+                [],
+            )
+            .expect("seed the connected user");
+            ingest(
+                conn,
+                serde_json::json!({
+                    "id": "chat-1", "mailboxId": 3, "state": "open",
+                    "customer": {"id": 7, "first": "Kim", "last": "One"}
+                }),
+                "beacon.chat.created",
+            );
+        });
+        let mut page = LiveChatsPage::new();
+        page.reload(&db);
+
+        page.refresh_from_platform(&db, "chat-1");
+        page.refresh_from_platform(&db, "chat-1");
+        let queued = queued_refreshes(&db);
+        assert_eq!(
+            queued.len(),
+            1,
+            "a second request inside the cooldown queues nothing"
+        );
+        let payload: serde_json::Value = serde_json::from_str(&queued[0]).expect("json payload");
+        assert_eq!(payload["chatId"], "chat-1");
+        assert!(page.notice.is_none(), "a queued refresh stays quiet");
+
+        page.refresh_from_platform(&db, "ghost-chat");
+        assert_eq!(queued_refreshes(&db).len(), 2, "the cooldown is per chat");
+    }
+
+    #[test]
+    fn no_platform_refresh_is_queued_without_a_connected_account() {
+        let db = fixture(vec![]);
+        db.with_write(|conn| {
+            ingest(
+                conn,
+                serde_json::json!({"id": "chat-1", "mailboxId": 3, "state": "open"}),
+                "beacon.chat.created",
+            );
+        });
+        let mut page = LiveChatsPage::new();
+        page.reload(&db);
+
+        page.refresh_from_platform(&db, "chat-1");
+        assert!(
+            queued_refreshes(&db).is_empty(),
+            "without a connected account there is nothing to ask"
         );
     }
 }

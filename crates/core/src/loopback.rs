@@ -1,7 +1,7 @@
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::time::Duration;
 
 use rusqlite::Connection;
@@ -12,15 +12,179 @@ use crate::helpscout_real::HsCredentials;
 use crate::provider_handle::ProviderHandle;
 use crate::webhook_handler::{self, WebhookProcessResult};
 
-static BOUND_PORT: OnceLock<u16> = OnceLock::new();
+static REQUESTED_PORT: AtomicU16 = AtomicU16::new(0);
+static BOUND_PORT: AtomicU16 = AtomicU16::new(0);
+
+const RETRY_INTERVAL: Duration = Duration::from_secs(2);
+const RETRY_TICK: Duration = Duration::from_millis(50);
 
 #[must_use]
 pub fn bound_port() -> Option<u16> {
-    BOUND_PORT.get().copied()
+    known_port(BOUND_PORT.load(Ordering::SeqCst))
 }
 
-pub fn record_bound_port(port: u16) {
-    let _ = BOUND_PORT.set(port);
+#[must_use]
+pub fn requested_port() -> Option<u16> {
+    known_port(REQUESTED_PORT.load(Ordering::SeqCst))
+}
+
+pub fn record_listener_ports(requested: u16, bound: u16) {
+    REQUESTED_PORT.store(requested, Ordering::SeqCst);
+    BOUND_PORT.store(bound, Ordering::SeqCst);
+}
+
+fn known_port(port: u16) -> Option<u16> {
+    (port != 0).then_some(port)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CallbackRoute {
+    Serving { port: u16 },
+    ListenerDown { retrying_port: Option<u16> },
+    WrongPort { redirect_port: u16, bound_port: u16 },
+}
+
+#[must_use]
+pub fn callback_route(
+    redirect_uri: &str,
+    bound: Option<u16>,
+    retrying_port: Option<u16>,
+) -> CallbackRoute {
+    let Some(bound_port) = bound else {
+        return CallbackRoute::ListenerDown { retrying_port };
+    };
+    match port_from_redirect_uri(redirect_uri) {
+        Some(redirect_port) if redirect_port != bound_port => CallbackRoute::WrongPort {
+            redirect_port,
+            bound_port,
+        },
+        _ => CallbackRoute::Serving { port: bound_port },
+    }
+}
+
+pub struct LoopbackListener {
+    server: Arc<std::sync::Mutex<Option<LoopbackServer>>>,
+    stop: Arc<AtomicBool>,
+    retry: Option<std::thread::JoinHandle<()>>,
+}
+
+impl LoopbackListener {
+    pub fn start(db: DbHandle, handle: Arc<ProviderHandle>, requested: u16) -> Self {
+        let mut listener = Self {
+            server: Arc::new(std::sync::Mutex::new(None)),
+            stop: Arc::new(AtomicBool::new(false)),
+            retry: None,
+        };
+        match LoopbackServer::start(db.clone(), Arc::clone(&handle), requested) {
+            Ok(bound) => publish(&listener.server, requested, bound),
+            Err(error) if requested > 0 => {
+                record_listener_ports(requested, 0);
+                tracing::error!(
+                    port = requested,
+                    error = %error,
+                    "loopback listener could not bind its configured port (another program \
+                     is using it): webhook ingress and the OAuth callback stay unavailable \
+                     and SupportOS+ keeps retrying that port"
+                );
+                listener.retry = spawn_retry(
+                    db,
+                    handle,
+                    requested,
+                    Arc::clone(&listener.server),
+                    Arc::clone(&listener.stop),
+                );
+                if listener.retry.is_none() {
+                    record_listener_ports(0, 0);
+                }
+            }
+            Err(error) => {
+                record_listener_ports(0, 0);
+                tracing::error!(error = %error, "loopback listener could not be started");
+            }
+        }
+        listener
+    }
+
+    #[must_use]
+    pub fn port(&self) -> Option<u16> {
+        self.server
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .as_ref()
+            .map(LoopbackServer::port)
+    }
+
+    pub fn stop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(retry) = self.retry.take() {
+            let _ = retry.join();
+        }
+        drop(
+            self.server
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .take(),
+        );
+    }
+}
+
+impl Drop for LoopbackListener {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+fn publish(
+    server: &std::sync::Mutex<Option<LoopbackServer>>,
+    requested: u16,
+    bound: LoopbackServer,
+) {
+    record_listener_ports(requested, bound.port());
+    tracing::info!(
+        port = bound.port(),
+        base_url = bound.base_url(),
+        "loopback listener ready (POST /webhook, GET /oauth/callback)"
+    );
+    *server
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(bound);
+}
+
+fn spawn_retry(
+    db: DbHandle,
+    handle: Arc<ProviderHandle>,
+    requested: u16,
+    server: Arc<std::sync::Mutex<Option<LoopbackServer>>>,
+    stop: Arc<AtomicBool>,
+) -> Option<std::thread::JoinHandle<()>> {
+    let spawned = std::thread::Builder::new()
+        .name("spp-loopback-retry".to_string())
+        .spawn(move || {
+            let mut next_attempt = std::time::Instant::now();
+            while !stop.load(Ordering::SeqCst) {
+                if std::time::Instant::now() >= next_attempt {
+                    match LoopbackServer::start(db.clone(), Arc::clone(&handle), requested) {
+                        Ok(bound) => {
+                            publish(&server, requested, bound);
+                            return;
+                        }
+                        Err(_) => next_attempt = std::time::Instant::now() + RETRY_INTERVAL,
+                    }
+                }
+                std::thread::sleep(RETRY_TICK);
+            }
+        });
+    match spawned {
+        Ok(thread) => Some(thread),
+        Err(error) => {
+            tracing::error!(
+                error = %error,
+                "loopback listener retry thread could not be started: restart SupportOS+ \
+                 once the configured port is free"
+            );
+            None
+        }
+    }
 }
 
 const MAX_HEADER_BYTES: usize = 16 * 1024;
@@ -1050,6 +1214,124 @@ mod tests {
         let closed_port = probe.local_addr().expect("addr").port();
         drop(probe);
         assert!(!listener_answers(closed_port), "a closed port must fail");
+    }
+
+    static LISTENER_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn free_port() -> u16 {
+        let probe = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("probe");
+        let port = probe.local_addr().expect("addr").port();
+        drop(probe);
+        port
+    }
+
+    fn wait_for_port(listener: &LoopbackListener) -> Option<u16> {
+        let deadline = std::time::Instant::now() + Duration::from_secs(20);
+        let mut port = listener.port();
+        while port.is_none() && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(50));
+            port = listener.port();
+        }
+        port
+    }
+
+    #[test]
+    fn callback_route_follows_the_redirect_uri_and_the_bound_port() {
+        assert_eq!(
+            callback_route("http://localhost:3000/oauth/callback", Some(3000), None),
+            CallbackRoute::Serving { port: 3000 }
+        );
+        assert_eq!(
+            callback_route("http://localhost:3000/oauth/callback", Some(43123), None),
+            CallbackRoute::WrongPort {
+                redirect_port: 3000,
+                bound_port: 43123
+            }
+        );
+        assert_eq!(
+            callback_route("http://localhost:3000/oauth/callback", None, Some(3000)),
+            CallbackRoute::ListenerDown {
+                retrying_port: Some(3000)
+            }
+        );
+        assert_eq!(
+            callback_route("http://localhost:3000/oauth/callback", None, None),
+            CallbackRoute::ListenerDown {
+                retrying_port: None
+            }
+        );
+        assert_eq!(
+            callback_route("https://example.com/oauth/callback", Some(43123), None),
+            CallbackRoute::Serving { port: 43123 },
+            "a redirect off this machine does not depend on the listener port"
+        );
+    }
+
+    #[test]
+    fn a_free_requested_port_is_bound_and_published() {
+        let _serial = LISTENER_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let port = free_port();
+        let mut listener = LoopbackListener::start(
+            fixture_db(),
+            Arc::new(crate::provider_handle::ProviderHandle::new_empty()),
+            port,
+        );
+
+        assert_eq!(listener.port(), Some(port));
+        assert_eq!(requested_port(), Some(port));
+        assert_eq!(bound_port(), Some(port));
+        assert!(listener_answers(port), "the configured port must answer");
+
+        listener.stop();
+        record_listener_ports(0, 0);
+        assert!(!listener_answers(port), "stop() must close the listener");
+    }
+
+    #[test]
+    fn a_busy_requested_port_is_retried_never_replaced_by_a_random_one() {
+        let _serial = LISTENER_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let squatter = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("squatter");
+        let port = squatter.local_addr().expect("addr").port();
+        let mut listener = LoopbackListener::start(
+            fixture_db(),
+            Arc::new(crate::provider_handle::ProviderHandle::new_empty()),
+            port,
+        );
+
+        assert_eq!(
+            listener.port(),
+            None,
+            "a busy configured port must not be swapped for a random one"
+        );
+        assert_eq!(bound_port(), None);
+        assert_eq!(requested_port(), Some(port));
+        assert_eq!(
+            callback_route(
+                &format!("http://localhost:{port}/oauth/callback"),
+                bound_port(),
+                requested_port()
+            ),
+            CallbackRoute::ListenerDown {
+                retrying_port: Some(port)
+            }
+        );
+
+        drop(squatter);
+        assert_eq!(
+            wait_for_port(&listener),
+            Some(port),
+            "the listener must bind the configured port once it is free"
+        );
+        assert_eq!(bound_port(), Some(port));
+        assert!(listener_answers(port));
+
+        listener.stop();
+        record_listener_ports(0, 0);
+        assert!(!listener_answers(port));
     }
 
     mod batch28_oauth_tests {

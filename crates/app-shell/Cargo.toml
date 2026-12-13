@@ -16,14 +16,15 @@ name = "supportos-plus"
 path = "src/main.rs"
 
 [features]
-default = []
+default = ["sandbox"]
 ui-screenshot = ["eframe/glow", "eframe/__screenshot"]
 kittest-ui = ["supportos-plus-core/kittest-ui"]
+sandbox = ["supportos-plus-core/sandbox"]
 
 [dependencies]
 eframe.workspace = true
 supportos-plus-core.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 libc = "0.2"
 tokio.workspace = true
 tracing.workspace = true

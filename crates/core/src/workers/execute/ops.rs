@@ -88,7 +88,7 @@ impl WorkerManager {
         ) -> crate::error::Result<usize>,
     ) {
         let conn = self.db.long_op_guard();
-        let n = embed(&conn, self.qdrant.as_deref()).unwrap_or(0);
+        let n = embed(&conn, self.vector_index.as_deref()).unwrap_or(0);
         tracing::debug!(operation = kind, embedded = n, "embedding pass");
         if crate::embeddings::pass_hit_cap(n)
             && !crate::jobs::has_pending(&conn, "embeddings", kind).unwrap_or(false)
@@ -648,6 +648,61 @@ impl WorkerManager {
                     None,
                     "send_chat_message",
                 ));
+                Ok(())
+            }
+            Err(e) => {
+                let terminal = matches!(
+                    &e,
+                    Error::Other(b)
+                        if b.downcast_ref::<crate::helpscout_real::HsApiError>()
+                            .is_some_and(|hs| hs.status_code == 400 || hs.status_code == 404)
+                );
+                if terminal {
+                    let msg = e.to_string();
+                    let conn = self.lock();
+                    jobs::fail(&conn, job_id, &msg, false)?;
+                    return Ok(());
+                }
+                Err(e)
+            }
+        }
+    }
+
+    pub(super) async fn run_refresh_chat_job(&self, job_id: i64, chat_id: &str) -> Result<()> {
+        if self.provider.kind() != "real" {
+            let conn = self.lock();
+            jobs::fail(
+                &conn,
+                job_id,
+                "a live chat refresh needs a connected Help Scout account",
+                false,
+            )?;
+            return Ok(());
+        }
+        match self.provider.get_chat(chat_id).await {
+            Ok(Some(chat)) => {
+                {
+                    let conn = self.lock();
+                    crate::chats::store_fetched_chat(&conn, &chat)?;
+                }
+                tracing::info!(
+                    operation = "refresh_chat",
+                    chat_id,
+                    "chat refreshed from the platform"
+                );
+                use crate::events::ServerEvent;
+                self.bus.emit(&ServerEvent::conversation_updated(
+                    None,
+                    None,
+                    None,
+                    None,
+                    "refresh_chat",
+                ));
+                Ok(())
+            }
+            Ok(None) => {
+                let conn = self.lock();
+                jobs::fail(&conn, job_id, "the platform no longer has this chat", false)?;
                 Ok(())
             }
             Err(e) => {

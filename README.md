@@ -94,20 +94,23 @@ Environment variables (`HELPSCOUT_CLIENT_ID`, `HELPSCOUT_CLIENT_SECRET`,
 `HELPSCOUT_WEBHOOK_SECRET`, `HELPSCOUT_DOCS_API_KEY`,
 `HELPSCOUT_REDIRECT_URI`) still work and override the stored values per
 field — useful for CI and headless setups. If the callback listener cannot
-bind its port (another program is using it), the connect button says so
-instead of leaving a dead browser tab.
+bind its port (another program is using it), SupportOS+ never silently moves
+to a random port: it logs the failure, keeps retrying the configured port,
+and *Settings → Help Scout* shows a persistent error and disables the
+browser authorization flow until the listener answers on the port of the
+redirect URI.
 
 The remaining environment knobs (audit §4: none of these were documented
 before):
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `SPP_LOOPBACK_PORT` | redirect-URI port (`3000`) | Pin the localhost OAuth/webhook listener port — register the SAME port in the Help Scout app's redirect URI. Unset: the port from the redirect URI is used, and only as a last fallback (or when it is busy) the OS assigns a free one |
+| `SPP_LOOPBACK_PORT` | redirect-URI port (`3000`) | Pin the localhost OAuth/webhook listener port — register the SAME port in the Help Scout app's redirect URI. Unset: the port from the redirect URI is used. If that port is busy SupportOS+ keeps retrying it (webhooks and the OAuth callback stay off, and Settings → Help Scout says so); it never falls back to a random port, and the browser flow is disabled whenever the listener port differs from the redirect URI's port |
 | `LOG_LEVEL` | `info` | tracing filter level |
 | `LMSTUDIO_BASE_URL` | `http://127.0.0.1:1234` | Local LLM server (copilot, embeddings) |
 | `LMSTUDIO_CHAT_MODEL` / `LMSTUDIO_EMBEDDING_MODEL` | server default | Model overrides |
 | `LMSTUDIO_TIMEOUT_MS` / `LMSTUDIO_CONCURRENCY` | `120000` / `2` | Request budget |
-| `QDRANT_URL` / `QDRANT_ENABLED` | *no effect* | Legacy names from the removed external vector store — the vector index is built into the app (sqlite-vec) and toggled by the `qdrant_enabled` setting (Settings → Vector index), not by these variables |
+| `QDRANT_URL` / `QDRANT_ENABLED` | *no effect* | Legacy names from the removed external vector store. The app does not read them: the vector index is built in (sqlite-vec) and switched by the `vector_index_enabled` setting (Settings → Vector index). Databases that still hold the older `qdrant_enabled` row have it renamed once at startup |
 | `SYNC_INTERVAL_MINUTES` | `1` | Incremental-sync quiet ceiling |
 | `SYNC_API_CONCURRENCY` | `2` | Parallel Help Scout requests during sync |
 
@@ -128,7 +131,10 @@ see USER_MANUAL §6.6) forwards a public https URL to the loopback
 listener, which the webhook health system then registers; without one,
 fast polling plus everywhere-refresh is the honest real-time design —
 polling-only, and beacon chats/satisfaction ratings, which have no list
-endpoint to pull, simply do not arrive.)
+endpoint to pull, do not arrive on their own. The Live Chats page says so
+in its empty state; a chat that is already in the mirror is refreshed by
+id — selecting it fetches the chat from Help Scout and merges any events
+the webhook has not delivered.)
 
 **The Copilot** (new in 1.3.0): open the spark icon on any conversation
 and the panel reads the entire thread *locally* — no configuration, no
@@ -202,14 +208,14 @@ Settings, Support Graph, Sync Health, Diagnostics, Live Chats.
   and wake the render loop on demand.
 - **sqlite-vec vector index (decision D4).** The chunk count sits far below the
   100k gate, so dense vectors live in a `vec0` SQLite table behind the
-  `VectorStore` trait — the store stays swappable, and there is no embedded
-  qdrant engine to compile or babysit.
+  `VectorStore` trait — the store stays swappable, and there is no external
+  vector-database server to run or babysit.
 - **Loopback listener.** A minimal `127.0.0.1` HTTP listener serves exactly two
   routes: `POST /webhook` (Help Scout event ingress, HMAC-SHA1 verified) and
   `GET /oauth/callback` (single-use state, code exchange) — the only inbound
   network surface of the desktop app.
 - **SQLite everywhere.** `rusqlite` (bundled) for tickets, conversations and docs;
-  business-minutes SLA math with full IANA timezone parity (`chrono-tz`).
+  business-minutes SLA math with full IANA timezone parity (`jiff`).
 - **One crypto module.** All encrypted artifacts (`.sosync` sync bundles, settings
   exports) share `core::crypto`: scrypt key derivation + AES-256-GCM sealing,
   written once and tested.
@@ -217,9 +223,11 @@ Settings, Support Graph, Sync Health, Diagnostics, Live Chats.
   via `reqwest` with SSE streaming — pointed at `localhost` services only.
 - **Hardened input handling.** `ammonia` HTML sanitization, bounded NFA regex
   (no ReDoS surface), SSRF-guarded URL parsing for connectors, and a
-  Landlock + seccomp sandbox around pdf/docx parsing — compiled into the
-  shipped packages (kernels without Landlock degrade to seccomp-only,
-  logged).
+  Landlock + seccomp sandbox around pdf/docx parsing — a default feature of
+  the app (`cargo run`, `cargo xtask dev`, the tests and the shipped packages
+  all parse inside it). Kernels without Landlock degrade to seccomp-only,
+  logged. The only unsandboxed build is an explicit
+  `--no-default-features`, and it logs a warning on the first parse.
 - **Small release binaries.** LTO + `opt-level = "s"` + stripped symbols.
 
 ## Building from source
@@ -238,6 +246,12 @@ cargo xtask package   # AppImage → target/appimage/SupportOS-Plus-x86_64.AppIm
 cargo xtask deb       # .deb     → target/deb/supportos-plus_<version>_amd64.deb
 cargo test            # unit tests (crypto round-trips, HMAC vectors, SLA math, page models)
 ```
+
+The `sandbox` feature (Landlock + seccomp around pdf/docx parsing) is on by
+default for the app. It needs Linux: a build that requests it on another
+system stops with a compile error that names the opt-out. Opting out is an
+explicit decision — `cargo run -p supportos-plus-app-shell --no-default-features`
+— and such a build logs one warning when it first parses a document.
 
 `cargo xtask` works because `.cargo/config.toml` aliases it to
 `cargo run --locked -p supportos-plus-xtask --` (audit §4: the README

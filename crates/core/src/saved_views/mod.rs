@@ -3,11 +3,8 @@ use rusqlite::Connection;
 use crate::error::Result;
 
 fn iso_utc(ts_ms: i64) -> String {
-    use chrono::TimeZone;
-    chrono::Utc
-        .timestamp_millis_opt(ts_ms)
-        .single()
-        .map(|t| t.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string())
+    crate::timefmt::from_millisecond(ts_ms)
+        .map(crate::timefmt::iso_millis)
         .unwrap_or_default()
 }
 

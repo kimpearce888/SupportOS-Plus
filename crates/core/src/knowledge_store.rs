@@ -574,18 +574,15 @@ pub fn freshness_report(conn: &Connection) -> Value {
 }
 
 fn days_since(stamp: &str) -> Option<i64> {
-    let naive =
-        chrono::NaiveDateTime::parse_from_str(stamp.trim_end_matches('Z'), "%Y-%m-%d %H:%M:%S")
-            .ok()
-            .or_else(|| {
-                chrono::NaiveDateTime::parse_from_str(
-                    stamp.trim_end_matches('Z'),
-                    "%Y-%m-%dT%H:%M:%S%.f",
-                )
+    let naive = jiff::civil::DateTime::strptime("%Y-%m-%d %H:%M:%S", stamp.trim_end_matches('Z'))
+        .ok()
+        .or_else(|| {
+            jiff::civil::DateTime::strptime("%Y-%m-%dT%H:%M:%S%.f", stamp.trim_end_matches('Z'))
                 .ok()
-            })?;
-    let delta = chrono::Utc::now().naive_utc() - naive;
-    Some(delta.num_days())
+        })
+        .and_then(crate::timefmt::civil_utc_ms)?;
+    let delta_secs = (jiff::Timestamp::now().as_millisecond() - naive).div_euclid(1000);
+    Some(delta_secs / 86_400)
 }
 
 #[must_use]
@@ -820,9 +817,25 @@ fn sandbox_parse(
     }
     #[cfg(not(all(target_os = "linux", feature = "sandbox")))]
     {
-        let _ = label;
+        warn_unsandboxed_parse(label);
         parse(&raw)
     }
+}
+
+pub fn parse_sandbox_enabled() -> bool {
+    cfg!(all(target_os = "linux", feature = "sandbox"))
+}
+
+#[cfg(not(all(target_os = "linux", feature = "sandbox")))]
+fn warn_unsandboxed_parse(label: &'static str) {
+    static WARNED: std::sync::Once = std::sync::Once::new();
+    WARNED.call_once(|| {
+        tracing::warn!(
+            format = label,
+            "pdf/docx files are parsed outside the sandbox: this build was compiled \
+             without the `sandbox` feature"
+        );
+    });
 }
 
 fn parse_pdf_text(raw: &[u8]) -> Result<String> {
@@ -1266,6 +1279,18 @@ mod tests {
                 .contains("PDF parsing is unavailable or failed"),
             "{err}"
         );
+    }
+
+    #[cfg(all(target_os = "linux", feature = "sandbox"))]
+    #[test]
+    fn sandbox_feature_builds_report_a_sandboxed_parse() {
+        assert!(parse_sandbox_enabled());
+    }
+
+    #[cfg(all(target_os = "linux", not(feature = "sandbox")))]
+    #[test]
+    fn builds_without_the_sandbox_feature_report_an_unsandboxed_parse() {
+        assert!(!parse_sandbox_enabled());
     }
 }
 

@@ -15,38 +15,10 @@ pub(crate) fn search_conversations(
         "c.deleted_at IS NULL".to_string(),
         "c.merged_into_conversation_id IS NULL".to_string(),
     ];
-    let mut args: Vec<Box<dyn ToSql>> = Vec::new();
+    let conversation_filter = conversation_filter_sql(filters, 1);
+    where_sql.extend(conversation_filter.predicates);
+    let mut args: Vec<Box<dyn ToSql>> = conversation_filter.args;
 
-    if status_applies(filters) {
-        let idx = args.len() + 1;
-        where_sql.push(format!("c.status = ?{idx}"));
-        args.push(Box::new(filters.status.clone().unwrap_or_default()));
-    }
-    if let Some(mailbox) = filters.mailbox_id.filter(|v| *v != 0) {
-        let idx = args.len() + 1;
-        where_sql.push(format!("c.mailbox_local_id = ?{idx}"));
-        args.push(Box::new(mailbox));
-    }
-    if let Some(tag) = filters.tag.clone().filter(|t| !t.is_empty()) {
-        let idx = args.len() + 1;
-        where_sql.push(format!(
-            "EXISTS (SELECT 1 FROM conversation_tags ct JOIN tags t ON t.id = ct.tag_id \
-             WHERE ct.conversation_id = c.id AND t.name = ?{idx} COLLATE NOCASE)"
-        ));
-        args.push(Box::new(tag));
-    }
-    if let Some(days) = filters.since_days.filter(|v| *v != 0) {
-        let idx = args.len() + 1;
-        where_sql.push(format!(
-            "julianday(c.created_at) >= julianday('now', '-' || ?{idx} || ' days')"
-        ));
-        args.push(Box::new(days));
-    }
-    if let Some(assignee) = filters.assignee_id.filter(|v| *v != 0) {
-        let idx = args.len() + 1;
-        where_sql.push(format!("c.assignee_local_id = ?{idx}"));
-        args.push(Box::new(assignee));
-    }
     let trimmed = query.trim();
     if !trimmed.is_empty()
         && trimmed.chars().all(|c| c.is_ascii_digit())
@@ -160,6 +132,51 @@ fn recent_conversations(conn: &Connection, limit: i64) -> Result<Vec<SearchHit>>
 
 fn status_applies(f: &SearchFilters) -> bool {
     matches!(f.status.as_deref(), Some(s) if !s.is_empty() && s != "all")
+}
+
+pub(crate) struct ConversationFilterSql {
+    pub predicates: Vec<String>,
+    pub args: Vec<Box<dyn ToSql>>,
+}
+
+pub(crate) fn conversation_filter_sql(
+    filters: &SearchFilters,
+    first_param: usize,
+) -> ConversationFilterSql {
+    let mut predicates: Vec<String> = Vec::new();
+    let mut args: Vec<Box<dyn ToSql>> = Vec::new();
+
+    if status_applies(filters) {
+        let idx = args.len() + first_param;
+        predicates.push(format!("c.status = ?{idx}"));
+        args.push(Box::new(filters.status.clone().unwrap_or_default()));
+    }
+    if let Some(mailbox) = filters.mailbox_id.filter(|v| *v != 0) {
+        let idx = args.len() + first_param;
+        predicates.push(format!("c.mailbox_local_id = ?{idx}"));
+        args.push(Box::new(mailbox));
+    }
+    if let Some(tag) = filters.tag.clone().filter(|t| !t.is_empty()) {
+        let idx = args.len() + first_param;
+        predicates.push(format!(
+            "EXISTS (SELECT 1 FROM conversation_tags ct JOIN tags t ON t.id = ct.tag_id \
+             WHERE ct.conversation_id = c.id AND t.name = ?{idx} COLLATE NOCASE)"
+        ));
+        args.push(Box::new(tag));
+    }
+    if let Some(days) = filters.since_days.filter(|v| *v != 0) {
+        let idx = args.len() + first_param;
+        predicates.push(format!(
+            "julianday(c.created_at) >= julianday('now', '-' || ?{idx} || ' days')"
+        ));
+        args.push(Box::new(days));
+    }
+    if let Some(assignee) = filters.assignee_id.filter(|v| *v != 0) {
+        let idx = args.len() + first_param;
+        predicates.push(format!("c.assignee_local_id = ?{idx}"));
+        args.push(Box::new(assignee));
+    }
+    ConversationFilterSql { predicates, args }
 }
 
 fn has_filters(f: &SearchFilters) -> bool {

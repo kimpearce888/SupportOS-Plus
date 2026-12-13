@@ -286,6 +286,11 @@ const BOOT_STEPS: &[BootStep] = &[
         label: "m063_drop_orphan_tables",
         apply: crate::migrations::cleanup::apply_m063_drop_orphan_tables,
     },
+    BootStep {
+        version: 55,
+        label: "m064_vector_index_setting_key",
+        apply: crate::settings::apply_m064_vector_index_setting_key,
+    },
 ];
 
 fn apply_boot_steps(conn: &mut Connection, steps: &[BootStep]) -> Result<()> {

@@ -11,7 +11,7 @@ fn install_key() {
     let path = std::env::temp_dir().join(format!(
         "spp-hscreds-key-{}-{}",
         std::process::id(),
-        chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        jiff::Timestamp::now().as_nanosecond()
     ));
     let _ = std::fs::remove_file(&path);
     crate::settings::init_master_key(&path).expect("master key");

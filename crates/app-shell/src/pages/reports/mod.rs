@@ -63,7 +63,7 @@ pub struct ReportsPage {
 
     tab: Tab,
     days: i64,
-    today: Option<chrono::DateTime<chrono::Utc>>,
+    today: Option<jiff::Timestamp>,
     overview: Option<DashboardData>,
     sla: Option<SlaReport>,
     why_contacting: Vec<serde_json::Value>,
@@ -224,7 +224,7 @@ impl ReportsPage {
     fn reload(&mut self, db: &DbHandle) {
         self.b_mailboxes = db.with_read(crate::pages::dashboard::mailboxes);
         self.b_assignees = db.with_read(crate::pages::inbox::assignable_users);
-        let now = self.today.unwrap_or_else(chrono::Utc::now);
+        let now = self.today.unwrap_or_else(jiff::Timestamp::now);
         let from = spp_core::business_hours::iso_days_ago_at(self.days, now);
         let to = spp_core::business_hours::now_iso_millis_at(now);
         let (overview, sla, why, questions, radar, quality, quality_rows) = db.with_read(|conn| {
@@ -791,10 +791,10 @@ impl ReportsPage {
             {
                 let start = spp_core::business_hours::iso_days_ago_at(
                     self.days,
-                    self.today.unwrap_or_else(chrono::Utc::now),
+                    self.today.unwrap_or_else(jiff::Timestamp::now),
                 );
                 let end = spp_core::business_hours::now_iso_millis_at(
-                    self.today.unwrap_or_else(chrono::Utc::now),
+                    self.today.unwrap_or_else(jiff::Timestamp::now),
                 );
                 let payload = serde_json::json!({
                     "key": spp_core::reports_api::REPORTS[self.hs_pick].key,
@@ -1018,7 +1018,9 @@ impl Default for ReportsPage {
 }
 
 impl ReportsPage {
-    pub fn pin_today(&mut self, today: chrono::DateTime<chrono::Utc>) {
+    #[cfg(feature = "kittest-ui")]
+    #[doc(hidden)]
+    pub fn pin_today(&mut self, today: jiff::Timestamp) {
         self.today = Some(today);
         self.b_from = spp_core::business_hours::iso_days_ago_at(30, today)
             .get(..10)

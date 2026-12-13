@@ -313,7 +313,9 @@ fn begin_oauth_succeeds_against_a_live_listener() {
             spp_core::helpscout_real::RealHelpScoutProvider::new(db.clone(), creds.clone()),
         )),
     ));
+    spp_core::loopback::record_listener_ports(0, server.port());
     page.begin_oauth_at(&db, &creds, &redirect_uri);
+    spp_core::loopback::record_listener_ports(0, 0);
 
     let url = page.authorize_url.clone().expect("authorization URL");
     assert!(
@@ -331,11 +333,20 @@ fn begin_oauth_succeeds_against_a_live_listener() {
         .unwrap_or(0)
     });
     assert_eq!(states, 1, "one single-use state backs the URL");
+    let state = url.split("state=").nth(1).unwrap_or_default().to_string();
+    let recorded = db.with_read(|conn| {
+        spp_core::oauth_state::redirect_uri_for(conn, &state).expect("redirect lookup")
+    });
+    assert_eq!(
+        recorded.as_deref(),
+        Some(redirect_uri.as_str()),
+        "the recorded redirect is the registered one, never a rewritten port"
+    );
     server.stop();
 }
 
 #[test]
-fn begin_oauth_rewrites_the_recorded_uri_to_the_bound_port() {
+fn begin_oauth_refuses_when_the_listener_is_not_on_the_redirect_port() {
     let db = fixture(Vec::new());
     let mut server = spp_core::loopback::LoopbackServer::start(
         db.clone(),
@@ -360,18 +371,119 @@ fn begin_oauth_rewrites_the_recorded_uri_to_the_bound_port() {
     let mut page = SettingsPage::new();
     page.begin_oauth_on(&db, &creds, redirect_uri, Some(bound));
 
-    let url = page.authorize_url.clone().expect("authorization URL");
-    assert!(page.error.is_none(), "{:?}", page.error);
-    let state = url.split("state=").nth(1).unwrap_or_default().to_string();
-    let recorded = db.with_read(|conn| {
-        spp_core::oauth_state::redirect_uri_for(conn, &state).expect("redirect lookup")
+    assert!(
+        page.authorize_url.is_none(),
+        "a callback that cannot reach the listener must not open a browser flow"
+    );
+    let error = page.error.clone().unwrap_or_default();
+    assert!(
+        error.contains(":3000") && error.contains(&format!(":{bound}")),
+        "the refusal names both ports: {error}"
+    );
+    assert!(
+        error.contains("disabled"),
+        "the refusal says the browser flow is disabled: {error}"
+    );
+    let states: i64 = db.with_read(|conn| {
+        conn.query_row("SELECT COUNT(*) FROM oauth_states", [], |r| r.get(0))
+            .unwrap_or(0)
     });
     assert_eq!(
-        recorded.as_deref(),
-        Some(format!("http://localhost:{bound}/oauth/callback").as_str()),
-        "the recorded URI must be rewritten to the bound port"
+        states, 0,
+        "no state is issued for a callback that cannot arrive"
     );
     server.stop();
+}
+
+#[test]
+fn begin_oauth_refuses_when_the_listener_is_down() {
+    let db = fixture(Vec::new());
+    let creds = spp_core::helpscout_real::HsCredentials {
+        client_id: "cid-live".into(),
+        client_secret: "secret-live".into(),
+        redirect_uri: "http://localhost:3000/oauth/callback".into(),
+        ..Default::default()
+    };
+
+    let mut page = SettingsPage::new();
+    page.begin_oauth_on(&db, &creds, &creds.redirect_uri, None);
+
+    assert!(page.authorize_url.is_none());
+    let error = page.error.clone().unwrap_or_default();
+    assert!(
+        error.contains("loopback listener NOT running"),
+        "the listener-down refusal is explicit: {error}"
+    );
+}
+
+#[test]
+fn callback_gate_explains_every_blocked_route() {
+    use spp_core::loopback::CallbackRoute;
+
+    assert_eq!(
+        super::oauth::callback_gate(CallbackRoute::Serving { port: 3000 }),
+        Ok(3000)
+    );
+
+    let down = super::oauth::callback_gate(CallbackRoute::ListenerDown {
+        retrying_port: None,
+    })
+    .expect_err("a down listener blocks the browser flow");
+    assert_eq!(
+        down,
+        "loopback listener NOT running — webhook ingress and the OAuth \
+         callback are unavailable; check the startup log for the bind error"
+    );
+
+    let retrying = super::oauth::callback_gate(CallbackRoute::ListenerDown {
+        retrying_port: Some(3000),
+    })
+    .expect_err("a listener still retrying its port blocks the browser flow");
+    assert!(
+        retrying.contains(":3000") && retrying.contains("keeps retrying"),
+        "the retrying state names the port and the retry: {retrying}"
+    );
+
+    let misrouted = super::oauth::callback_gate(CallbackRoute::WrongPort {
+        redirect_port: 3000,
+        bound_port: 43123,
+    })
+    .expect_err("a listener on another port blocks the browser flow");
+    for expected in [":3000", ":43123", "SPP_LOOPBACK_PORT", "disabled"] {
+        assert!(
+            misrouted.contains(expected),
+            "the misroute refusal must mention {expected}: {misrouted}"
+        );
+    }
+}
+
+#[test]
+fn callback_route_follows_the_redirect_uri_and_the_bound_port() {
+    use spp_core::loopback::CallbackRoute;
+    use spp_core::loopback::callback_route;
+
+    assert_eq!(
+        callback_route("http://localhost:3000/oauth/callback", Some(3000), None),
+        CallbackRoute::Serving { port: 3000 }
+    );
+    assert_eq!(
+        callback_route("http://localhost:3000/oauth/callback", Some(43123), None),
+        CallbackRoute::WrongPort {
+            redirect_port: 3000,
+            bound_port: 43123
+        }
+    );
+    assert_eq!(
+        callback_route("http://localhost:3000/oauth/callback", None, Some(3000)),
+        CallbackRoute::ListenerDown {
+            retrying_port: Some(3000)
+        }
+    );
+    assert_eq!(
+        callback_route("https://example.com/oauth/callback", Some(43123), None),
+        CallbackRoute::Serving { port: 43123 },
+        "a redirect off this machine does not depend on the listener port"
+    );
 }
 
 #[test]

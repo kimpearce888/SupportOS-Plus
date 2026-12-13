@@ -10,6 +10,8 @@ use crate::vectorstore::{CollectionInfo, Filter, Point, PointId, ScoredPoint, Ve
 
 pub(crate) const VECTOR_COLLECTION: &str = "supportos_vectors";
 
+pub(crate) const ENTITY_TYPE_KEY: &str = "entity_type";
+
 const POINT_ID_STRIDE: i64 = 1_000_000_000;
 
 #[must_use]
@@ -387,20 +389,40 @@ impl VectorStore for SqliteVecStore {
         if self.dim_for(collection)?.is_none() || query.is_empty() || top_k == 0 {
             return Ok(Vec::new());
         }
+        let family = filter.and_then(|f| f.must.get(ENTITY_TYPE_KEY));
         let overfetch = top_k.saturating_mul(8).max(top_k);
+        let k = i64::try_from(overfetch).unwrap_or(i64::MAX);
+        let table = vec_table_for(collection);
         let raw: Vec<(i64, f32)> = {
             let conn = self.conn.lock().unwrap_or_else(|p| p.into_inner());
-            let mut stmt = conn.prepare(&format!(
-                "SELECT point_id, distance FROM {} WHERE embedding MATCH ?1 AND k = ?2",
-                vec_table_for(collection)
-            ))?;
-            stmt.query_map(
-                params![
-                    vec_to_blob(query),
-                    i64::try_from(overfetch).unwrap_or(i64::MAX)
-                ],
-                |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f32>(1)?)),
-            )?
+            let (sql, args): (String, Vec<Box<dyn rusqlite::ToSql>>) = match family {
+                Some(family) => (
+                    format!(
+                        "SELECT point_id, distance FROM {table}
+                          WHERE point_id IN (SELECT point_id FROM vec_payload
+                                              WHERE collection = ?1 AND entity_type = ?2)
+                            AND embedding MATCH ?3 AND k = ?4"
+                    ),
+                    vec![
+                        Box::new(collection.to_string()),
+                        Box::new(family.clone()),
+                        Box::new(vec_to_blob(query)),
+                        Box::new(k),
+                    ],
+                ),
+                None => (
+                    format!(
+                        "SELECT point_id, distance FROM {table}
+                          WHERE embedding MATCH ?1 AND k = ?2"
+                    ),
+                    vec![Box::new(vec_to_blob(query)), Box::new(k)],
+                ),
+            };
+            let arg_refs: Vec<&dyn rusqlite::ToSql> = args.iter().map(Box::as_ref).collect();
+            let mut stmt = conn.prepare(&sql)?;
+            stmt.query_map(arg_refs.as_slice(), |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, f32>(1)?))
+            })?
             .filter_map(|row| row.ok())
             .collect()
         };
@@ -577,7 +599,6 @@ impl VectorIndex {
             let point = Point {
                 id: p.id.to_string(),
                 dense: Some(p.vector.clone()),
-                sparse: None,
                 payload: p.payload.clone(),
             };
             if store.upsert(VECTOR_COLLECTION, point).is_err() {
@@ -587,11 +608,17 @@ impl VectorIndex {
         true
     }
 
-    pub fn search(&self, vector: &[f32], limit: usize) -> Vec<SearchHit> {
+    pub fn search_family(&self, vector: &[f32], entity_type: &str, limit: usize) -> Vec<SearchHit> {
         let Some(store) = self.store_handle() else {
             return Vec::new();
         };
-        match store.search_dense(VECTOR_COLLECTION, vector, None, limit) {
+        let filter = Filter {
+            must: std::collections::HashMap::from([(
+                ENTITY_TYPE_KEY.to_string(),
+                entity_type.to_string(),
+            )]),
+        };
+        match store.search_dense(VECTOR_COLLECTION, vector, Some(&filter), limit) {
             Ok(hits) => hits
                 .into_iter()
                 .filter_map(|h| {
@@ -642,7 +669,6 @@ mod tests {
         Point {
             id: id.to_string(),
             dense: Some(vector),
-            sparse: None,
             payload: serde_json::json!({
                 "entity_type": entity_type,
                 "entity_id": entity_id,
@@ -762,6 +788,55 @@ mod tests {
     }
 
     #[test]
+    fn family_filter_narrows_the_knn_query_before_ranking() {
+        let (_dir, _scratch, store) = seeded_store("family-filter", 2);
+        for i in 0..60_i64 {
+            let angle = 0.001 * i as f64;
+            store
+                .upsert(
+                    VECTOR_COLLECTION,
+                    point(
+                        1 + i,
+                        vec![angle.cos() as f32, angle.sin() as f32],
+                        "knowledge_chunk",
+                        i,
+                    ),
+                )
+                .expect("upsert knowledge");
+        }
+        store
+            .upsert(
+                VECTOR_COLLECTION,
+                point(2_000_000_001, vec![0.9, 0.1], "conversation_chunk", 7),
+            )
+            .expect("upsert conversation");
+
+        let conversation_only = Filter {
+            must: std::collections::HashMap::from([(
+                ENTITY_TYPE_KEY.to_string(),
+                "conversation_chunk".to_string(),
+            )]),
+        };
+        let hits = store
+            .search_dense(VECTOR_COLLECTION, &[1.0, 0.0], Some(&conversation_only), 1)
+            .expect("family search");
+        assert_eq!(
+            hits.len(),
+            1,
+            "the small family is not starved by the larger one: {hits:?}"
+        );
+        assert_eq!(hits[0].id, "2000000001");
+
+        let unfiltered = store
+            .search_dense(VECTOR_COLLECTION, &[1.0, 0.0], None, 1)
+            .expect("unfiltered search");
+        assert_eq!(
+            unfiltered[0].id, "1",
+            "the nearest point is a knowledge chunk"
+        );
+    }
+
+    #[test]
     fn facade_disabled_and_enabled_states() {
         let dir = temp_data_dir("facade");
         let index = VectorIndex::new(&dir, false);
@@ -769,7 +844,11 @@ mod tests {
         let health = index.health();
         assert!(!health.connected);
         assert!(health.error.is_some());
-        assert!(index.search(&[1.0, 0.0], 5).is_empty());
+        assert!(
+            index
+                .search_family(&[1.0, 0.0], "knowledge_chunk", 5)
+                .is_empty()
+        );
         assert!(!index.upsert(&[VectorPoint {
             id: 1,
             vector: vec![1.0, 0.0],
@@ -807,9 +886,12 @@ mod tests {
         assert_eq!(count_payload_rows(&dir, "knowledge_chunk"), 1);
         assert_eq!(count_payload_rows(&dir, "docs_chunk"), 1);
 
-        let hits = index.search(&[1.0, 0.0], 2);
-        assert_eq!(hits.len(), 2);
-        assert_eq!(hits[0].id, 1);
+        let knowledge = index.search_family(&[1.0, 0.0], "knowledge_chunk", 2);
+        assert_eq!(knowledge.len(), 1);
+        assert_eq!(knowledge[0].id, 1);
+        let docs = index.search_family(&[1.0, 0.0], "docs_chunk", 2);
+        assert_eq!(docs.len(), 1);
+        assert_eq!(docs[0].id, 2);
 
         assert!(index.drop_collection());
         assert_eq!(index.try_point_count().expect("count"), None);

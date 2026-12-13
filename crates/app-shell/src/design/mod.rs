@@ -1482,6 +1482,8 @@ pub fn status_line(ui: &mut egui::Ui, ok: bool, text: &str) {
     );
 }
 
+#[cfg(feature = "kittest-ui")]
+#[doc(hidden)]
 pub fn quirk(ui: &mut egui::Ui, text: &str) {
     let t = tokens(ui);
     egui::Frame::new()

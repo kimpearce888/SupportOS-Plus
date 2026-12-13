@@ -1008,23 +1008,27 @@ pub fn run_builder_report(
     let mut comparison_rows: Option<Vec<ReportBuilderRow>> = None;
     let mut comparison_range: Option<ReportDateRange> = None;
     if config.comparison == ReportComparison::PreviousPeriod {
-        let from_date = chrono::NaiveDate::parse_from_str(&config.date_from, "%Y-%m-%d")
+        let from_date = jiff::civil::Date::strptime("%Y-%m-%d", &config.date_from)
             .map_err(|_| "Invalid time value".to_string())?;
-        let to_date = chrono::NaiveDate::parse_from_str(&config.date_to, "%Y-%m-%d")
+        let to_date = jiff::civil::Date::strptime("%Y-%m-%d", &config.date_to)
             .map_err(|_| "Invalid time value".to_string())?;
-        let days = ((to_date - from_date).num_days() + 1).max(1);
-        let prev_to = from_date - chrono::Duration::days(1);
-        let prev_from = from_date - chrono::Duration::days(days);
+        let days = ((to_date - from_date).get_days() + 1).max(1);
+        let prev_to = from_date
+            .checked_sub(jiff::Span::new().try_days(1).unwrap_or_default())
+            .unwrap_or(from_date);
+        let prev_from = from_date
+            .checked_sub(jiff::Span::new().try_days(days).unwrap_or_default())
+            .unwrap_or(from_date);
         comparison_range = Some(ReportDateRange {
-            date_from: prev_from.format("%Y-%m-%d").to_string(),
-            date_to: prev_to.format("%Y-%m-%d").to_string(),
+            date_from: prev_from.strftime("%Y-%m-%d").to_string(),
+            date_to: prev_to.strftime("%Y-%m-%d").to_string(),
         });
         comparison_rows = Some(execute_builder_query(
             conn,
             config,
             &spec,
-            &prev_from.format("%Y-%m-%d").to_string(),
-            &prev_to.format("%Y-%m-%d").to_string(),
+            &prev_from.strftime("%Y-%m-%d").to_string(),
+            &prev_to.strftime("%Y-%m-%d").to_string(),
         )?);
     }
 
@@ -1092,9 +1096,7 @@ pub fn save_report(
         "INSERT INTO report_definitions (name, config) VALUES (?1, ?2)",
         params![name, config_json],
     )?;
-    let now = chrono::Utc::now()
-        .format("%Y-%m-%dT%H:%M:%S%.3fZ")
-        .to_string();
+    let now = crate::timefmt::iso_millis(jiff::Timestamp::now());
     Ok(SavedReport {
         id: conn.last_insert_rowid(),
         name: name.to_string(),
@@ -1489,8 +1491,8 @@ pub fn happiness_overview(conn: &Connection, days: i64) -> serde_json::Value {
     let days = days.clamp(1, 365);
     let since = format!(
         "{}",
-        (chrono::Utc::now() - chrono::Duration::try_days(days).unwrap_or_default())
-            .format("%Y-%m-%dT%H:%M:%S%.3fZ")
+        (crate::timefmt::days_before(jiff::Timestamp::now(), days))
+            .strftime("%Y-%m-%dT%H:%M:%S%.3fZ")
     );
     let count = |rating: &str| {
         conn.query_row(
@@ -1564,9 +1566,7 @@ mod p1_tests {
             [],
         )
         .expect("conversation");
-        let now = chrono::Utc::now()
-            .format("%Y-%m-%dT%H:%M:%S%.3fZ")
-            .to_string();
+        let now = crate::timefmt::iso_millis(jiff::Timestamp::now());
         conn.execute(
             "INSERT INTO ratings (remote_id, conversation_id, rating, comments, remote_created_at)
              VALUES (801, 1, 'great', 'Fast help', ?1),
@@ -1856,10 +1856,13 @@ mod audp2_tests {
         )
         .expect("conversation");
         let conv = c.last_insert_rowid();
+        let created_at = (crate::timefmt::days_before(jiff::Timestamp::now(), 1))
+            .strftime("%Y-%m-%dT%H:%M:%S%.3fZ")
+            .to_string();
         c.execute(
             "INSERT INTO ratings (conversation_id, customer_local_id, rating, comments, remote_created_at)
-             VALUES (?1, NULL, 'great', 'loved it', '2026-11-10T10:00:00.000Z')",
-            rusqlite::params![conv],
+             VALUES (?1, NULL, 'great', 'loved it', ?2)",
+            rusqlite::params![conv, created_at],
         )
         .expect("rating");
 

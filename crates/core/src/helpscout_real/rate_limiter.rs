@@ -14,7 +14,7 @@ impl Default for RateLimitState {
             limit_per_minute: 150,
             remaining: None,
             retry_after_sec: None,
-            updated_at: chrono::Utc::now().to_rfc3339(),
+            updated_at: crate::timefmt::rfc3339(jiff::Timestamp::now()),
         }
     }
 }
@@ -94,7 +94,7 @@ impl HsRateLimiter {
         retry_after: Option<i64>,
         is_write: bool,
     ) {
-        let now_ms = chrono::Utc::now().timestamp_millis();
+        let now_ms = jiff::Timestamp::now().as_millisecond();
         {
             let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
             if let Some(l) = limit {
@@ -108,7 +108,7 @@ impl HsRateLimiter {
             } else {
                 None
             };
-            state.updated_at = chrono::Utc::now().to_rfc3339();
+            state.updated_at = crate::timefmt::rfc3339(jiff::Timestamp::now());
             self.persist(&state);
         }
         let mut sends = self
@@ -126,12 +126,12 @@ impl HsRateLimiter {
         let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
         state.retry_after_sec = Some(retry_after_sec.unwrap_or(30));
         state.remaining = Some(0);
-        state.updated_at = chrono::Utc::now().to_rfc3339();
+        state.updated_at = crate::timefmt::rfc3339(jiff::Timestamp::now());
         self.persist(&state);
     }
 
     pub fn snapshot(&self) -> Value {
-        let now_ms = chrono::Utc::now().timestamp_millis();
+        let now_ms = jiff::Timestamp::now().as_millisecond();
         let state = self.state.lock().unwrap_or_else(|p| p.into_inner()).clone();
         let mut sends = self
             .send_timestamps
@@ -150,12 +150,12 @@ impl HsRateLimiter {
 
 impl QueueRateLimiter for HsRateLimiter {
     fn wait_time_ms(&self, _is_write: bool) -> i64 {
-        let now_ms = chrono::Utc::now().timestamp_millis();
+        let now_ms = jiff::Timestamp::now().as_millisecond();
         let state = self.state.lock().unwrap_or_else(|p| p.into_inner());
         if let (Some(retry), Some(0)) = (state.retry_after_sec, state.remaining)
-            && let Ok(updated) = chrono::DateTime::parse_from_rfc3339(&state.updated_at)
+            && let Some(updated) = crate::timefmt::parse_rfc3339(&state.updated_at)
         {
-            let reset_at = updated.timestamp_millis() + retry * 1000;
+            let reset_at = updated.as_millisecond() + retry * 1000;
             if reset_at > now_ms {
                 return reset_at - now_ms + 250;
             }

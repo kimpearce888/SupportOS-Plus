@@ -126,13 +126,8 @@ pub fn list_backups(backups_dir: &Path) -> Vec<Value> {
         let created_at = modified
             .duration_since(std::time::UNIX_EPOCH)
             .ok()
-            .and_then(|d| {
-                chrono::DateTime::<chrono::Utc>::from_timestamp(
-                    d.as_secs() as i64,
-                    d.subsec_nanos(),
-                )
-            })
-            .map(|t| t.to_rfc3339_opts(chrono::SecondsFormat::Millis, true))
+            .and_then(|d| jiff::Timestamp::new(d.as_secs() as i64, d.subsec_nanos() as i32).ok())
+            .map(crate::timefmt::iso_millis)
             .unwrap_or_default();
         let verified = cached_verify(&entry.path());
         out.push((
@@ -270,7 +265,7 @@ fn try_export_json(conn: &Connection, backups_dir: &Path) -> Result<Value> {
     fs::create_dir_all(backups_dir)?;
     let target = backups_dir.join(format!(
         "supportos-export-{}.json",
-        chrono::Utc::now().timestamp_millis()
+        jiff::Timestamp::now().as_millisecond()
     ));
     let mut data = serde_json::Map::new();
     for table in [
@@ -372,7 +367,7 @@ fn try_export_csv(conn: &Connection, backups_dir: &Path) -> Result<Value> {
     fs::create_dir_all(backups_dir)?;
     let target = backups_dir.join(format!(
         "supportos-conversations-{}.csv",
-        chrono::Utc::now().timestamp_millis()
+        jiff::Timestamp::now().as_millisecond()
     ));
     let conv_has_deleted_at: bool = {
         let count: i64 = conn

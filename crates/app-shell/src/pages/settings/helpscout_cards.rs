@@ -8,21 +8,20 @@ impl SettingsPage {
             ui.spinner();
             return;
         };
-        match spp_core::loopback::bound_port() {
-            Some(port) => design::hint_text(
+        let bound = spp_core::loopback::bound_port();
+        let retrying_port = spp_core::loopback::requested_port().filter(|_| bound.is_none());
+        let route = spp_core::loopback::callback_route(&status.redirect_uri, bound, retrying_port);
+        match super::oauth::callback_gate(route) {
+            Ok(port) => design::hint_text(
                 ui,
                 &format!(
                     "loopback listener answering on :{port} (webhook ingress + OAuth callback)"
                 ),
             ),
-            None => design::error_text(
-                ui,
-                "loopback listener NOT running — webhook ingress and the OAuth \
-                 callback are unavailable; check the startup log for the bind error",
-            ),
+            Err(problem) => design::error_text(ui, &problem),
         }
         ui.add_space(4.0);
-        self.hs_connection_card_ui(ui, db, &status);
+        self.hs_connection_card_ui(ui, db, &status, route);
         ui.add_space(10.0);
 
         self.connection_doctor_ui(ui);
@@ -42,6 +41,7 @@ impl SettingsPage {
         ui: &mut egui::Ui,
         db: &DbHandle,
         status: &HelpScoutStatus,
+        route: spp_core::loopback::CallbackRoute,
     ) {
         design::card_titled_wide(
             ui,
@@ -137,13 +137,25 @@ impl SettingsPage {
                                  recommended default.",
                             );
                             ui.add_space(4.0);
-                            if design::button(
-                                ui,
-                                "Open the Authorization Page in the Browser",
-                                ButtonVariant::Outline,
-                            )
-                            .clicked()
-                            {
+                            let blocked = super::oauth::callback_gate(route).err();
+                            let pressed = ui
+                                .scope(|ui| {
+                                    if blocked.is_some() {
+                                        ui.disable();
+                                        ui.multiply_opacity(0.5);
+                                    }
+                                    design::button(
+                                        ui,
+                                        "Open the Authorization Page in the Browser",
+                                        ButtonVariant::Outline,
+                                    )
+                                })
+                                .inner
+                                .clicked();
+                            if let Some(problem) = blocked {
+                                ui.add_space(4.0);
+                                design::error_text(ui, &problem);
+                            } else if pressed {
                                 self.begin_oauth(db);
                             }
                         },

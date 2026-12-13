@@ -1262,19 +1262,19 @@ pub(crate) struct QaAiOutcome {
     pub error: Option<String>,
 }
 
-fn parse_stamp(s: &str) -> Option<chrono::DateTime<chrono::Utc>> {
-    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(s) {
-        return Some(dt.with_timezone(&chrono::Utc));
+fn parse_stamp(s: &str) -> Option<jiff::Timestamp> {
+    if let Some(ts) = crate::timefmt::parse_rfc3339(s) {
+        return Some(ts);
     }
-    chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S")
+    jiff::civil::DateTime::strptime("%Y-%m-%d %H:%M:%S", s)
         .ok()
-        .map(|naive| naive.and_utc())
+        .and_then(|naive| jiff::tz::Offset::UTC.to_timestamp(naive).ok())
 }
 
 fn minutes_between(later: &str, earlier: &str) -> Option<i64> {
     let l = parse_stamp(later)?;
     let e = parse_stamp(earlier)?;
-    let minutes = (l - e).num_milliseconds() as f64 / 60_000.0;
+    let minutes = (l.as_millisecond() - e.as_millisecond()) as f64 / 60_000.0;
     let rounded = minutes.round() as i64;
     (rounded >= 0).then_some(rounded)
 }

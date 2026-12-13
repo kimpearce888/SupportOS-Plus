@@ -1,5 +1,6 @@
-use chrono::{Datelike, NaiveDate, NaiveDateTime, TimeZone, Timelike, Utc};
-use chrono_tz::Tz;
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
+use jiff::{Span, Timestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
@@ -41,43 +42,47 @@ impl SlaVerdict {}
 
 #[must_use]
 pub fn is_valid_timezone(timezone: &str) -> bool {
-    timezone.parse::<Tz>().is_ok()
+    TimeZone::get(timezone).is_ok()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct WallParts {
-    y: i32,
-    mo: u32,
-    d: u32,
+    y: i16,
+    mo: i8,
+    d: i8,
     mi: i64,
     dow: u8,
 }
 
-fn parts_in_zone(ts_ms: i64, tz: &Tz) -> Option<WallParts> {
-    let utc = Utc.timestamp_millis_opt(ts_ms).single()?;
-    let local = utc.with_timezone(tz);
+fn parts_in_zone(ts_ms: i64, tz: &TimeZone) -> Option<WallParts> {
+    let utc = crate::timefmt::from_millisecond(ts_ms)?;
+    let local = tz.to_datetime(utc);
     Some(WallParts {
         y: local.year(),
         mo: local.month(),
         d: local.day(),
         mi: i64::from(local.hour()) * 60 + i64::from(local.minute()),
-        dow: local.weekday().num_days_from_sunday() as u8,
+        dow: local.weekday().to_sunday_zero_offset() as u8,
     })
 }
 
-fn naive_utc_ms(y: i32, mo: u32, d: u32, minute: i64) -> Option<i64> {
-    let midnight = NaiveDate::from_ymd_opt(y, mo, d)?.and_hms_opt(0, 0, 0)?;
-    let dt = midnight + chrono::Duration::minutes(minute);
-    Some(dt.and_utc().timestamp_millis())
+fn naive_utc_ms(y: i16, mo: i8, d: i8, minute: i64) -> Option<i64> {
+    let midnight = Date::new(y, mo, d)
+        .ok()?
+        .to_datetime(jiff::civil::time(0, 0, 0, 0));
+    let dt = midnight
+        .checked_add(Span::new().try_minutes(minute).ok()?)
+        .ok()?;
+    crate::timefmt::civil_utc_ms(dt)
 }
 
-fn offset_minutes_at(ts_ms: i64, tz: &Tz) -> Option<f64> {
+fn offset_minutes_at(ts_ms: i64, tz: &TimeZone) -> Option<f64> {
     let p = parts_in_zone(ts_ms, tz)?;
     let as_utc = naive_utc_ms(p.y, p.mo, p.d, p.mi)?;
     Some((as_utc - ts_ms) as f64 / 60_000.0)
 }
 
-fn instant_for_wall(y: i32, mo: u32, d: u32, minute: i64, tz: &Tz) -> Option<i64> {
+fn instant_for_wall(y: i16, mo: i8, d: i8, minute: i64, tz: &TimeZone) -> Option<i64> {
     let naive = naive_utc_ms(y, mo, d, minute)?;
     let mut ts = naive;
     for _ in 0..2 {
@@ -93,19 +98,17 @@ pub(crate) fn parse_instant_ms(raw: &str) -> Option<i64> {
     if s.is_empty() {
         return None;
     }
-    if let Ok(day) = NaiveDate::parse_from_str(s, "%Y-%m-%d") {
-        return day
-            .and_hms_opt(0, 0, 0)
-            .map(|ndt| ndt.and_utc().timestamp_millis());
+    if let Ok(day) = Date::strptime("%Y-%m-%d", s) {
+        return crate::timefmt::civil_utc_ms(day.to_datetime(jiff::civil::time(0, 0, 0, 0)));
     }
-    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(s) {
-        return Some(dt.timestamp_millis());
+    if let Ok(ts) = s.parse::<Timestamp>() {
+        return Some(ts.as_millisecond());
     }
-    if let Ok(ndt) = NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S%.f") {
-        return Some(ndt.and_utc().timestamp_millis());
+    if let Ok(ndt) = jiff::civil::DateTime::strptime("%Y-%m-%dT%H:%M:%S%.f", s) {
+        return crate::timefmt::civil_utc_ms(ndt);
     }
-    if let Ok(ndt) = NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S%.f") {
-        return Some(ndt.and_utc().timestamp_millis());
+    if let Ok(ndt) = jiff::civil::DateTime::strptime("%Y-%m-%d %H:%M:%S%.f", s) {
+        return crate::timefmt::civil_utc_ms(ndt);
     }
     None
 }
@@ -121,7 +124,7 @@ pub(crate) fn business_minutes_between(
     if end < start {
         return None;
     }
-    let tz: Tz = cfg.timezone.parse().ok()?;
+    let tz = TimeZone::get(&cfg.timezone).ok()?;
     if end - start > MAX_SPAN_DAYS * 86_400_000 {
         return None;
     }
@@ -200,8 +203,8 @@ pub fn now_iso_millis() -> String {
 }
 
 #[must_use]
-pub fn now_iso_millis_at(now: chrono::DateTime<Utc>) -> String {
-    now.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
+pub fn now_iso_millis_at(now: Timestamp) -> String {
+    crate::timefmt::iso_millis(now)
 }
 
 #[must_use]
@@ -210,20 +213,19 @@ pub fn iso_days_ago(days: i64) -> String {
 }
 
 #[must_use]
-pub fn iso_days_ago_at(days: i64, now: chrono::DateTime<Utc>) -> String {
-    let ts = now.timestamp_millis() - days * 86_400_000;
-    Utc.timestamp_millis_opt(ts)
-        .single()
-        .map(|t| t.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string())
-        .unwrap_or_else(|| now.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string())
+pub fn iso_days_ago_at(days: i64, now: Timestamp) -> String {
+    let ts = now.as_millisecond() - days * 86_400_000;
+    crate::timefmt::from_millisecond(ts)
+        .map(crate::timefmt::iso_millis)
+        .unwrap_or_else(|| crate::timefmt::iso_millis(now))
 }
 
 pub(crate) fn now_iso() -> String {
-    effective_now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+    crate::timefmt::iso_millis(effective_now())
 }
 
 #[cfg(feature = "kittest-ui")]
-static PINNED_NOW: std::sync::OnceLock<chrono::DateTime<Utc>> = std::sync::OnceLock::new();
+static PINNED_NOW: std::sync::OnceLock<Timestamp> = std::sync::OnceLock::new();
 
 #[cfg(feature = "kittest-ui")]
 pub const KITTEST_PINNED_NOW_ISO: &str = "2026-11-07T12:00:00.000Z";
@@ -232,8 +234,7 @@ pub const KITTEST_PINNED_NOW_ISO: &str = "2026-11-07T12:00:00.000Z";
 #[doc(hidden)]
 #[must_use]
 pub fn pin_now_for_kittest(iso: &str) -> bool {
-    let Some(pinned) = parse_instant_ms(iso).and_then(chrono::DateTime::from_timestamp_millis)
-    else {
+    let Some(pinned) = parse_instant_ms(iso).and_then(crate::timefmt::from_millisecond) else {
         return false;
     };
     if PINNED_NOW.set(pinned).is_ok() {
@@ -242,12 +243,12 @@ pub fn pin_now_for_kittest(iso: &str) -> bool {
     PINNED_NOW.get().is_some_and(|current| *current == pinned)
 }
 
-fn effective_now() -> chrono::DateTime<Utc> {
+fn effective_now() -> Timestamp {
     #[cfg(feature = "kittest-ui")]
     if let Some(pinned) = PINNED_NOW.get() {
         return *pinned;
     }
-    Utc::now()
+    Timestamp::now()
 }
 
 #[cfg(test)]
@@ -265,9 +266,8 @@ mod tests {
 
     #[test]
     fn anchored_variants_match_the_wall_clock_shape() {
-        let now = Utc
-            .with_ymd_and_hms(2026, 1, 15, 12, 0, 0)
-            .single()
+        let now = "2026-01-15T12:00:00Z"
+            .parse::<Timestamp>()
             .expect("fixed anchor");
         assert_eq!(now_iso_millis_at(now), "2026-01-15T12:00:00.000Z");
         assert_eq!(
@@ -277,10 +277,9 @@ mod tests {
         );
         assert_eq!(iso_days_ago_at(0, now), now_iso_millis_at(now));
         assert_eq!(iso_days_ago_at(7, now), {
-            let ts = now.timestamp_millis() - 7 * 86_400_000;
-            Utc.timestamp_millis_opt(ts)
-                .single()
-                .map(|t| t.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string())
+            let ts = now.as_millisecond() - 7 * 86_400_000;
+            crate::timefmt::from_millisecond(ts)
+                .map(crate::timefmt::iso_millis)
                 .expect("in-range timestamp")
         });
     }

@@ -47,7 +47,7 @@ pub struct WebhookHealthOutcome {
 impl WebhookHealthOutcome {
     fn new(verdict: &str, detail: String) -> Self {
         Self {
-            checked_at: chrono::Utc::now().to_rfc3339(),
+            checked_at: crate::timefmt::rfc3339(jiff::Timestamp::now()),
             verdict: verdict.to_string(),
             detail,
             created_hook_id: None,
@@ -89,7 +89,7 @@ pub(crate) fn failed_outcome(detail: &str) -> WebhookHealthOutcome {
 
 pub fn store_outcome(conn: &Connection, outcome: &WebhookHealthOutcome) -> Result<()> {
     crate::settings::set_json(conn, KEY_OUTCOME, outcome)?;
-    crate::settings::set_i64(conn, KEY_LAST_RUN, chrono::Utc::now().timestamp())?;
+    crate::settings::set_i64(conn, KEY_LAST_RUN, jiff::Timestamp::now().as_second())?;
     Ok(())
 }
 
@@ -99,7 +99,7 @@ pub fn load_outcome(conn: &Connection) -> Result<Option<WebhookHealthOutcome>> {
 
 pub(crate) fn cadence_due(conn: &Connection) -> Result<bool> {
     let last = crate::settings::get_i64(conn, KEY_LAST_RUN, 0)?;
-    Ok(chrono::Utc::now().timestamp() - last >= CADENCE_SECS)
+    Ok(jiff::Timestamp::now().as_second() - last >= CADENCE_SECS)
 }
 
 #[derive(Debug, Clone, PartialEq)]
