@@ -342,7 +342,7 @@ impl HelpScoutProvider for EmptyHelpScoutProvider {
         let world: &mut InertWorld = &mut guard;
         let me = world.me.clone();
         let next_id = world.threads.iter().map(|t| t.remote_id).max().unwrap_or(0) + 1;
-        let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+        let now = crate::timefmt::iso_millis(jiff::Timestamp::now());
         let Some(conv) = world
             .conversations
             .iter_mut()
@@ -412,7 +412,7 @@ impl HelpScoutProvider for EmptyHelpScoutProvider {
         let world: &mut InertWorld = &mut guard;
         let me = world.me.clone();
         let next_id = world.threads.iter().map(|t| t.remote_id).max().unwrap_or(0) + 1;
-        let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+        let now = crate::timefmt::iso_millis(jiff::Timestamp::now());
         let Some(conv) = world
             .conversations
             .iter_mut()
@@ -467,11 +467,7 @@ impl HelpScoutProvider for EmptyHelpScoutProvider {
             let closing = status == "closed";
             conv.status = status;
             if closing && conv.closed_at.is_none() {
-                conv.closed_at = Some(
-                    chrono::Utc::now()
-                        .format("%Y-%m-%dT%H:%M:%S%.3fZ")
-                        .to_string(),
-                );
+                conv.closed_at = Some(crate::timefmt::iso_millis(jiff::Timestamp::now()));
             }
         }
         if let Some(mailbox_id) = patch.mailbox_id {
@@ -480,8 +476,7 @@ impl HelpScoutProvider for EmptyHelpScoutProvider {
         if let Some(assign_to) = patch.assign_to {
             conv.assignee_id = assign_to;
         }
-        conv.updated_at =
-            Some(chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true));
+        conv.updated_at = Some(crate::timefmt::iso_millis(jiff::Timestamp::now()));
         Ok(true)
     }
 
@@ -494,7 +489,7 @@ impl HelpScoutProvider for EmptyHelpScoutProvider {
 
     async fn update_tags(&self, conversation_id: i64, tags: Vec<String>) -> Result<bool> {
         let mut guard = self.lock_world();
-        let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+        let now = crate::timefmt::iso_millis(jiff::Timestamp::now());
         let world: &mut InertWorld = &mut guard;
         let Some(conv) = world
             .conversations
@@ -514,7 +509,7 @@ impl HelpScoutProvider for EmptyHelpScoutProvider {
         fields: Vec<(i64, Option<String>)>,
     ) -> Result<bool> {
         let mut guard = self.lock_world();
-        let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+        let now = crate::timefmt::iso_millis(jiff::Timestamp::now());
         let world: &mut InertWorld = &mut guard;
         let Some(conv) = world
             .conversations

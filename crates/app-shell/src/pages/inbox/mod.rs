@@ -277,11 +277,8 @@ pub struct InboxPage {
     status_message_at: Option<std::time::Instant>,
     copilot_open: bool,
     composer_panel_h: Option<f32>,
-    pub(crate) panel_rail_rect: Option<egui::Rect>,
-    pub(crate) panel_list_rect: Option<egui::Rect>,
-    pub(crate) panel_copilot_rect: Option<egui::Rect>,
-    pub(crate) panel_composer_rect: Option<egui::Rect>,
-    pub(crate) panel_reader_rect: Option<egui::Rect>,
+    #[cfg(feature = "kittest-ui")]
+    panel_geometry: InboxPanelGeometry,
     copilot: Option<spp_core::ai_local::CopilotReport>,
     copilot_error: Option<String>,
     triage: Vec<TriageChip>,
@@ -354,11 +351,8 @@ impl InboxPage {
             composer_cc: String::new(),
             composer_bcc: String::new(),
             composer_panel_h: None,
-            panel_rail_rect: None,
-            panel_list_rect: None,
-            panel_copilot_rect: None,
-            panel_composer_rect: None,
-            panel_reader_rect: None,
+            #[cfg(feature = "kittest-ui")]
+            panel_geometry: InboxPanelGeometry::default(),
             mention_active: 0,
             mention_caret: 0,
             composer_focused: false,
@@ -1159,11 +1153,7 @@ impl InboxPage {
             }
         }
 
-        self.panel_rail_rect = None;
-        self.panel_list_rect = None;
-        self.panel_copilot_rect = None;
-        self.panel_composer_rect = None;
-        self.panel_reader_rect = None;
+        self.reset_panel_geometry();
 
         if rail_w > 0.0 {
             egui::Panel::left("inbox-views")
@@ -1179,7 +1169,7 @@ impl InboxPage {
                         )),
                 )
                 .show(ui, |ui| {
-                    self.panel_rail_rect = Some(ui.max_rect());
+                    self.record_panel_rect(InboxPanel::Rail, ui.max_rect());
                     self.views_rail_ui(ui, db);
                 });
         }
@@ -1199,7 +1189,7 @@ impl InboxPage {
                 bottom: design::scale::space::SP2 as i8,
             }))
             .show(ui, |ui| {
-                self.panel_list_rect = Some(ui.max_rect());
+                self.record_panel_rect(InboxPanel::List, ui.max_rect());
                 self.list_ui(ui, db, engine, rail_w == 0.0);
             });
         let remaining = ui.available_width();
@@ -1228,7 +1218,7 @@ impl InboxPage {
                         }),
                 )
                 .show(ui, |ui| {
-                    self.panel_composer_rect = Some(ui.max_rect());
+                    self.record_panel_rect(InboxPanel::Composer, ui.max_rect());
                     if let Some(d) = detail.clone() {
                         let max_h = ui.available_height();
                         egui::ScrollArea::vertical()
@@ -1257,7 +1247,7 @@ impl InboxPage {
                         )),
                 )
                 .show(ui, |ui| {
-                    self.panel_copilot_rect = Some(ui.max_rect());
+                    self.record_panel_rect(InboxPanel::Copilot, ui.max_rect());
                     self.copilot_pane_ui(ui, db, detail.as_ref());
                 });
         }
@@ -1273,7 +1263,7 @@ impl InboxPage {
                     }),
             )
             .show(ui, |ui| {
-                self.panel_reader_rect = Some(ui.max_rect());
+                self.record_panel_rect(InboxPanel::Reader, ui.max_rect());
                 if self.copilot_open && !copilot_docked {
                     self.copilot_pane_ui(ui, db, detail.as_ref());
                 } else {
@@ -1545,7 +1535,17 @@ impl InboxPage {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum InboxPanel {
+    Rail,
+    List,
+    Copilot,
+    Composer,
+    Reader,
+}
+
+#[cfg(feature = "kittest-ui")]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct InboxPanelGeometry {
     pub rail: Option<egui::Rect>,
     pub list: Option<egui::Rect>,
@@ -1555,15 +1555,35 @@ pub struct InboxPanelGeometry {
 }
 
 impl InboxPage {
+    #[cfg(feature = "kittest-ui")]
+    #[doc(hidden)]
+    #[must_use]
     pub fn panel_geometry(&self) -> InboxPanelGeometry {
-        InboxPanelGeometry {
-            rail: self.panel_rail_rect,
-            list: self.panel_list_rect,
-            copilot: self.panel_copilot_rect,
-            composer: self.panel_composer_rect,
-            reader: self.panel_reader_rect,
-        }
+        self.panel_geometry
     }
+
+    #[cfg(feature = "kittest-ui")]
+    fn reset_panel_geometry(&mut self) {
+        self.panel_geometry = InboxPanelGeometry::default();
+    }
+
+    #[cfg(not(feature = "kittest-ui"))]
+    fn reset_panel_geometry(&mut self) {}
+
+    #[cfg(feature = "kittest-ui")]
+    fn record_panel_rect(&mut self, panel: InboxPanel, rect: egui::Rect) {
+        let slot = match panel {
+            InboxPanel::Rail => &mut self.panel_geometry.rail,
+            InboxPanel::List => &mut self.panel_geometry.list,
+            InboxPanel::Copilot => &mut self.panel_geometry.copilot,
+            InboxPanel::Composer => &mut self.panel_geometry.composer,
+            InboxPanel::Reader => &mut self.panel_geometry.reader,
+        };
+        *slot = Some(rect);
+    }
+
+    #[cfg(not(feature = "kittest-ui"))]
+    fn record_panel_rect(&mut self, _panel: InboxPanel, _rect: egui::Rect) {}
 }
 
 impl Default for InboxPage {

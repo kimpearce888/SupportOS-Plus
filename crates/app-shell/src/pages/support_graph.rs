@@ -95,6 +95,7 @@ impl SupportGraphPage {
     }
 
     #[cfg(feature = "kittest-ui")]
+    #[doc(hidden)]
     pub fn kittest_seed_search(&mut self, db: &DbHandle, query: &str) {
         self.query = query.to_string();
         self.query_edit = query.to_string();

@@ -211,6 +211,16 @@ impl HelpScoutProvider for ProviderHandle {
         self.provider().delete_webhook(remote_id).await
     }
 
+    async fn get_chat(&self, chat_id: &str) -> Result<Option<crate::helpscout::HsChat>> {
+        self.provider().get_chat(chat_id).await
+    }
+
+    async fn send_chat_message(&self, chat_id: &str, message_id: &str, text: &str) -> Result<()> {
+        self.provider()
+            .send_chat_message(chat_id, message_id, text)
+            .await
+    }
+
     async fn list_customer_property_definitions(&self) -> Result<Vec<HsPropertyDef>> {
         self.provider().list_customer_property_definitions().await
     }

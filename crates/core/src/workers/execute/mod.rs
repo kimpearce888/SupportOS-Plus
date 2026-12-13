@@ -285,6 +285,19 @@ impl WorkerManager {
                     self.run_send_chat_message_job(job_id, &chat_id, &message_id, &text)
                         .await?;
                 }
+                "refresh_chat" => {
+                    let chat_id = payload
+                        .get("chatId")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or_default()
+                        .to_string();
+                    if chat_id.is_empty() {
+                        let conn = self.lock();
+                        jobs::fail(&conn, job_id, "refresh_chat missing chatId", false)?;
+                        return Ok(());
+                    }
+                    self.run_refresh_chat_job(job_id, &chat_id).await?;
+                }
                 "saved_reply_write" => {
                     self.run_saved_reply_write_job(job_id, &payload).await?;
                 }

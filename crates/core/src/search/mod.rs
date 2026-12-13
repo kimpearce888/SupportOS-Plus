@@ -308,10 +308,11 @@ pub(crate) fn escape_like(q: &str) -> String {
 
 mod lanes;
 
-pub(crate) use lanes::{search_ai_analyses, search_customers, search_knowledge_raw};
 pub(crate) use lanes::{
-    search_conversations, search_knowledge, search_known_issues, search_saved_replies,
+    conversation_filter_sql, search_conversations, search_knowledge, search_known_issues,
+    search_saved_replies,
 };
+pub(crate) use lanes::{search_ai_analyses, search_customers, search_knowledge_raw};
 
 pub fn search(
     conn: &Connection,
@@ -402,104 +403,7 @@ pub fn search_with_semantics(
             return Ok(response);
         }
     };
-    let dense = index.search(&query_vec, 60);
-
-    let want_tickets = scope == "all" || scope == "tickets";
-    let want_knowledge = scope == "all" || scope == "knowledge";
-    let mut semantic_hits: Vec<SearchHit> = Vec::new();
-    for hit in dense {
-        let payload = match hit.payload.as_object() {
-            Some(p) => p,
-            None => continue,
-        };
-        let entity_type = payload.get("entity_type").and_then(|v| v.as_str());
-        let entity_id = payload.get("entity_id").and_then(|v| v.as_i64());
-        let Some(entity_id) = entity_id else { continue };
-        let text: String = cap_chars(
-            payload
-                .get("text")
-                .and_then(|v| v.as_str())
-                .unwrap_or_default(),
-            240,
-        );
-        match entity_type {
-            Some("conversation_chunk") if want_tickets => {
-                let Ok((number, subject, status)) = conn.query_row(
-                    "SELECT number, subject, status FROM conversations
-                          WHERE id = ?1 AND deleted_at IS NULL",
-                    params![entity_id],
-                    |r| {
-                        Ok((
-                            r.get::<_, i64>(0)?,
-                            r.get::<_, Option<String>>(1)?,
-                            r.get::<_, Option<String>>(2)?,
-                        ))
-                    },
-                ) else {
-                    continue;
-                };
-                semantic_hits.push(SearchHit {
-                    scope: "tickets".into(),
-                    id: entity_id,
-                    title: format!(
-                        "#{number} {}",
-                        subject.unwrap_or_else(|| crate::catalog::NO_SUBJECT.into())
-                    ),
-                    subtitle: status.unwrap_or_default(),
-                    snippet: text,
-                    score: (f64::from(hit.score) * 100.0).round() / 100.0,
-                    href: format!("/inbox/conversation/{entity_id}"),
-                    why: vec!["semantic match".into()],
-                });
-            }
-            Some("knowledge_chunk") if want_knowledge => {
-                let Ok((document_id, title)) = conn.query_row(
-                    "SELECT d.id, d.title FROM knowledge_chunks c
-                          JOIN knowledge_documents d ON d.id = c.document_id
-                          WHERE c.id = ?1",
-                    params![
-                        payload
-                            .get("chunk_id")
-                            .and_then(|v| v.as_i64())
-                            .unwrap_or(0)
-                    ],
-                    |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
-                ) else {
-                    continue;
-                };
-                semantic_hits.push(SearchHit {
-                    scope: "knowledge".into(),
-                    id: document_id,
-                    title,
-                    subtitle: "Knowledge base".into(),
-                    snippet: text,
-                    score: (f64::from(hit.score) * 100.0).round() / 100.0,
-                    href: format!("/knowledge?doc={document_id}"),
-                    why: vec!["semantic match".into()],
-                });
-            }
-            Some("docs_chunk") if want_knowledge => {
-                let Ok((article_id, name)) = conn.query_row(
-                    "SELECT a.id, a.name FROM docs_articles a WHERE a.id = ?1",
-                    params![entity_id],
-                    |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
-                ) else {
-                    continue;
-                };
-                semantic_hits.push(SearchHit {
-                    scope: "knowledge".into(),
-                    id: article_id,
-                    title: name,
-                    subtitle: "Help center article".into(),
-                    snippet: text,
-                    score: (f64::from(hit.score) * 100.0).round() / 100.0,
-                    href: format!("/knowledge/help-center/{article_id}"),
-                    why: vec!["semantic match".into()],
-                });
-            }
-            _ => {}
-        }
-    }
+    let semantic_hits = semantic_search_hits(conn, index, &query_vec, scope, filters);
     if semantic_hits.is_empty() {
         response.mode_note =
             Some("FTS only — the vector index has no indexed content for this query yet.".into());
@@ -508,7 +412,7 @@ pub fn search_with_semantics(
 
     let k = crate::rrf::RRF_K;
     let mut fused: Vec<SearchHit> = Vec::new();
-    for lane in ["tickets", "knowledge"] {
+    for (lane, lane_limit, _) in FUSED_LANES {
         let fts_lane: Vec<&SearchHit> = response.hits.iter().filter(|h| h.scope == lane).collect();
         let sem_lane: Vec<&SearchHit> = semantic_hits.iter().filter(|h| h.scope == lane).collect();
         if sem_lane.is_empty() {
@@ -548,7 +452,6 @@ pub fn search_with_semantics(
                 .partial_cmp(&a.rrf)
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
-        let lane_limit = if lane == "tickets" { 40 } else { 10 };
         for (i, f) in merged.into_iter().enumerate() {
             if i >= lane_limit {
                 break;
@@ -577,6 +480,165 @@ pub fn search_with_semantics(
         ));
     }
     Ok(response)
+}
+
+const FUSED_LANES: [(&str, usize, &[&str]); 2] = [
+    ("tickets", 40, &["conversation_chunk"]),
+    ("knowledge", 10, &["knowledge_chunk", "docs_chunk"]),
+];
+
+pub(crate) fn semantic_search_hits(
+    conn: &Connection,
+    index: &crate::vectorstore_sqlitevec::VectorIndex,
+    query_vector: &[f32],
+    scope: &str,
+    filters: &SearchFilters,
+) -> Vec<SearchHit> {
+    let mut hits = Vec::new();
+    for (lane, budget, families) in FUSED_LANES {
+        if scope != "all" && scope != lane {
+            continue;
+        }
+        let mut dense: Vec<crate::vectorstore_sqlitevec::SearchHit> = families
+            .iter()
+            .flat_map(|family| index.search_family(query_vector, family, budget))
+            .collect();
+        dense.sort_by(|a, b| {
+            b.score
+                .partial_cmp(&a.score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        for hit in dense {
+            let Some(payload) = hit.payload.as_object() else {
+                continue;
+            };
+            let text: String = cap_chars(
+                payload
+                    .get("text")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default(),
+                240,
+            );
+            let score = (f64::from(hit.score) * 100.0).round() / 100.0;
+            let hit = match payload.get("entity_type").and_then(|v| v.as_str()) {
+                Some("conversation_chunk") => {
+                    ticket_semantic_hit(conn, payload, &text, score, filters)
+                }
+                Some("knowledge_chunk") => knowledge_semantic_hit(conn, payload, &text, score),
+                Some("docs_chunk") => docs_semantic_hit(conn, payload, &text, score),
+                _ => None,
+            };
+            hits.extend(hit);
+        }
+    }
+    hits
+}
+
+fn ticket_semantic_hit(
+    conn: &Connection,
+    payload: &serde_json::Map<String, serde_json::Value>,
+    text: &str,
+    score: f64,
+    filters: &SearchFilters,
+) -> Option<SearchHit> {
+    let conversation_id = payload.get("entity_id").and_then(|v| v.as_i64())?;
+    let filter = conversation_filter_sql(filters, 2);
+    let predicates = filter
+        .predicates
+        .iter()
+        .fold(String::new(), |sql, predicate| {
+            format!("{sql} AND {predicate}")
+        });
+    let args: Vec<&dyn ToSql> = std::iter::once(&conversation_id as &dyn ToSql)
+        .chain(filter.args.iter().map(Box::as_ref))
+        .collect();
+    let (number, subject, status) = conn
+        .query_row(
+            &format!(
+                "SELECT c.number, c.subject, c.status FROM conversations c
+                  WHERE c.id = ?1 AND c.deleted_at IS NULL
+                    AND c.merged_into_conversation_id IS NULL{predicates}"
+            ),
+            args.as_slice(),
+            |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, Option<String>>(1)?,
+                    r.get::<_, Option<String>>(2)?,
+                ))
+            },
+        )
+        .ok()?;
+    Some(SearchHit {
+        scope: "tickets".into(),
+        id: conversation_id,
+        title: format!(
+            "#{number} {}",
+            subject.unwrap_or_else(|| crate::catalog::NO_SUBJECT.into())
+        ),
+        subtitle: status.unwrap_or_default(),
+        snippet: text.to_string(),
+        score,
+        href: format!("/inbox/conversation/{conversation_id}"),
+        why: vec!["semantic match".into()],
+    })
+}
+
+fn knowledge_semantic_hit(
+    conn: &Connection,
+    payload: &serde_json::Map<String, serde_json::Value>,
+    text: &str,
+    score: f64,
+) -> Option<SearchHit> {
+    let chunk_id = payload
+        .get("chunk_id")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0);
+    let (document_id, title) = conn
+        .query_row(
+            "SELECT d.id, d.title FROM knowledge_chunks c
+              JOIN knowledge_documents d ON d.id = c.document_id
+              WHERE c.id = ?1",
+            params![chunk_id],
+            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
+        )
+        .ok()?;
+    Some(SearchHit {
+        scope: "knowledge".into(),
+        id: document_id,
+        title,
+        subtitle: "Knowledge base".into(),
+        snippet: text.to_string(),
+        score,
+        href: format!("/knowledge?doc={document_id}"),
+        why: vec!["semantic match".into()],
+    })
+}
+
+fn docs_semantic_hit(
+    conn: &Connection,
+    payload: &serde_json::Map<String, serde_json::Value>,
+    text: &str,
+    score: f64,
+) -> Option<SearchHit> {
+    let article_id = payload.get("entity_id").and_then(|v| v.as_i64())?;
+    let (article_id, name) = conn
+        .query_row(
+            "SELECT a.id, a.name FROM docs_articles a WHERE a.id = ?1",
+            params![article_id],
+            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
+        )
+        .ok()?;
+    Some(SearchHit {
+        scope: "knowledge".into(),
+        id: article_id,
+        title: name,
+        subtitle: "Help center article".into(),
+        snippet: text.to_string(),
+        score,
+        href: format!("/knowledge/help-center/{article_id}"),
+        why: vec!["semantic match".into()],
+    })
 }
 
 fn rescore_fts_only_lanes_to_rrf_scale(hits: &mut [SearchHit], k: u32) {
@@ -1104,5 +1166,185 @@ mod batch25_search_tests {
             found.iter().any(|h| h.id == conversation_id),
             "the rebuilt index still finds the thread text"
         );
+    }
+}
+
+#[cfg(test)]
+mod dense_lane_filter_tests {
+    use super::*;
+    use crate::vectorstore_sqlitevec::{VectorIndex, VectorPoint, namespaced_chunk_point_id};
+    use rusqlite::Connection;
+
+    fn seeded() -> (Connection, crate::testkit::TempDir, VectorIndex) {
+        let mut conn = Connection::open_in_memory().expect("db");
+        crate::bootstrap::apply_all(&mut conn).expect("migrations");
+        apply_fts_migration(&conn).expect("fts");
+        let insert_conversation = |remote_id: i64, number: i64, status: &str| {
+            conn.execute(
+                "INSERT INTO conversations (remote_id, number, subject, preview, status)
+                 VALUES (?1, ?2, 'Export timeouts', 'The nightly export times out.', ?3)",
+                params![remote_id, number, status],
+            )
+            .expect("conversation");
+            conn.last_insert_rowid()
+        };
+        let active_conversation = insert_conversation(4101, 41, "active");
+        let closed_conversation = insert_conversation(4102, 42, "closed");
+        conn.execute(
+            "INSERT INTO knowledge_sources (name, kind) VALUES ('src', 'local_file')",
+            [],
+        )
+        .expect("source");
+        let source_id = conn.last_insert_rowid();
+        conn.execute(
+            "INSERT INTO knowledge_documents (source_id, title, visibility, content)
+             VALUES (?1, 'Export runbook', 'internal_only', 'Clear the export cache.')",
+            params![source_id],
+        )
+        .expect("document");
+        let document_id = conn.last_insert_rowid();
+        conn.execute(
+            "INSERT INTO knowledge_chunks (document_id, chunk_index, content)
+             VALUES (?1, 0, 'Clear the export cache.')",
+            params![document_id],
+        )
+        .expect("chunk");
+        let chunk_id = conn.last_insert_rowid();
+        conn.execute(
+            "INSERT INTO docs_articles (remote_id, name, status)
+             VALUES (77, 'Fixing export timeouts', 'published')",
+            [],
+        )
+        .expect("article");
+        let article_id = conn.last_insert_rowid();
+
+        let dir = crate::testkit::TempDir::new("spp-dense-lane-filter");
+        let index = VectorIndex::new(&dir, true);
+        assert!(index.ensure_collection(2));
+        let chunk = |family: &str, chunk_id: i64, vector: Vec<f32>, payload: serde_json::Value| {
+            VectorPoint {
+                id: namespaced_chunk_point_id(family, chunk_id).expect("point id"),
+                vector,
+                payload,
+            }
+        };
+        let upserted = index.upsert(&[
+            chunk(
+                "knowledge_chunk",
+                chunk_id,
+                vec![1.0, 0.0],
+                serde_json::json!({
+                    "entity_type": "knowledge_chunk",
+                    "chunk_id": chunk_id,
+                    "entity_id": document_id,
+                    "text": "Clear the export cache.",
+                }),
+            ),
+            chunk(
+                "conversation_chunk",
+                closed_conversation,
+                vec![0.95, 0.05],
+                serde_json::json!({
+                    "entity_type": "conversation_chunk",
+                    "entity_id": closed_conversation,
+                    "text": "The nightly export times out.",
+                }),
+            ),
+            chunk(
+                "conversation_chunk",
+                active_conversation,
+                vec![0.9, 0.1],
+                serde_json::json!({
+                    "entity_type": "conversation_chunk",
+                    "entity_id": active_conversation,
+                    "text": "The nightly export times out.",
+                }),
+            ),
+            chunk(
+                "docs_chunk",
+                article_id,
+                vec![0.8, 0.2],
+                serde_json::json!({
+                    "entity_type": "docs_chunk",
+                    "entity_id": article_id,
+                    "text": "Fixing export timeouts.",
+                }),
+            ),
+        ]);
+        assert!(upserted, "seed points");
+        (conn, dir, index)
+    }
+
+    #[test]
+    fn tickets_scope_returns_conversation_chunks_despite_a_nearer_knowledge_chunk() {
+        let (conn, _dir, index) = seeded();
+        let hits = semantic_search_hits(
+            &conn,
+            &index,
+            &[1.0, 0.0],
+            "tickets",
+            &SearchFilters::default(),
+        );
+        assert_eq!(hits.len(), 2, "{hits:?}");
+        assert!(hits.iter().all(|h| h.scope == "tickets"));
+        assert_eq!(hits[0].title, "#42 Export timeouts", "nearest chunk first");
+        assert_eq!(hits[1].title, "#41 Export timeouts");
+        assert_eq!(hits[0].subtitle, "closed");
+        assert_eq!(hits[0].why, vec!["semantic match".to_string()]);
+    }
+
+    #[test]
+    fn knowledge_scope_merges_knowledge_base_and_help_centre_chunks() {
+        let (conn, _dir, index) = seeded();
+        let hits = semantic_search_hits(
+            &conn,
+            &index,
+            &[1.0, 0.0],
+            "knowledge",
+            &SearchFilters::default(),
+        );
+        assert_eq!(hits.len(), 2, "{hits:?}");
+        assert!(hits.iter().all(|h| h.scope == "knowledge"));
+        assert_eq!(hits[0].title, "Export runbook", "nearest chunk first");
+        assert_eq!(hits[0].subtitle, "Knowledge base");
+        assert_eq!(hits[1].title, "Fixing export timeouts");
+        assert_eq!(hits[1].subtitle, "Help center article");
+    }
+
+    #[test]
+    fn all_scope_returns_both_fused_lanes() {
+        let (conn, _dir, index) = seeded();
+        let hits =
+            semantic_search_hits(&conn, &index, &[1.0, 0.0], "all", &SearchFilters::default());
+        assert_eq!(hits.len(), 4, "{hits:?}");
+        assert_eq!(hits.iter().filter(|h| h.scope == "tickets").count(), 2);
+        assert_eq!(hits.iter().filter(|h| h.scope == "knowledge").count(), 2);
+    }
+
+    #[test]
+    fn scopes_without_a_dense_lane_fetch_nothing() {
+        let (conn, _dir, index) = seeded();
+        for scope in ["customers", "issues", "saved_replies", "ai"] {
+            let hits =
+                semantic_search_hits(&conn, &index, &[1.0, 0.0], scope, &SearchFilters::default());
+            assert!(hits.is_empty(), "{scope}: {hits:?}");
+        }
+    }
+
+    #[test]
+    fn conversation_filters_apply_to_the_dense_tickets_lane() {
+        let (conn, _dir, index) = seeded();
+        for (status, expected_title) in [
+            ("active", "#41 Export timeouts"),
+            ("closed", "#42 Export timeouts"),
+        ] {
+            let filters = SearchFilters {
+                status: Some(status.to_string()),
+                ..SearchFilters::default()
+            };
+            let hits = semantic_search_hits(&conn, &index, &[1.0, 0.0], "tickets", &filters);
+            assert_eq!(hits.len(), 1, "status {status}: {hits:?}");
+            assert_eq!(hits[0].title, expected_title);
+        }
     }
 }

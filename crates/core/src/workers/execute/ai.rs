@@ -29,7 +29,7 @@ impl WorkerManager {
             return Ok(());
         }
         let db = self.db.clone();
-        let index = self.qdrant.clone();
+        let index = self.vector_index.clone();
         let (result, note_text, remote_id) = tokio::task::spawn_blocking(move || {
             let conn = db.long_op_guard();
             block_ai_pipeline(async {
@@ -723,7 +723,7 @@ impl WorkerManager {
             return Ok(());
         }
         let db = self.db.clone();
-        let index = self.qdrant.clone();
+        let index = self.vector_index.clone();
         let outcome = tokio::task::spawn_blocking(move || {
             let conn = db.long_op_guard();
             block_ai_pipeline(async {

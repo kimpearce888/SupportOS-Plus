@@ -76,7 +76,9 @@ pub struct ReconciliationResult {
 }
 
 fn now_iso() -> String {
-    chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string()
+    jiff::Timestamp::now()
+        .strftime("%Y-%m-%dT%H:%M:%SZ")
+        .to_string()
 }
 
 struct RunningGuard<'a>(&'a AtomicBool);
@@ -307,9 +309,9 @@ pub(crate) fn get_incremental_since(
         )
         .ok()
         .flatten()?;
-    let t = chrono::DateTime::parse_from_rfc3339(last.as_deref().unwrap_or_default()).ok()?;
-    let shifted = t - chrono::Duration::minutes(overlap_minutes);
-    Some(shifted.format("%Y-%m-%dT%H:%M:%SZ").to_string())
+    let t = crate::timefmt::parse_rfc3339(last.as_deref().unwrap_or_default())?;
+    let shifted = crate::timefmt::minutes_before(t, overlap_minutes);
+    Some(shifted.strftime("%Y-%m-%dT%H:%M:%SZ").to_string())
 }
 
 pub fn last_successful_sync(conn: &Connection) -> Option<String> {
@@ -325,9 +327,8 @@ pub fn last_successful_sync(conn: &Connection) -> Option<String> {
 #[must_use]
 pub fn last_sync_age_seconds(conn: &Connection) -> Option<i64> {
     let last = last_successful_sync(conn)?;
-    let t = chrono::DateTime::parse_from_rfc3339(last.as_str().trim()).ok()?;
-    let age = chrono::Utc::now() - t.with_timezone(&chrono::Utc);
-    Some(age.num_seconds().max(0))
+    let t = crate::timefmt::parse_rfc3339(last.as_str().trim())?;
+    Some(jiff::Timestamp::now().duration_since(t).as_secs().max(0))
 }
 
 pub(crate) fn get_cursor(conn: &Connection, resource: &str) -> Option<String> {
@@ -1767,7 +1768,7 @@ mod r8_freshness_tests {
             None,
             "a database with no successful checkpoints has never synced"
         );
-        let now = chrono::Utc::now().to_rfc3339();
+        let now = crate::timefmt::rfc3339(jiff::Timestamp::now());
         conn.execute(
             "INSERT INTO sync_checkpoints (resource, status, last_success_at)
              VALUES ('conversations', 'ok', ?1)",
@@ -1780,7 +1781,8 @@ mod r8_freshness_tests {
             "a just-stamped checkpoint is at most 2 s old: {age}"
         );
 
-        let older = (chrono::Utc::now() - chrono::Duration::hours(3)).to_rfc3339();
+        let older =
+            crate::timefmt::rfc3339(crate::timefmt::hours_before(jiff::Timestamp::now(), 3));
         conn.execute(
             "INSERT INTO sync_checkpoints (resource, status, last_success_at)
              VALUES ('customers', 'ok', ?1)",

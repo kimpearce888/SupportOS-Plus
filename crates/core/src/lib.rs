@@ -2,6 +2,12 @@
 #![warn(clippy::all)]
 #![allow(clippy::module_name_repetitions, clippy::missing_errors_doc)]
 
+#[cfg(all(not(target_os = "linux"), feature = "sandbox"))]
+compile_error!(
+    "the `sandbox` feature needs Linux (Landlock + seccomp); build the app with \
+     `--no-default-features` to parse pdf/docx files outside the sandbox"
+);
+
 pub mod activity;
 pub mod ai_attributes;
 pub mod ai_center;
@@ -85,6 +91,7 @@ pub(crate) mod sync_schema;
 pub mod textutil;
 pub mod ticket_ops;
 pub mod ticket_states;
+pub mod timefmt;
 pub mod translation;
 pub(crate) mod vectorstore;
 pub mod vectorstore_sqlitevec;

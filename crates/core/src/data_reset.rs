@@ -365,7 +365,6 @@ mod tests {
                     Point {
                         id: "1".into(),
                         dense: Some(vec![0.1, 0.2, 0.3, 0.4]),
-                        sparse: None,
                         payload: serde_json::json!({"entity_type": "knowledge_chunk", "entity_id": 1}),
                     },
                 )

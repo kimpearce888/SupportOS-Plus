@@ -7,18 +7,15 @@ use spp_core::db::DbHandle;
 use spp_shell::design;
 use spp_shell::pages::reports::ReportsPage;
 
-use chrono::TimeZone;
-
 struct ReportsPageState {
     installed: bool,
     page: ReportsPage,
     db: DbHandle,
 }
 
-fn anchor() -> chrono::DateTime<chrono::Utc> {
-    chrono::Utc
-        .with_ymd_and_hms(2026, 1, 15, 12, 0, 0)
-        .single()
+fn anchor() -> jiff::Timestamp {
+    "2026-01-15T12:00:00Z"
+        .parse::<jiff::Timestamp>()
         .expect("fixed anchor")
 }
 

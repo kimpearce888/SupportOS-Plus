@@ -606,10 +606,10 @@ fn mark_chunk_failed(conn: &Connection, table: &str, chunk_id: i64) -> Result<()
 fn prune_orphaned_vectors(
     conn: &Connection,
     table: &str,
-    qdrant: Option<&crate::vectorstore_sqlitevec::VectorIndex>,
+    index: Option<&crate::vectorstore_sqlitevec::VectorIndex>,
 ) {
     use crate::vectorstore_sqlitevec::namespaced_chunk_point_id;
-    let Some(index) = qdrant else {
+    let Some(index) = index else {
         return;
     };
     let entity_type = entity_type_for(table);
@@ -640,10 +640,10 @@ fn prune_orphaned_vectors(
 fn embed_pending_chunks(
     conn: &Connection,
     table: &str,
-    qdrant: Option<&crate::vectorstore_sqlitevec::VectorIndex>,
+    index: Option<&crate::vectorstore_sqlitevec::VectorIndex>,
 ) -> Result<usize> {
-    ensure_vector_id_schema_v2(conn, qdrant)?;
-    prune_orphaned_vectors(conn, table, qdrant);
+    ensure_vector_id_schema_v2(conn, index)?;
+    prune_orphaned_vectors(conn, table, index);
     let pending = list_pending_chunks(conn, table)?;
     if pending.is_empty() {
         return Ok(0);
@@ -653,7 +653,7 @@ fn embed_pending_chunks(
         return Ok(0);
     };
 
-    let qdrant = qdrant.filter(|q| q.health().connected);
+    let index = index.filter(|ix| ix.health().connected);
 
     let texts: Vec<String> = pending
         .iter()
@@ -676,7 +676,7 @@ fn embed_pending_chunks(
     };
 
     if table == "knowledge_chunks" {
-        if let Some(q) = qdrant {
+        if let Some(ix) = index {
             let mut points: Vec<crate::vectorstore_sqlitevec::VectorPoint> = Vec::new();
             let mut indexed_ids: Vec<i64> = Vec::new();
             let mut failed_ids: Vec<i64> = Vec::new();
@@ -690,8 +690,8 @@ fn embed_pending_chunks(
                 }
             }
             if !points.is_empty() {
-                let _ = q.ensure_collection(points[0].vector.len());
-                let ok = q.upsert(&points);
+                let _ = ix.ensure_collection(points[0].vector.len());
+                let ok = ix.upsert(&points);
                 let state = if ok { "indexed" } else { "failed" };
                 for id in &indexed_ids {
                     set_chunk_state(conn, table, *id, state, Some(&model))?;
@@ -730,7 +730,7 @@ fn embed_pending_chunks(
             _ => mark_chunk_failed(conn, table, chunk.id)?,
         }
     }
-    if let Some(q) = qdrant {
+    if let Some(ix) = index {
         let points: Vec<crate::vectorstore_sqlitevec::VectorPoint> = pending
             .iter()
             .enumerate()
@@ -743,8 +743,8 @@ fn embed_pending_chunks(
             })
             .collect::<Result<Vec<_>>>()?;
         if !points.is_empty() {
-            let _ = q.ensure_collection(points[0].vector.len());
-            let _ = q.upsert(&points);
+            let _ = ix.ensure_collection(points[0].vector.len());
+            let _ = ix.upsert(&points);
         }
     }
     Ok(embedded)
@@ -752,13 +752,13 @@ fn embed_pending_chunks(
 
 fn ensure_vector_id_schema_v2(
     conn: &Connection,
-    qdrant: Option<&crate::vectorstore_sqlitevec::VectorIndex>,
+    index: Option<&crate::vectorstore_sqlitevec::VectorIndex>,
 ) -> Result<()> {
     const VERSION: i64 = 2;
     if crate::settings::get_i64(conn, "vector_id_schema", 0).unwrap_or(0) >= VERSION {
         return Ok(());
     }
-    let migrated = qdrant.is_some_and(|q| q.drop_collection());
+    let migrated = index.is_some_and(|ix| ix.drop_collection());
     if !migrated {
         return Ok(());
     }
@@ -843,23 +843,23 @@ fn set_chunk_state(
 
 pub(crate) fn embed_pending_knowledge(
     conn: &Connection,
-    qdrant: Option<&crate::vectorstore_sqlitevec::VectorIndex>,
+    index: Option<&crate::vectorstore_sqlitevec::VectorIndex>,
 ) -> Result<usize> {
-    embed_pending_chunks(conn, "knowledge_chunks", qdrant)
+    embed_pending_chunks(conn, "knowledge_chunks", index)
 }
 
 pub(crate) fn embed_pending_docs(
     conn: &Connection,
-    qdrant: Option<&crate::vectorstore_sqlitevec::VectorIndex>,
+    index: Option<&crate::vectorstore_sqlitevec::VectorIndex>,
 ) -> Result<usize> {
-    embed_pending_chunks(conn, "docs_chunks", qdrant)
+    embed_pending_chunks(conn, "docs_chunks", index)
 }
 
 pub(crate) fn embed_pending_conversation_chunks(
     conn: &Connection,
-    qdrant: Option<&crate::vectorstore_sqlitevec::VectorIndex>,
+    index: Option<&crate::vectorstore_sqlitevec::VectorIndex>,
 ) -> Result<usize> {
-    embed_pending_chunks(conn, "conversation_chunks", qdrant)
+    embed_pending_chunks(conn, "conversation_chunks", index)
 }
 
 pub(crate) fn pass_hit_cap(embedded: usize) -> bool {
@@ -868,9 +868,9 @@ pub(crate) fn pass_hit_cap(embedded: usize) -> bool {
 
 pub fn reindex_all(
     conn: &Connection,
-    qdrant: Option<&crate::vectorstore_sqlitevec::VectorIndex>,
+    index: Option<&crate::vectorstore_sqlitevec::VectorIndex>,
 ) -> Result<usize> {
-    if let Some(index) = qdrant {
+    if let Some(index) = index {
         let _ = index.drop_collection();
     }
     let mut reset = 0usize;

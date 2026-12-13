@@ -52,7 +52,7 @@ pub struct WorkerManager {
     provider: Arc<dyn HelpScoutProvider>,
     bus: EventBus,
     data_dir: PathBuf,
-    qdrant: Option<Arc<crate::vectorstore_sqlitevec::VectorIndex>>,
+    vector_index: Option<Arc<crate::vectorstore_sqlitevec::VectorIndex>>,
     running: AtomicBool,
     stopped: AtomicBool,
     processing: AtomicBool,
@@ -74,7 +74,7 @@ impl WorkerManager {
         provider: Arc<dyn HelpScoutProvider>,
         bus: EventBus,
         data_dir: PathBuf,
-        qdrant: Option<Arc<crate::vectorstore_sqlitevec::VectorIndex>>,
+        vector_index: Option<Arc<crate::vectorstore_sqlitevec::VectorIndex>>,
     ) -> Self {
         Self {
             db,
@@ -82,7 +82,7 @@ impl WorkerManager {
             provider,
             bus,
             data_dir,
-            qdrant,
+            vector_index,
             running: AtomicBool::new(false),
             stopped: AtomicBool::new(false),
             processing: AtomicBool::new(false),
@@ -93,7 +93,7 @@ impl WorkerManager {
             sync_nudge: std::sync::Arc::new(tokio::sync::Notify::new()),
             handles: Mutex::new(Vec::new()),
             executing_jobs: Mutex::new(std::collections::HashSet::new()),
-            boot_unix: chrono::Utc::now().timestamp(),
+            boot_unix: jiff::Timestamp::now().as_second(),
         }
     }
 
@@ -1074,7 +1074,7 @@ impl WorkerManager {
             {
                 let last_run_unix =
                     crate::settings::get_i64(&conn, "ai_clustering_last_run", 0).unwrap_or(0);
-                let now_unix = chrono::Utc::now().timestamp();
+                let now_unix = jiff::Timestamp::now().as_second();
                 if now_unix - last_run_unix >= 20 * 3600 {
                     let _ = crate::jobs::enqueue_on(&conn, "ai", "cluster_issues", "{}", 3, 2);
                     let _ = crate::settings::set_i64(&conn, "ai_clustering_last_run", now_unix);
@@ -1084,7 +1084,7 @@ impl WorkerManager {
             {
                 let last_run_unix =
                     crate::settings::get_i64(&conn, "ai_gaps_last_run", 0).unwrap_or(0);
-                let now_unix = chrono::Utc::now().timestamp();
+                let now_unix = jiff::Timestamp::now().as_second();
                 if now_unix - last_run_unix >= 20 * 3600 {
                     let _ = crate::jobs::enqueue_on(&conn, "ai", "rebuild_gaps", "{}", 3, 2);
                     let _ = crate::settings::set_i64(&conn, "ai_gaps_last_run", now_unix);
@@ -1094,7 +1094,7 @@ impl WorkerManager {
             {
                 let last_run_unix =
                     crate::settings::get_i64(&conn, "ai_digest_last_run", 0).unwrap_or(0);
-                let now_unix = chrono::Utc::now().timestamp();
+                let now_unix = jiff::Timestamp::now().as_second();
                 if now_unix - last_run_unix >= 7 * 24 * 3600 {
                     let model_configured =
                         crate::ai_hub::resolve_role(&conn, crate::ai_hub::AiRole::Summarize)
@@ -1127,7 +1127,7 @@ impl WorkerManager {
             {
                 let last_run_unix =
                     crate::settings::get_i64(&conn, "ai_qa_rebuild_last_run", 0).unwrap_or(0);
-                let now_unix = chrono::Utc::now().timestamp();
+                let now_unix = jiff::Timestamp::now().as_second();
                 if now_unix - last_run_unix >= 20 * 3600 {
                     let rebuilt = crate::quality::rebuild_qa(&conn).unwrap_or(0);
                     let _ = crate::settings::set_i64(&conn, "ai_qa_rebuild_last_run", now_unix);
@@ -1354,10 +1354,15 @@ pub fn start_workers(
     provider: Arc<dyn HelpScoutProvider>,
     bus: EventBus,
     data_dir: PathBuf,
-    qdrant: Option<Arc<crate::vectorstore_sqlitevec::VectorIndex>>,
+    vector_index: Option<Arc<crate::vectorstore_sqlitevec::VectorIndex>>,
 ) -> Arc<WorkerManager> {
     let manager = Arc::new(WorkerManager::new(
-        db, engine, provider, bus, data_dir, qdrant,
+        db,
+        engine,
+        provider,
+        bus,
+        data_dir,
+        vector_index,
     ));
     manager.start();
     manager

@@ -160,6 +160,24 @@ pub fn set_bool(conn: &Connection, key: &str, value: bool) -> Result<()> {
     set_string(conn, key, if value { "true" } else { "false" })
 }
 
+pub const VECTOR_INDEX_ENABLED_KEY: &str = "vector_index_enabled";
+
+const LEGACY_VECTOR_INDEX_ENABLED_KEY: &str = "qdrant_enabled";
+
+pub(crate) fn apply_m064_vector_index_setting_key(conn: &Connection) -> Result<()> {
+    let Some(legacy) = get_string(conn, LEGACY_VECTOR_INDEX_ENABLED_KEY)? else {
+        return Ok(());
+    };
+    if get_string(conn, VECTOR_INDEX_ENABLED_KEY)?.is_none() {
+        set_string(conn, VECTOR_INDEX_ENABLED_KEY, &legacy)?;
+    }
+    conn.execute(
+        "DELETE FROM application_settings WHERE key = ?1",
+        params![LEGACY_VECTOR_INDEX_ENABLED_KEY],
+    )?;
+    Ok(())
+}
+
 pub(crate) fn get_int(conn: &Connection, key: &str, default: i64) -> Result<i64> {
     Ok(match get_string(conn, key)? {
         None => default,
@@ -253,8 +271,44 @@ mod tests {
         std::env::temp_dir().join(format!(
             "spp-settings-test-{tag}-{}-{}",
             std::process::id(),
-            chrono::Utc::now().timestamp_millis()
+            jiff::Timestamp::now().as_millisecond()
         ))
+    }
+
+    #[test]
+    fn vector_index_setting_migrates_the_legacy_qdrant_key() {
+        let conn = migrated_conn();
+        assert_eq!(
+            get_string(&conn, VECTOR_INDEX_ENABLED_KEY).expect("read"),
+            None,
+            "a fresh database stores no value; the default applies"
+        );
+        apply_m064_vector_index_setting_key(&conn).expect("no-op on a fresh database");
+        assert_eq!(
+            get_string(&conn, VECTOR_INDEX_ENABLED_KEY).expect("read"),
+            None
+        );
+
+        set_string(&conn, "qdrant_enabled", "false").expect("legacy value");
+        apply_m064_vector_index_setting_key(&conn).expect("migration");
+        assert!(
+            !get_bool(&conn, VECTOR_INDEX_ENABLED_KEY, true).expect("read"),
+            "the stored choice follows the renamed key"
+        );
+        assert_eq!(get_string(&conn, "qdrant_enabled").expect("read"), None);
+
+        apply_m064_vector_index_setting_key(&conn).expect("migration is idempotent");
+        assert!(!get_bool(&conn, VECTOR_INDEX_ENABLED_KEY, true).expect("read"));
+    }
+
+    #[test]
+    fn vector_index_migration_never_overwrites_the_current_key() {
+        let conn = migrated_conn();
+        set_string(&conn, "qdrant_enabled", "false").expect("legacy value");
+        set_string(&conn, VECTOR_INDEX_ENABLED_KEY, "true").expect("current value");
+        apply_m064_vector_index_setting_key(&conn).expect("migration");
+        assert!(get_bool(&conn, VECTOR_INDEX_ENABLED_KEY, false).expect("read"));
+        assert_eq!(get_string(&conn, "qdrant_enabled").expect("read"), None);
     }
 
     #[test]

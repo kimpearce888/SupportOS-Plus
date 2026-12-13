@@ -87,7 +87,11 @@ pub(crate) fn rebuild_baseline(
         conversation_count,
         observation_count: observations.len() as i64,
         dimensions,
-        last_updated: Some(chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string()),
+        last_updated: Some(
+            jiff::Timestamp::now()
+                .strftime("%Y-%m-%d %H:%M:%S")
+                .to_string(),
+        ),
         profile_version,
     }))
 }
@@ -155,7 +159,11 @@ pub(crate) fn comparison_baseline(
         conversation_count: (conv_rows.len() as i64).saturating_sub(1).max(0),
         observation_count: observations.len() as i64,
         dimensions,
-        last_updated: Some(chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string()),
+        last_updated: Some(
+            jiff::Timestamp::now()
+                .strftime("%Y-%m-%d %H:%M:%S")
+                .to_string(),
+        ),
         profile_version: 1,
     }))
 }

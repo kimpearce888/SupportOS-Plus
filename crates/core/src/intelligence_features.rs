@@ -693,7 +693,7 @@ pub fn add_incident_note(
 }
 
 fn incident_event_stamp() -> i128 {
-    chrono::Utc::now().timestamp_millis() as i128
+    jiff::Timestamp::now().as_millisecond() as i128
 }
 
 pub fn set_incident_status(conn: &Connection, incident_id: i64, status: &str) -> Result<bool> {

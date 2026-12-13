@@ -859,7 +859,7 @@ pub(crate) fn compute_current_interaction(
         customer_goal: goal,
         message_stats: stats,
         sources: "heuristic".to_string(),
-        generated_at: Some(chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)),
+        generated_at: Some(crate::timefmt::iso_millis(jiff::Timestamp::now())),
     }))
 }
 

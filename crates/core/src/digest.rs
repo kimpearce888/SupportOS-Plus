@@ -1,4 +1,3 @@
-use chrono::Utc;
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 
@@ -111,11 +110,11 @@ pub(crate) fn latest_digest_created_at(conn: &Connection) -> Option<String> {
 }
 
 fn day_bounds(days: i64) -> (String, String) {
-    let end = Utc::now();
-    let start = end - chrono::Duration::try_days(days).unwrap_or_default();
+    let end = jiff::Timestamp::now();
+    let start = crate::timefmt::days_before(end, days);
     (
-        start.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string(),
-        end.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string(),
+        crate::timefmt::iso_millis(start),
+        crate::timefmt::iso_millis(end),
     )
 }
 
@@ -422,10 +421,10 @@ fn change_facts(conn: &Connection, start: &str) -> Value {
 pub(crate) fn collect_facts(conn: &Connection, days: i64) -> (Value, String, String) {
     let days = days.clamp(1, 90);
     let (start, end) = day_bounds(days);
-    let prev_start = chrono::DateTime::parse_from_rfc3339(&start)
-        .map(|d| d - chrono::Duration::try_days(days).unwrap_or_default())
-        .map(|d| d.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string())
-        .unwrap_or_else(|_| start.clone());
+    let prev_start = crate::timefmt::parse_rfc3339(&start)
+        .map(|d| crate::timefmt::days_before(d, days))
+        .map(crate::timefmt::iso_millis)
+        .unwrap_or_else(|| start.clone());
     let facts = json!({
         "period": { "start": start, "end": end, "days": days },
         "volume": volume_facts(conn, &start, &end, &prev_start),
@@ -519,15 +518,15 @@ mod tests {
     fn facts_collect_volume_anomaly_and_happiness() {
         let conn = db();
         let day_iso = |days_back: i64| {
-            (chrono::Utc::now() - chrono::Duration::try_days(days_back).unwrap_or_default())
-                .format("%Y-%m-%dT09:00:00.000Z")
+            (crate::timefmt::days_before(jiff::Timestamp::now(), days_back))
+                .strftime("%Y-%m-%dT09:00:00.000Z")
                 .to_string()
         };
         for days_back in [6, 5, 4, 3, 2, 1] {
             let _ = seed_conversation(&conn, days_back, &day_iso(days_back), "active");
         }
-        let now_iso = chrono::Utc::now()
-            .format("%Y-%m-%dT%H:%M:%S.000Z")
+        let now_iso = jiff::Timestamp::now()
+            .strftime("%Y-%m-%dT%H:%M:%S.000Z")
             .to_string();
         let loud_day = now_iso.get(0..10).unwrap_or("").to_string();
         for n in 0..10 {
@@ -578,7 +577,6 @@ mod tests {
 #[cfg(test)]
 mod batch24_audit55_tests {
     use super::*;
-    use chrono::Utc;
 
     fn db() -> Connection {
         let mut conn = Connection::open_in_memory().expect("db");
@@ -593,10 +591,10 @@ mod batch24_audit55_tests {
     }
 
     fn bounds() -> Bounds {
-        let end = Utc::now();
-        let start = end - chrono::Duration::try_days(7).unwrap_or_default();
-        let mid = end - chrono::Duration::try_days(3).unwrap_or_default();
-        let fmt = |d: chrono::DateTime<Utc>| d.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+        let end = jiff::Timestamp::now();
+        let start = crate::timefmt::days_before(end, 7);
+        let mid = crate::timefmt::days_before(end, 3);
+        let fmt = |d: jiff::Timestamp| crate::timefmt::iso_millis(d);
         Bounds {
             start: fmt(start),
             end: fmt(end),

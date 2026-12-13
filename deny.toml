@@ -8,8 +8,6 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained (merged into zbus 6); pulled via accesskit_unix (Linux accessibility bus)" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained; pulled via accesskit_unix (Linux accessibility bus)" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained; pulled via accesskit_unix (Linux accessibility bus)" },
-    { id = "RUSTSEC-2026-0543", reason = "chrono 0.4.45 flagged unmaintained upstream on 2026-11-17; no safe upgrade yet — migration to jiff/time tracked separately, suppress until then" },
-    { id = "RUSTSEC-2026-0555", reason = "chrono-tz 0.10.4 flagged unmaintained upstream on 2026-11-17; same story as chrono — suppress pending migration" },
 ]
 
 [licenses]
@@ -50,8 +48,6 @@ skip = [
     { crate = "hashbrown", reason = "transitive: 0.15/0.16/0.17 generations required by different upstreams" },
     { crate = "linux-raw-sys", reason = "transitive: rustix generations" },
     { crate = "miniz_oxide", reason = "transitive: generations from different upstreams" },
-    { crate = "phf", reason = "transitive: generations from different upstreams" },
-    { crate = "phf_shared", reason = "transitive: generations from different upstreams" },
     { crate = "quick-xml", reason = "workspace uses 0.42; pdf-extract still requires 0.41" },
     { crate = "rustc-hash", reason = "transitive: 1.x legacy alongside 2.x" },
     { crate = "rustix", reason = "transitive: 0.38 legacy alongside 1.x" },
