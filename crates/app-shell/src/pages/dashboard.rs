@@ -87,7 +87,7 @@ pub(crate) struct DashboardScope {
     pub days: i64,
     pub mailbox_ids: Vec<i64>,
     pub channel: Option<String>,
-    pub today: Option<chrono::DateTime<chrono::Utc>>,
+    pub today: Option<jiff::Timestamp>,
 }
 
 impl Default for DashboardScope {
@@ -125,7 +125,7 @@ fn name_counts(
 
 #[must_use]
 pub(crate) fn load_dashboard(conn: &Connection, scope: &DashboardScope) -> DashboardData {
-    let now = scope.today.unwrap_or_else(chrono::Utc::now);
+    let now = scope.today.unwrap_or_else(jiff::Timestamp::now);
     let from = spp_core::business_hours::iso_days_ago_at(scope.days, now);
     let to = spp_core::business_hours::now_iso_millis_at(now);
 
@@ -478,7 +478,9 @@ impl DashboardPage {
         self.data = None;
     }
 
-    pub fn pin_today(&mut self, today: chrono::DateTime<chrono::Utc>) {
+    #[cfg(feature = "kittest-ui")]
+    #[doc(hidden)]
+    pub fn pin_today(&mut self, today: jiff::Timestamp) {
         self.scope.today = Some(today);
         self.data = None;
     }
@@ -941,8 +943,8 @@ mod tests {
     #[test]
     fn backlog_staleness_derives_from_the_pinned_anchor() {
         let db = fixture(Vec::new());
-        let anchor = chrono::TimeZone::with_ymd_and_hms(&chrono::Utc, 2026, 1, 15, 12, 0, 0)
-            .single()
+        let anchor = "2026-01-15T12:00:00Z"
+            .parse::<jiff::Timestamp>()
             .expect("anchor");
         db.with_write(|conn| {
             for (id, status, updated_days_ago) in

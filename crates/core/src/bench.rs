@@ -652,7 +652,7 @@ fn bench_db_operations_on_large_dataset() {
     assert!(t_upsert.as_secs() < 120, "vector upsert: {t_upsert:?}");
 
     let (t_knn, hits) = timeit("vector KNN search (top 20)", || {
-        index.search(&pseudo_vec(42, VECTOR_DIM), 20)
+        index.search_family(&pseudo_vec(42, VECTOR_DIM), "thread", 20)
     });
     assert_eq!(hits.len(), 20, "KNN must return the top-k");
     assert!(t_knn.as_millis() < 5_000, "vector KNN: {t_knn:?}");

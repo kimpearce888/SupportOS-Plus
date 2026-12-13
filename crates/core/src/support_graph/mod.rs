@@ -377,7 +377,7 @@ pub fn graph_stats(conn: &Connection) -> Result<Value> {
         })
         .collect();
     Ok(json!({
-        "generated_at": chrono::Utc::now().to_rfc3339(),
+        "generated_at": crate::timefmt::rfc3339(jiff::Timestamp::now()),
         "nodes": nodes,
         "edges": edges,
         "human_edges": count("SELECT 1 FROM graph_edges"),

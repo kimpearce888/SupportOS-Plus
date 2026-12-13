@@ -532,7 +532,9 @@ pub(crate) async fn analyze_interaction(
             "heuristic+ai",
             Some(PROMPT_VERSIONS_INTERACTION_OBSERVATION),
         );
-        let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        let now = jiff::Timestamp::now()
+            .strftime("%Y-%m-%d %H:%M:%S")
+            .to_string();
         let ai_observations: Vec<engine::ObservationRow> = obs
             .signals
             .iter()

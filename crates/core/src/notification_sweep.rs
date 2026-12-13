@@ -392,6 +392,7 @@ fn friendly_job_type(job_type: &str) -> String {
         "webhook_health_check" => "webhook health check".to_string(),
         "automation_action_awaiting_approval" => "automation approval".to_string(),
         "send_chat_message" => "live chat message".to_string(),
+        "refresh_chat" => "live chat refresh".to_string(),
         "outreach_send_batch" => "campaign send".to_string(),
         "download_recent_attachments" => "attachment downloads".to_string(),
         other => {
@@ -912,11 +913,13 @@ fn max_event_id(conn: &Connection) -> i64 {
 }
 
 fn now_stamp() -> String {
-    chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string()
+    jiff::Timestamp::now()
+        .strftime("%Y-%m-%d %H:%M:%S")
+        .to_string()
 }
 
 fn day_stamp() -> String {
-    chrono::Utc::now().format("%Y%m%d").to_string()
+    jiff::Timestamp::now().strftime("%Y%m%d").to_string()
 }
 
 fn thread_body(conn: &Connection, thread_local_id: Option<i64>) -> Result<Option<String>> {

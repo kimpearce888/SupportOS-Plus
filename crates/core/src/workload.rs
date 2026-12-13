@@ -320,7 +320,7 @@ pub fn snapshot(conn: &Connection) -> Result<WorkloadSnapshot> {
     )?;
 
     Ok(WorkloadSnapshot {
-        generated_at: chrono::Utc::now().to_rfc3339(),
+        generated_at: crate::timefmt::rfc3339(jiff::Timestamp::now()),
         unassigned_work: unassigned,
         agents,
         teams,
@@ -415,8 +415,8 @@ fn weighted_load(
 fn avg_active_load_7d(conn: &Connection, user_id: i64) -> Option<f64> {
     let mut total = 0i64;
     for i in 0..7 {
-        let day = chrono::Utc::now() - chrono::Duration::days(i);
-        let day = day.format("%Y-%m-%d").to_string();
+        let day = crate::timefmt::days_before(jiff::Timestamp::now(), i);
+        let day = day.strftime("%Y-%m-%d").to_string();
         let n: i64 = conn
             .query_row(
                 "SELECT COUNT(*) FROM conversations c
@@ -595,11 +595,8 @@ pub fn suggested_assignees(conn: &Connection, limit: u32) -> Result<Vec<Suggeste
             let chosen = best_available.or(best);
             let all_away = best_available.is_none();
             let waiting_minutes = row.waiting_since.as_deref().and_then(|s| {
-                chrono::DateTime::parse_from_rfc3339(s).ok().map(|t| {
-                    (chrono::Utc::now() - t.with_timezone(&chrono::Utc))
-                        .num_minutes()
-                        .max(0)
-                })
+                crate::timefmt::parse_rfc3339(s)
+                    .map(|t| jiff::Timestamp::now().duration_since(t).as_mins().max(0))
             });
             let reason = match chosen {
                 Some((_agent, after)) => format!(

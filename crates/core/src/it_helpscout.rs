@@ -1230,10 +1230,15 @@ fn chat_get_and_send_roundtrip_the_documented_wire_contract() {
             ("GET", "/v2/chats/chat-9") => MockResponse::json(
                 200,
                 json!({
-                    "id": "chat-9", "mailboxId": 3, "state": "open",
-                    "customer": {"id": 7, "first": "Kim", "last": "One"},
-                    "events": [{"id": "m-1", "type": "customer.message.created",
-                                 "text": "hi", "createdAt": "2026-10-21T10:00:00Z"}]
+                    "id": "chat-9", "beaconId": "b-1", "mailboxId": 3,
+                    "createdAt": "2026-10-21T10:00:00Z", "preview": "hi",
+                    "customer": {"id": 7, "type": "customer", "first": "Kim", "last": "One"},
+                    "_embedded": {"events": [
+                        {"id": "m-1", "chatId": "chat-9", "type": "message",
+                         "action": "message-added",
+                         "author": {"id": 7, "type": "customer", "first": "Kim", "last": "One"},
+                         "createdAt": "2026-10-21T10:00:00Z", "body": "hi"}
+                    ]}
                 }),
             ),
             ("PUT", p) if p.starts_with("/v2/chats/chat-9/messages/") => {
@@ -1254,6 +1259,7 @@ fn chat_get_and_send_roundtrip_the_documented_wire_contract() {
     assert_eq!(chat.mailbox_id, 3);
     assert_eq!(chat.state, "open");
     assert_eq!(chat.customer.expect("customer").remote_id, 7);
+    assert_eq!(chat.events[0]["body"], "hi", "the documented event body");
 
     runtime()
         .block_on(async {
@@ -1273,7 +1279,12 @@ fn chat_get_and_send_roundtrip_the_documented_wire_contract() {
         send.path
     );
     let body: Value = serde_json::from_str(&send.body).expect("send body json");
-    assert_eq!(body["text"], "we are on it");
+    assert_eq!(body["body"], "we are on it", "the documented request field");
+    assert_eq!(
+        body.get("text"),
+        None,
+        "a `text` field would be rejected as a missing body"
+    );
 }
 
 #[test]
@@ -1293,6 +1304,83 @@ fn chat_send_422_already_in_use_is_treated_as_delivered() {
         outcome.is_ok(),
         "422 must be Ok (already delivered): {outcome:?}"
     );
+}
+
+#[test]
+fn refresh_chat_job_pulls_the_chat_and_its_transcript_into_the_mirror() {
+    let _secrets = secrets_guard();
+    let mock = MockServer::start(Arc::new(|req: &crate::mockserver::MockRequest| {
+        match (req.method.as_str(), req.path.as_str()) {
+            ("GET", "/v2/chats/chat-9") => MockResponse::json(
+                200,
+                json!({
+                    "id": "chat-9", "beaconId": "b-1", "mailboxId": 3,
+                    "createdAt": "2026-10-21T10:00:00Z", "preview": "hi",
+                    "customer": {"id": 7, "type": "customer", "first": "Kim", "last": "One"},
+                    "_embedded": {"events": [
+                        {"id": "m-1", "chatId": "chat-9", "type": "message",
+                         "action": "message-added",
+                         "author": {"id": 7, "type": "customer", "first": "Kim", "last": "One"},
+                         "createdAt": "2026-10-21T10:00:00Z", "body": "hi"}
+                    ]}
+                }),
+            ),
+            _ => MockResponse::json(404, json!({"message": "no route"})),
+        }
+    }))
+    .expect("mock server");
+    let db = fixture_db();
+    let provider: Arc<dyn crate::helpscout::HelpScoutProvider> =
+        Arc::new(provider_with_token(&db, &creds(&mock)));
+    let manager = Arc::new(crate::workers::WorkerManager::new(
+        db.clone(),
+        None,
+        provider,
+        crate::event_bus::EventBus::default(),
+        std::env::temp_dir(),
+        None,
+    ));
+    let job_id = db
+        .with_write(|conn| {
+            crate::jobs::enqueue_on(
+                conn,
+                "sync",
+                "refresh_chat",
+                &json!({"chatId": "chat-9"}).to_string(),
+                1,
+                2,
+            )
+        })
+        .expect("enqueue refresh");
+
+    runtime().block_on(async { manager.tick().await });
+
+    let (status, error): (String, Option<String>) = db
+        .with_read(|conn| {
+            conn.query_row(
+                "SELECT status, error FROM jobs WHERE id = ?1",
+                rusqlite::params![job_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+        })
+        .expect("job row");
+    assert_eq!(status, "completed", "refresh job error: {error:?}");
+    assert!(
+        mock.hits().iter().any(|hit| hit.path == "/v2/chats/chat-9"),
+        "the job fetches the chat by id"
+    );
+    db.with_read(|conn| {
+        let chat = crate::chats::chat_by_id(conn, "chat-9")
+            .expect("mirror read")
+            .expect("the fetched chat is mirrored");
+        assert_eq!(chat.state, "open");
+        assert_eq!(chat.customer_remote_id, Some(7));
+        assert_eq!(chat.mailbox_remote_id, 3);
+        let messages = crate::chats::messages_for(conn, "chat-9").expect("messages");
+        assert_eq!(messages.len(), 1);
+        assert_eq!(messages[0].text.as_deref(), Some("hi"));
+        assert_eq!(messages[0].direction, "customer");
+    });
 }
 
 #[test]

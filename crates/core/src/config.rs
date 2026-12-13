@@ -91,16 +91,6 @@ fn env_str(key: &str, default: &str) -> String {
         .unwrap_or_else(|| default.to_string())
 }
 
-fn env_bool(key: &str, default: bool) -> bool {
-    match std::env::var(key) {
-        Ok(v) if !v.trim().is_empty() => matches!(
-            v.trim().to_ascii_lowercase().as_str(),
-            "true" | "1" | "yes" | "on"
-        ),
-        _ => default,
-    }
-}
-
 fn env_int(key: &str, default: i64) -> i64 {
     std::env::var(key)
         .ok()
@@ -113,7 +103,6 @@ pub struct EnvConfig {
     pub log_level: String,
     pub helpscout: EnvHelpScout,
     pub lmstudio: EnvLmStudio,
-    pub qdrant: EnvQdrant,
     pub sync: EnvSync,
 }
 
@@ -160,12 +149,6 @@ pub struct EnvLmStudio {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct EnvQdrant {
-    pub url: String,
-    pub enabled: bool,
-}
-
-#[derive(Debug, Clone, PartialEq)]
 pub struct EnvSync {
     pub interval_minutes: i64,
     pub api_concurrency: i64,
@@ -198,10 +181,6 @@ pub fn load_env_config() -> EnvConfig {
                 .filter(|s| !s.is_empty()),
             timeout_ms: env_int("LMSTUDIO_TIMEOUT_MS", 120_000),
             concurrency: env_int("LMSTUDIO_CONCURRENCY", 2),
-        },
-        qdrant: EnvQdrant {
-            url: env_str("QDRANT_URL", "http://127.0.0.1:6333"),
-            enabled: env_bool("QDRANT_ENABLED", true),
         },
         sync: EnvSync {
             interval_minutes: env_int("SYNC_INTERVAL_MINUTES", 1),

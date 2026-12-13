@@ -145,9 +145,7 @@ impl ServerEvent {
     }
 
     fn now_iso() -> String {
-        chrono::Utc::now()
-            .format("%Y-%m-%dT%H:%M:%S%.3fZ")
-            .to_string()
+        crate::timefmt::iso_millis(jiff::Timestamp::now())
     }
 
     #[must_use]

@@ -10,8 +10,8 @@ fn db() -> Connection {
 fn seed_closed_with_reply(conn: &Connection, remote: i64, days_ago: i64) -> i64 {
     let at = format!(
         "{}",
-        (chrono::Utc::now() - chrono::Duration::try_days(days_ago).unwrap_or_default())
-            .format("%Y-%m-%dT%H:%M:%S%.3fZ")
+        (crate::timefmt::days_before(jiff::Timestamp::now(), days_ago))
+            .strftime("%Y-%m-%dT%H:%M:%S%.3fZ")
     );
     conn.execute(
         "INSERT INTO conversations (remote_id, number, subject, preview, status,

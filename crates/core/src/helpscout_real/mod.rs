@@ -943,7 +943,7 @@ impl HelpScoutProvider for RealHelpScoutProvider {
             .request_pri(
                 &format!("/v2/chats/{chat_id}/messages/{message_id}"),
                 "PUT",
-                Some(json!({ "text": text })),
+                Some(json!({ "body": text })),
                 PRIORITY_USER_SEND,
             )
             .await;

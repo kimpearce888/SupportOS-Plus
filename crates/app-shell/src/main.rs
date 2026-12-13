@@ -29,6 +29,10 @@ fn main() {
         }
     };
     tracing::info!(path = %db_path.display(), "database ready (all migrations applied)");
+    tracing::info!(
+        sandboxed = spp_core::knowledge_store::parse_sandbox_enabled(),
+        "pdf/docx parse sandbox"
+    );
 
     if let Some(level) = db.with_read(|conn| {
         spp_core::settings::get_string(conn, "log_level")
@@ -43,7 +47,13 @@ fn main() {
 
     let vector_index = {
         let enabled = db
-            .with_read(|conn| spp_core::settings::get_bool(conn, "qdrant_enabled", true))
+            .with_read(|conn| {
+                spp_core::settings::get_bool(
+                    conn,
+                    spp_core::settings::VECTOR_INDEX_ENABLED_KEY,
+                    true,
+                )
+            })
             .unwrap_or(true);
         std::sync::Arc::new(spp_core::vectorstore_sqlitevec::VectorIndex::new(
             data_dir.clone(),
@@ -79,39 +89,11 @@ fn main() {
         .and_then(|p| p.parse::<u16>().ok().filter(|p| *p > 0))
         .or_else(|| spp_core::loopback::port_from_redirect_uri(&redirect_uri))
         .unwrap_or(0);
-    let loopback = match spp_core::loopback::LoopbackServer::start(
+    let _loopback = spp_core::loopback::LoopbackListener::start(
         db.clone(),
         boot.handle.clone(),
         configured_port,
-    ) {
-        Ok(server) => Some(server),
-        Err(primary) => {
-            match spp_core::loopback::LoopbackServer::start(db.clone(), boot.handle.clone(), 0) {
-                Ok(server) => {
-                    tracing::warn!(
-                        error = %primary,
-                        port = server.port(),
-                        "loopback listener could not bind the configured port; \
-                         bound an OS-assigned port instead"
-                    );
-                    Some(server)
-                }
-                Err(e) => {
-                    tracing::warn!(error = %e, "loopback listener could not be started");
-                    None
-                }
-            }
-        }
-    };
-    if let Some(server) = &loopback {
-        spp_core::loopback::record_bound_port(server.port());
-        tracing::info!(
-            port = server.port(),
-            base_url = server.base_url(),
-            "loopback listener ready (POST /webhook, GET /oauth/callback)"
-        );
-    }
-    let _loopback = loopback;
+    );
 
     let options = spp_shell::ShellOptions {
         db,

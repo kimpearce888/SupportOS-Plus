@@ -99,7 +99,7 @@ pub(super) fn build_support_health_report(
         "metrics": metrics,
         "flags": flags,
         "incident_exposure": incident_exposure,
-        "generated_at": chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string(),
+        "generated_at": crate::timefmt::iso_millis(jiff::Timestamp::now()),
         "note": "Operational facts with evidence only. No psychological or personal judgments; no aggregate \"score\" by design (plan Phase 24).",
     }))
 }

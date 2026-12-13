@@ -6,6 +6,8 @@ use serde_json::Value;
 use crate::error::{Error, Result};
 use crate::helpscout::{HsChat, HsChatEvent, HsChatParticipant};
 
+const FETCHED_CHAT_EVENT: &str = "chat.fetched";
+
 pub(crate) fn apply_m059_beacon_chats(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS beacon_chats (
@@ -89,30 +91,58 @@ fn parse_participant(v: &Value) -> Option<HsChatParticipant> {
     })
 }
 
+fn event_list(v: &Value) -> Vec<Value> {
+    v.pointer("/_embedded/events")
+        .or_else(|| v.get("events"))
+        .or_else(|| v.get("threads"))
+        .and_then(|e| e.as_array())
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn event_action(event: &Value) -> &str {
+    event
+        .get("action")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+}
+
+fn chat_ended_at(v: &Value, events: &[Value]) -> Option<String> {
+    opt_str(v, "endedAt").or_else(|| {
+        events
+            .iter()
+            .rev()
+            .find(|e| event_action(e) == "chat-ended")
+            .and_then(|e| opt_str(e, "createdAt"))
+    })
+}
+
+fn chat_is_ended(v: &Value, events: &[Value]) -> bool {
+    opt_str(v, "state").as_deref() == Some("ended")
+        || events.iter().any(|e| event_action(e) == "chat-ended")
+}
+
 #[must_use]
 pub(crate) fn parse_chat_object(v: &Value) -> Option<HsChat> {
     let id = v.get("id").and_then(|x| x.as_str())?.to_string();
     if id.is_empty() {
         return None;
     }
-    let events = ["events", "threads"]
-        .iter()
-        .find_map(|key| v.get(*key).and_then(|e| e.as_array()).cloned())
-        .unwrap_or_default();
+    let events = event_list(v);
     Some(HsChat {
         id,
         beacon_id: opt_str(v, "beaconId"),
         mailbox_id: v.get("mailboxId").and_then(|x| x.as_i64()).unwrap_or(0),
         customer: v.get("customer").and_then(parse_participant),
         assignee: v.get("assignee").and_then(parse_participant),
-        state: v
-            .get("state")
-            .and_then(|x| x.as_str())
-            .unwrap_or("open")
-            .to_string(),
+        state: if chat_is_ended(v, &events) {
+            "ended".to_string()
+        } else {
+            opt_str(v, "state").unwrap_or_else(|| "open".to_string())
+        },
         preview: opt_str(v, "preview"),
         created_at: opt_str(v, "createdAt"),
-        ended_at: opt_str(v, "endedAt"),
+        ended_at: chat_ended_at(v, &events),
         conversation_remote_id: v
             .get("conversationId")
             .or_else(|| v.get("conversation").and_then(|c| c.get("id")))
@@ -139,12 +169,20 @@ pub fn ingest_event(conn: &Connection, event_type: &str, payload: &Value) -> Res
             "{event_type}: payload carries no chat object (string id)"
         )));
     };
-    upsert_chat(conn, &event)?;
-    record_event_messages(conn, &event.chat)?;
-    Ok(())
+    store_chat(conn, &event)
 }
 
-fn upsert_chat(conn: &Connection, event: &HsChatEvent) -> Result<()> {
+pub fn store_fetched_chat(conn: &Connection, chat: &HsChat) -> Result<()> {
+    store_chat(
+        conn,
+        &HsChatEvent {
+            event_type: FETCHED_CHAT_EVENT.to_string(),
+            chat: chat.clone(),
+        },
+    )
+}
+
+fn store_chat(conn: &Connection, event: &HsChatEvent) -> Result<()> {
     let chat = &event.chat;
     let ended = event.event_type == "beacon.chat.ended" || chat.state == "ended";
     let state = if ended { "ended" } else { "open" };
@@ -160,7 +198,7 @@ fn upsert_chat(conn: &Connection, event: &HsChatEvent) -> Result<()> {
         .find_map(|e| opt_str(e, "createdAt"))
         .or_else(|| chat.ended_at.clone())
         .or_else(|| chat.created_at.clone())
-        .unwrap_or_else(|| chrono::Utc::now().to_rfc3339());
+        .unwrap_or_else(|| crate::timefmt::rfc3339(jiff::Timestamp::now()));
     conn.execute(
         "INSERT INTO beacon_chats (
             chat_id, beacon_id, mailbox_remote_id, customer_remote_id, customer_name,
@@ -202,14 +240,17 @@ fn upsert_chat(conn: &Connection, event: &HsChatEvent) -> Result<()> {
             Option::<i64>::None,
         ],
     )?;
-    Ok(())
+    record_event_messages(conn, chat)
+}
+
+fn event_text(event: &Value) -> Option<String> {
+    opt_str(event, "body")
+        .or_else(|| opt_str(event, "text"))
+        .filter(|t| !t.trim().is_empty())
 }
 
 fn last_message_text(chat: &HsChat) -> Option<String> {
-    chat.events
-        .iter()
-        .rev()
-        .find_map(|e| opt_str(e, "text").filter(|t| !t.is_empty()))
+    chat.events.iter().rev().find_map(event_text)
 }
 
 fn event_message_id(event: &Value) -> Option<String> {
@@ -224,18 +265,40 @@ fn event_message_id(event: &Value) -> Option<String> {
 }
 
 fn event_direction(event: &Value) -> &'static str {
-    let kind = opt_str(event, "type").unwrap_or_default();
+    let kind = format!(
+        "{} {}",
+        opt_str(event, "type").unwrap_or_default(),
+        opt_str(event, "action").unwrap_or_default()
+    );
     if kind.contains("customer") {
-        "customer"
-    } else if kind.contains("agent") {
-        "agent"
-    } else {
-        "system"
+        return "customer";
     }
+    if kind.contains("agent") {
+        return "agent";
+    }
+    if opt_str(event, "type").as_deref() == Some("note") {
+        return "note";
+    }
+    match event.pointer("/author/type").and_then(Value::as_str) {
+        Some("customer") => "customer",
+        Some("user") | Some("agent") => "agent",
+        _ => "system",
+    }
+}
+
+fn event_author_name(event: &Value) -> Option<String> {
+    let author = event.get("author").and_then(|author| match author {
+        Value::String(_) => opt_str(event, "author"),
+        participant => parse_participant(participant).map(|p| p.name()),
+    });
+    author.filter(|name| !name.is_empty())
 }
 
 fn record_event_messages(conn: &Connection, chat: &HsChat) -> Result<()> {
     for event in &chat.events {
+        let Some(text) = event_text(event) else {
+            continue;
+        };
         let Some(message_id) = event_message_id(event) else {
             continue;
         };
@@ -247,8 +310,8 @@ fn record_event_messages(conn: &Connection, chat: &HsChat) -> Result<()> {
                 chat.id,
                 message_id,
                 event_direction(event),
-                opt_str(event, "author"),
-                opt_str(event, "text"),
+                event_author_name(event),
+                text,
                 opt_str(event, "createdAt"),
             ],
         )?;
@@ -349,8 +412,7 @@ static MESSAGE_ID_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[must_use]
 pub fn new_message_id() -> String {
-    let nanos = chrono::Utc::now()
-        .timestamp_nanos_opt()
+    let nanos = i64::try_from(jiff::Timestamp::now().as_nanosecond())
         .unwrap_or_default()
         .unsigned_abs();
     let pid = u64::from(std::process::id());
@@ -376,11 +438,20 @@ pub(crate) fn record_outgoing_message(
         "INSERT OR IGNORE INTO beacon_chat_messages
             (chat_id, message_id, direction, sender_name, text, created_at)
          VALUES (?1, ?2, 'agent', NULL, ?3, ?4)",
-        params![chat_id, message_id, text, chrono::Utc::now().to_rfc3339()],
+        params![
+            chat_id,
+            message_id,
+            text,
+            crate::timefmt::rfc3339(jiff::Timestamp::now())
+        ],
     )?;
     conn.execute(
         "UPDATE beacon_chats SET preview = ?2, last_event_at = ?3 WHERE chat_id = ?1",
-        params![chat_id, text, chrono::Utc::now().to_rfc3339()],
+        params![
+            chat_id,
+            text,
+            crate::timefmt::rfc3339(jiff::Timestamp::now())
+        ],
     )?;
     Ok(())
 }
@@ -720,6 +791,145 @@ mod tests {
         let guard = send_block(&conn, "ghost-chat", Some(9)).expect("guard");
         assert!(!guard.can_send);
         assert!(guard.hint.contains("not in the mirror"), "{}", guard.hint);
+    }
+
+    pub(super) fn documented_chat(chat_id: &str, with_end_event: bool) -> Value {
+        let mut events = vec![
+            serde_json::json!({
+                "id": "80af4089-7157-3df3-b4a0-3453ad6bb244", "chatId": chat_id,
+                "type": "message", "action": "message-added",
+                "author": {"id": 498746, "type": "customer", "first": "Vernon", "last": "Bear"},
+                "createdAt": "2026-10-21T10:01:00Z", "body": "Whoa there!"
+            }),
+            serde_json::json!({
+                "id": "2427d95b-7a4e-3be4-b8a6-a6ce89b5a7e2", "chatId": chat_id,
+                "type": "line_item", "action": "chat-accepted",
+                "author": {"id": 4440, "type": "user", "first": "Jack", "last": "Sprout"},
+                "createdAt": "2026-10-21T10:02:00Z"
+            }),
+            serde_json::json!({
+                "id": "9d4a6c2e-1b3f-4c5d-8e7a-0f1e2d3c4b5a", "chatId": chat_id,
+                "type": "note", "action": "note-added",
+                "author": {"id": 4440, "type": "user", "first": "Jack", "last": "Sprout"},
+                "createdAt": "2026-10-21T10:03:00Z", "body": "check the export logs"
+            }),
+            serde_json::json!({
+                "id": "5b1e7c9a-2d4f-4a6b-8c3d-9e0f1a2b3c4d", "chatId": chat_id,
+                "type": "message", "action": "message-added",
+                "author": {"id": 4440, "type": "user", "first": "Jack", "last": "Sprout"},
+                "createdAt": "2026-10-21T10:04:00Z", "body": "Looking now."
+            }),
+        ];
+        if with_end_event {
+            events.push(serde_json::json!({
+                "id": "c2f8a1d6-3e4b-4f5a-9b6c-7d8e9f0a1b2c", "chatId": chat_id,
+                "type": "line_item", "action": "chat-ended",
+                "createdAt": "2026-10-21T10:05:00Z"
+            }));
+        }
+        serde_json::json!({
+            "id": chat_id,
+            "beaconId": "ed8e9fe0-acf4-4b44-b1fc-a5bff956e7a8",
+            "mailboxId": 2599,
+            "createdAt": "2026-10-21T10:00:00.982028Z",
+            "assignee": {"id": 4440, "type": "agent", "first": "Jack", "last": "Sprout"},
+            "customer": {"id": 498746, "type": "customer", "first": "Vernon", "last": "Bear"},
+            "preview": "Whoa there!",
+            "_embedded": {"events": events}
+        })
+    }
+
+    #[test]
+    fn documented_chat_object_reads_embedded_events_and_the_end_event() {
+        let chat = parse_chat_object(&documented_chat("chat-9", true)).expect("chat object");
+        assert_eq!(chat.id, "chat-9");
+        assert_eq!(chat.mailbox_id, 2599);
+        assert_eq!(chat.customer.expect("customer").remote_id, 498746);
+        assert_eq!(chat.assignee.expect("assignee").remote_id, 4440);
+        assert_eq!(chat.events.len(), 5);
+        assert_eq!(chat.state, "ended");
+        assert_eq!(chat.ended_at.as_deref(), Some("2026-10-21T10:05:00Z"));
+
+        let open = parse_chat_object(&documented_chat("chat-9", false)).expect("chat object");
+        assert_eq!(open.state, "open");
+        assert_eq!(open.ended_at, None);
+    }
+
+    #[test]
+    fn a_fetched_chat_merges_its_transcript_into_the_mirror() {
+        let conn = super::tests::fresh_conn();
+        ingest_event(&conn, "beacon.chat.created", &chat_payload("chat-9")).expect("created");
+        let fetched = parse_chat_object(&documented_chat("chat-9", true)).expect("chat object");
+        store_fetched_chat(&conn, &fetched).expect("store fetched chat");
+
+        let chat = chat_by_id(&conn, "chat-9").expect("read").expect("row");
+        assert_eq!(
+            chat.state, "ended",
+            "the chat-ended event closes the mirror row"
+        );
+        assert_eq!(chat.ended_at.as_deref(), Some("2026-10-21T10:05:00Z"));
+        assert_eq!(
+            chat.customer_remote_id,
+            Some(498746),
+            "the platform object wins"
+        );
+        assert_eq!(chat.assignee_remote_id, Some(4440));
+
+        let messages = messages_for(&conn, "chat-9").expect("messages");
+        let transcript: Vec<(&str, Option<&str>, Option<&str>)> = messages
+            .iter()
+            .map(|m| {
+                (
+                    m.direction.as_str(),
+                    m.sender_name.as_deref(),
+                    m.text.as_deref(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            transcript,
+            vec![
+                ("customer", Some("Vernon Bear"), Some("Whoa there!")),
+                ("note", Some("Jack Sprout"), Some("check the export logs")),
+                ("agent", Some("Jack Sprout"), Some("Looking now.")),
+            ],
+            "line items carry no body and are not transcript rows"
+        );
+
+        store_fetched_chat(&conn, &fetched).expect("replayed fetch");
+        assert_eq!(
+            messages_for(&conn, "chat-9").expect("messages").len(),
+            3,
+            "a replayed fetch never duplicates a message"
+        );
+    }
+
+    #[test]
+    fn a_documented_webhook_payload_stores_message_bodies() {
+        let conn = super::tests::fresh_conn();
+        ingest_event(
+            &conn,
+            "beacon.chat.customer.replied",
+            &documented_chat("chat-9", false),
+        )
+        .expect("ingest documented payload");
+        let chat = chat_by_id(&conn, "chat-9").expect("read").expect("row");
+        assert_eq!(chat.state, "open");
+        let messages = messages_for(&conn, "chat-9").expect("messages");
+        assert_eq!(messages.len(), 3);
+        assert_eq!(messages[0].text.as_deref(), Some("Whoa there!"));
+        assert_eq!(messages[0].sender_name.as_deref(), Some("Vernon Bear"));
+    }
+
+    #[test]
+    fn an_open_fetch_never_reopens_a_chat_the_mirror_closed() {
+        let conn = super::tests::fresh_conn();
+        ingest_event(&conn, "beacon.chat.created", &chat_payload("chat-9")).expect("created");
+        end_chat(&conn, "chat-9", None).expect("end locally");
+        let fetched = parse_chat_object(&documented_chat("chat-9", false)).expect("chat object");
+        store_fetched_chat(&conn, &fetched).expect("store fetched chat");
+        let chat = chat_by_id(&conn, "chat-9").expect("read").expect("row");
+        assert_eq!(chat.state, "ended");
     }
 }
 

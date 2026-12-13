@@ -653,21 +653,21 @@ impl InboxPage {
                         self.unsnooze(db, bus);
                     }
                 } else {
-                    let now = chrono::Utc::now();
+                    let now = jiff::Timestamp::now();
                     let presets = [
-                        ("2h", now + chrono::Duration::hours(2)),
-                        ("tomorrow", now + chrono::Duration::hours(24)),
-                        ("3d", now + chrono::Duration::hours(72)),
+                        ("2h", spp_core::timefmt::hours_after(now, 2)),
+                        ("tomorrow", spp_core::timefmt::hours_after(now, 24)),
+                        ("3d", spp_core::timefmt::hours_after(now, 72)),
                     ];
                     for (label, at) in presets {
                         if design::chip(ui, false, label)
                             .on_hover_text(format!(
                                 "snooze until {} (Help Scout); a customer reply wakes it up",
-                                at.format("%Y-%m-%d %H:%M UTC")
+                                at.strftime("%Y-%m-%d %H:%M UTC")
                             ))
                             .clicked()
                         {
-                            let until = at.format("%Y-%m-%dT%H:%M:%SZ").to_string();
+                            let until = at.strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
                             self.snooze(db, bus, until);
                         }
                     }

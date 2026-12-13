@@ -1018,7 +1018,7 @@ fn dominant_value(observations: &[&ObservationRow]) -> Option<String> {
     if observations.is_empty() {
         return None;
     }
-    let now = chrono::Utc::now().timestamp_millis() as f64;
+    let now = jiff::Timestamp::now().as_millisecond() as f64;
     let mut scores: std::collections::HashMap<&str, f64> = std::collections::HashMap::new();
     for o in observations {
         let age_days = parse_age_days(&o.observed_at, now);
@@ -1033,8 +1033,8 @@ fn dominant_value(observations: &[&ObservationRow]) -> Option<String> {
 
 fn parse_age_days(observed_at: &str, now_ms: f64) -> f64 {
     let iso = format!("{}Z", observed_at.replace(' ', "T"));
-    chrono::DateTime::parse_from_rfc3339(&iso)
-        .map(|t| ((now_ms - t.timestamp_millis() as f64) / 86_400_000.0).max(0.0))
+    crate::timefmt::parse_rfc3339(&iso)
+        .map(|t| ((now_ms - t.as_millisecond() as f64) / 86_400_000.0).max(0.0))
         .unwrap_or(999.0)
 }
 
@@ -1081,7 +1081,11 @@ pub(crate) fn record_observations_for(
     let observed_at = conv_date
         .filter(|d| !d.is_empty())
         .map(|d| cap_chars(&d.replace('T', " "), 19))
-        .unwrap_or_else(|| chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string());
+        .unwrap_or_else(|| {
+            jiff::Timestamp::now()
+                .strftime("%Y-%m-%d %H:%M:%S")
+                .to_string()
+        });
     let rows: Vec<ObservationRow> = current
         .signals
         .iter()

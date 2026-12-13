@@ -1474,7 +1474,11 @@ impl SettingsPage {
                     ui.end_row();
                     let prev = db
                         .with_read(|conn| {
-                            spp_core::settings::get_bool(conn, "qdrant_enabled", true)
+                            spp_core::settings::get_bool(
+                                conn,
+                                spp_core::settings::VECTOR_INDEX_ENABLED_KEY,
+                                true,
+                            )
                         })
                         .unwrap_or(true);
                     let enabled = prev;
@@ -1499,7 +1503,11 @@ impl SettingsPage {
                     ui.end_row();
                     if next != prev {
                         let result = db.with_write(|conn| {
-                            spp_core::settings::set_bool(conn, "qdrant_enabled", next)
+                            spp_core::settings::set_bool(
+                                conn,
+                                spp_core::settings::VECTOR_INDEX_ENABLED_KEY,
+                                next,
+                            )
                         });
                         match result {
                             Ok(()) => {

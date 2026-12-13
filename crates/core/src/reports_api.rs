@@ -293,7 +293,11 @@ pub fn get_capability(conn: &Connection) -> ReportsCapability {
 
 pub(crate) fn set_capability(conn: &Connection, capability: ReportsCapability) -> Result<()> {
     crate::settings::set_string(conn, CAPABILITY_KEY, capability.as_str())?;
-    crate::settings::set_i64(conn, CAPABILITY_CHECKED_AT, chrono::Utc::now().timestamp())?;
+    crate::settings::set_i64(
+        conn,
+        CAPABILITY_CHECKED_AT,
+        jiff::Timestamp::now().as_second(),
+    )?;
     Ok(())
 }
 

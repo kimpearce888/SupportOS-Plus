@@ -323,16 +323,13 @@ pub(crate) fn semantic_hits(
         }
     };
     let search_limit = limit.saturating_mul(4).max(12);
-    let hits = index.search(&vector, search_limit);
+    let hits = index.search_family(&vector, "conversation_chunk", search_limit);
     let mut best: Vec<(i64, f64)> = Vec::new();
     for hit in hits {
         let payload = match hit.payload.as_object() {
             Some(p) => p,
             None => continue,
         };
-        if payload.get("entity_type").and_then(|v| v.as_str()) != Some("conversation_chunk") {
-            continue;
-        }
         let Some(entity_id) = payload.get("entity_id").and_then(|v| v.as_i64()) else {
             continue;
         };
@@ -756,14 +753,18 @@ fn parse_epoch_millis(s: &str) -> i64 {
         "%Y-%m-%d",
     ];
     for f in try_formats {
-        if let Ok(dt) = chrono::NaiveDateTime::parse_from_str(s, f) {
-            return dt.and_utc().timestamp_millis();
+        if let Some(ms) = jiff::civil::DateTime::strptime(f, s)
+            .ok()
+            .and_then(crate::timefmt::civil_utc_ms)
+        {
+            return ms;
         }
         if f == "%Y-%m-%d"
-            && let Ok(d) = chrono::NaiveDate::parse_from_str(s, f)
-            && let Some(midnight) = d.and_hms_opt(0, 0, 0)
+            && let Ok(d) = jiff::civil::Date::strptime(f, s)
+            && let Some(ms) =
+                crate::timefmt::civil_utc_ms(d.to_datetime(jiff::civil::time(0, 0, 0, 0)))
         {
-            return midnight.and_utc().timestamp_millis();
+            return ms;
         }
     }
     0

@@ -1,5 +1,38 @@
 use super::*;
 
+pub(super) fn callback_gate(route: spp_core::loopback::CallbackRoute) -> Result<u16, String> {
+    use spp_core::loopback::CallbackRoute;
+    match route {
+        CallbackRoute::Serving { port } => Ok(port),
+        CallbackRoute::ListenerDown {
+            retrying_port: Some(port),
+        } => Err(format!(
+            "loopback listener NOT running — port :{port} is in use by another program, \
+             so webhook ingress and the OAuth callback are unavailable; SupportOS+ \
+             keeps retrying that port and connects as soon as it is free"
+        )),
+        CallbackRoute::ListenerDown {
+            retrying_port: None,
+        } => Err(
+            "loopback listener NOT running — webhook ingress and the OAuth \
+             callback are unavailable; check the startup log for the bind error"
+                .to_string(),
+        ),
+        CallbackRoute::WrongPort {
+            redirect_port,
+            bound_port,
+        } => Err(format!(
+            "OAuth callback misrouted — Help Scout sends the browser to :{redirect_port} \
+             (the redirect URI) but the loopback listener is bound to :{bound_port}, so \
+             the browser flow is disabled until both use the same port. Make them match \
+             and restart SupportOS+: either remove SPP_LOOPBACK_PORT (or set it to \
+             {redirect_port}) and keep port {redirect_port} free, or set \
+             HELPSCOUT_REDIRECT_URI to http://localhost:{bound_port}/oauth/callback and \
+             register that exact URL on your Help Scout app"
+        )),
+    }
+}
+
 impl SettingsPage {
     pub(super) fn begin_oauth(&mut self, db: &DbHandle) {
         let live = self.provider.as_ref().and_then(|p| p.real());
@@ -24,8 +57,7 @@ impl SettingsPage {
         creds: &spp_core::helpscout_real::HsCredentials,
         redirect_uri: &str,
     ) {
-        let bound = spp_core::loopback::bound_port()
-            .or_else(|| spp_core::loopback::port_from_redirect_uri(redirect_uri));
+        let bound = spp_core::loopback::bound_port();
         self.begin_oauth_on(db, creds, redirect_uri, bound);
     }
 
@@ -36,25 +68,22 @@ impl SettingsPage {
         redirect_uri: &str,
         bound: Option<u16>,
     ) {
-        let Some(bound_port) = bound else {
-            self.error = Some(
-                "the SupportOS+ callback listener is not running — webhooks and \
-                 the OAuth callback are unavailable. Restart SupportOS+ and \
-                 check the log for the listener bind error."
-                    .into(),
-            );
-            self.authorize_url = None;
-            return;
+        let listener_port = match callback_gate(spp_core::loopback::callback_route(
+            redirect_uri,
+            bound,
+            None,
+        )) {
+            Ok(port) => port,
+            Err(problem) => {
+                self.error = Some(problem);
+                self.authorize_url = None;
+                return;
+            }
         };
-        let effective_redirect = match spp_core::loopback::port_from_redirect_uri(redirect_uri) {
-            Some(port) if port == bound_port => redirect_uri.to_string(),
-            Some(_) => format!("http://localhost:{bound_port}/oauth/callback"),
-            None => redirect_uri.to_string(),
-        };
-        if !spp_core::loopback::listener_answers(bound_port) {
+        if !spp_core::loopback::listener_answers(listener_port) {
             self.error = Some(format!(
                 "the SupportOS+ callback listener is not answering on port \
-                 {bound_port}. Either SupportOS+ was not restarted after the \
+                 {listener_port}. Either SupportOS+ was not restarted after the \
                  credentials were saved, or another program is using the \
                  port. Restart SupportOS+ and try again; if the port is \
                  taken, close that program (or set HELPSCOUT_REDIRECT_URI \
@@ -64,14 +93,14 @@ impl SettingsPage {
             self.authorize_url = None;
             return;
         }
-        match spp_core::loopback::begin_oauth(db, creds, &effective_redirect) {
+        match spp_core::loopback::begin_oauth(db, creds, redirect_uri) {
             Ok(url) => {
                 self.message = Some(format!(
-                    "Authorization URL ready — the callback listener answers on \
-                     :{bound_port}. Register {effective_redirect} EXACTLY as the \
-                     callback URL on your Help Scout app if it differs from what \
-                     is registered. Complete the flow in the browser; the loopback \
-                     listener stores the token."
+                    "Authorization URL ready — Help Scout sends the browser back to \
+                     {redirect_uri}, where the callback listener answers on \
+                     :{listener_port}. Register {redirect_uri} EXACTLY as the \
+                     callback URL on your Help Scout app. Complete the flow in the \
+                     browser; the loopback listener stores the token."
                 ));
                 self.authorize_url = Some(url);
             }
