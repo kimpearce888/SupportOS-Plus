@@ -4,6 +4,94 @@ All notable changes to **SupportOS+** (SupportOS-Plus) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed — the dead-code audit
+
+Two passes over the independent audit's findings. Changes the user can
+see are listed under Added and Changed below.
+
+- **Live Chats can show a transcript and send a reply again.** The
+  app-shell's provider handle forwarded neither `get_chat` nor
+  `send_chat_message`, so both always failed. Selecting a chat now
+  fetches it by id and merges its transcript into the local mirror
+  (10 second cooldown, only with a connected Help Scout account). The
+  reply body matches the documented API (`{"body": …}`), and the
+  mirror reads the documented `_embedded.events` shape.
+- **Live Chats and Ratings say why the list is empty.** Help Scout
+  documents no list endpoint for chats or ratings; they arrive by
+  webhook and are fetched by id. The Live Chats empty state now says
+  so instead of leaving an unexplained blank list.
+- **Vector search honours the scope and entity filters.** Filters
+  chosen in the search lanes are applied inside the dense nearest
+  neighbour query for every entity family; before, they took effect
+  in tests only.
+- **The OAuth callback no longer silently moves to another port.**
+  When the configured port is busy, SupportOS+ logs an error and keeps
+  retrying that port. Settings → Help Scout shows the error, the
+  browser authorization button is disabled while the listener's port
+  differs from the redirect URI's, and starting the flow refuses
+  rather than rewriting the redirect URI.
+- **The parse sandbox fails loudly off Linux.** A build with the
+  `sandbox` feature on a non-Linux target now stops at compile time;
+  an unsandboxed pdf or docx parse logs a warning.
+- **Two unmaintained crates are gone.** chrono and chrono-tz are
+  replaced by jiff (details under Changed).
+- Test helpers that only the interface tests use are compiled only
+  with the `kittest-ui` feature, or are hidden from the documentation.
+
+### Added
+
+- **A switch for the AI evaluation mode** (Settings → Sync & AI, card
+  "AI behaviour"). The application read the `ai_evaluation_mode`
+  setting but offered no way to change it, so the kill switch could
+  only be turned on by editing the settings table by hand. While the
+  switch is on, notes, replies, status changes and assignments are
+  not sent to Help Scout, and queued outbound work is marked failed
+  instead of being delivered. A warning on the page shows the state;
+  saving applies it at once, without a restart.
+- **arm64 release assets.** Every release publishes an aarch64 AppImage
+  and .deb beside the x86_64 ones, and one `SHA256SUMS.txt` covers
+  both. CI builds and smoke-tests both architectures on every change;
+  the release workflow installs the .deb on Ubuntu 22.04, Ubuntu 24.04
+  and Debian 12 containers of both architectures.
+
+### Changed
+
+- **Ten provider methods with no caller are removed** from the
+  `HelpScoutProvider` trait and every implementation:
+  `list_docs`, `submit_rating`, `customer_replies`, `reset`,
+  `update_custom_fields`, `schedule_thread`,
+  `publish_scheduled_thread`, `delete_thread_schedule`,
+  `get_routing_configuration` and `ping`. Documents are still
+  synchronized through `list_doc_collections`, `list_doc_categories`
+  and `list_doc_articles`, and the connection is checked with `get_me`.
+- **The single-instance lock works on Windows.** It used `flock`, a
+  Unix-only call, so the application could not be built for Windows.
+  It uses `flock` on Unix and `LockFileEx` on Windows; `libc` is now a
+  Unix-only dependency and `windows-sys` a Windows-only one.
+- **Time handling moved from chrono to jiff.** Stored timestamps keep
+  their exact shape. Time zone rules come from the operating system
+  when it has them, and otherwise from a copy embedded in the
+  executable (no more than about 280 KB), so business hours still work
+  on a machine without time zone data. When the operating system
+  updates its time zone data, the application follows it.
+- **The legacy "qdrant" names are gone.** The settings keys are
+  `vector_index` and `vector_index_enabled`; existing values are
+  migrated once at startup.
+- **CI runs the zero-comment check.** The `strip-comments --check`
+  step is part of the workflow, so the comment policy is enforced
+  rather than only documented.
+- **CI builds and smoke-tests arm64** (see Added).
+- **The dependency audit is stricter.** cargo-deny is pinned to 0.22.3
+  and runs with all features for both release targets (x86_64 and
+  aarch64 Linux).
+- **`xtask healthcheck` reports an unmigrated database** ("not
+  migrated") instead of stopping at the first missing table.
+- **Dependencies.** `url` 2.5.9 and `serde_json` 1.0.157 close four
+  published advisories, and the yanked releases in `Cargo.lock` are
+  replaced.
+
 ## [1.10.2] — 2026-11-16
 
 ### Fixed — the audit-fix patch (program 4)
