@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "SupportOS+ native desktop shell: eframe/egui (decision D1), theme from the settings table, flock single-instance, background-task bridge, ported pages."
+description = "SupportOS+ native desktop shell: eframe/egui (decision D1), theme from the settings table, single-instance lock, background-task bridge, ported pages."
 
 [lib]
 name = "spp_shell"
@@ -25,7 +25,6 @@ sandbox = ["supportos-plus-core/sandbox"]
 eframe.workspace = true
 supportos-plus-core.workspace = true
 jiff.workspace = true
-libc = "0.2"
 tokio.workspace = true
 tracing.workspace = true
 rusqlite.workspace = true
@@ -33,6 +32,12 @@ serde_json.workspace = true
 sha2 = "0.11"
 hex = "0.4"
 thiserror.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO"] }
 
 [dev-dependencies]
 egui_kittest = { version = "0.37.0", features = ["eframe", "snapshot", "wgpu"] }
