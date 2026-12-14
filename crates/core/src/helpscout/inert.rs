@@ -170,6 +170,11 @@ impl HelpScoutProvider for EmptyHelpScoutProvider {
             .collect())
     }
 
+    async fn list_docs(&self) -> Result<Vec<HsDocArticle>> {
+        let world = self.lock_world();
+        Ok(world.doc_articles.clone())
+    }
+
     async fn list_ratings(&self) -> Result<Vec<HsRating>> {
         let world = self.lock_world();
         Ok(world.ratings.clone())
@@ -498,6 +503,51 @@ impl HelpScoutProvider for EmptyHelpScoutProvider {
         Ok(true)
     }
 
+    async fn update_custom_fields(
+        &self,
+        conversation_id: i64,
+        fields: Vec<(i64, Option<String>)>,
+    ) -> Result<bool> {
+        let mut guard = self.lock_world();
+        let now = crate::timefmt::iso_millis(jiff::Timestamp::now());
+        let world: &mut InertWorld = &mut guard;
+        let Some(conv) = world
+            .conversations
+            .iter_mut()
+            .find(|c| c.remote_id == conversation_id)
+        else {
+            return Err(not_found_remote("PUT"));
+        };
+        let preserved_system: Vec<crate::helpscout::HsCustomFieldValue> = conv
+            .custom_fields
+            .iter()
+            .filter(|f| f.system_type.is_some() && !fields.iter().any(|(id, _)| *id == f.field_id))
+            .cloned()
+            .collect();
+        conv.custom_fields = preserved_system;
+        for (id, value) in fields {
+            let def = world.fields.iter().find(|d| d.remote_id == id);
+            let value_str = value.unwrap_or_default();
+            let text = def
+                .and_then(|d| {
+                    d.options
+                        .iter()
+                        .find(|o| o.id.to_string() == value_str)
+                        .map(|o| o.label.clone())
+                })
+                .unwrap_or_else(|| value_str.clone());
+            conv.custom_fields
+                .push(crate::helpscout::HsCustomFieldValue {
+                    field_id: id,
+                    value: Some(value_str),
+                    text: Some(text),
+                    system_type: def.and_then(|d| d.system_type.clone()),
+                });
+        }
+        conv.updated_at = Some(now);
+        Ok(true)
+    }
+
     async fn snooze_conversation(
         &self,
         conversation_id: i64,
@@ -528,6 +578,47 @@ impl HelpScoutProvider for EmptyHelpScoutProvider {
             return Err(not_found_remote("DELETE"));
         };
         conv.snoozed_until = None;
+        Ok(true)
+    }
+
+    async fn schedule_thread(
+        &self,
+        conversation_id: i64,
+        thread_id: i64,
+        scheduled_for: String,
+        _unschedule_on_customer_reply: bool,
+    ) -> Result<bool> {
+        let mut guard = self.lock_world();
+        let world: &mut InertWorld = &mut guard;
+        let Some(t) = world.threads.iter_mut().find(|t| t.remote_id == thread_id) else {
+            return Err(not_found_remote("PUT"));
+        };
+        t.scheduled_for = Some(scheduled_for);
+        t.state = Some("scheduled".into());
+        let _ = conversation_id;
+        Ok(true)
+    }
+
+    async fn publish_scheduled_thread(&self, conversation_id: i64, thread_id: i64) -> Result<bool> {
+        let mut guard = self.lock_world();
+        let world: &mut InertWorld = &mut guard;
+        let Some(t) = world.threads.iter_mut().find(|t| t.remote_id == thread_id) else {
+            return Err(not_found_remote("PATCH"));
+        };
+        t.state = Some("published".into());
+        let _ = conversation_id;
+        Ok(true)
+    }
+
+    async fn delete_thread_schedule(&self, conversation_id: i64, thread_id: i64) -> Result<bool> {
+        let mut guard = self.lock_world();
+        let world: &mut InertWorld = &mut guard;
+        let Some(t) = world.threads.iter_mut().find(|t| t.remote_id == thread_id) else {
+            return Err(not_found_remote("DELETE"));
+        };
+        t.state = Some("draft".into());
+        t.scheduled_for = None;
+        let _ = conversation_id;
         Ok(true)
     }
 
@@ -573,6 +664,26 @@ impl HelpScoutProvider for EmptyHelpScoutProvider {
              (Settings -> Help Scout) and re-run the download"
                 .into(),
         ))
+    }
+
+    async fn get_routing_configuration(
+        &self,
+        mailbox_id: i64,
+    ) -> Result<Option<serde_json::Value>> {
+        let guard = self.lock_world();
+        let world: &InertWorld = &guard;
+        Ok(Some(serde_json::json!({
+            "state": "enabled",
+            "assignmentLimit": 10,
+            "assignmentMethod": "round_robin",
+            "userIds": world.users.iter().map(|u| u.remote_id).collect::<Vec<_>>(),
+            "rotation": [],
+            "mailboxId": mailbox_id,
+        })))
+    }
+
+    async fn ping(&self) -> Result<bool> {
+        Ok(true)
     }
 }
 
