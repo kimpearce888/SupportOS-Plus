@@ -582,16 +582,6 @@ impl HelpScoutProvider for RealHelpScoutProvider {
         ))
     }
 
-    async fn list_docs(&self) -> Result<Vec<HsDocArticle>> {
-        let mut out = Vec::new();
-        for col in self.list_doc_collections().await? {
-            for a in self.list_doc_articles(col.remote_id).await? {
-                out.push(a);
-            }
-        }
-        Ok(out)
-    }
-
     async fn list_ratings(&self) -> Result<Vec<HsRating>> {
         Err(Error::Other(
             "Help Scout exposes no list endpoint for ratings: they arrive via \
@@ -1558,26 +1548,6 @@ impl HelpScoutProvider for RealHelpScoutProvider {
         Ok(true)
     }
 
-    async fn update_custom_fields(
-        &self,
-        conversation_id: i64,
-        fields: Vec<(i64, Option<String>)>,
-    ) -> Result<bool> {
-        let body = json!({
-            "fields": fields
-                .iter()
-                .map(|(id, value)| json!({ "id": id, "value": value.clone().unwrap_or_default() }))
-                .collect::<Vec<_>>()
-        });
-        self.request(
-            &format!("/v2/conversations/{conversation_id}/fields"),
-            "PUT",
-            Some(body),
-        )
-        .await?;
-        Ok(true)
-    }
-
     async fn snooze_conversation(
         &self,
         conversation_id: i64,
@@ -1599,46 +1569,6 @@ impl HelpScoutProvider for RealHelpScoutProvider {
     async fn unsnooze_conversation(&self, conversation_id: i64) -> Result<bool> {
         self.request(
             &format!("/v2/conversations/{conversation_id}/snooze"),
-            "DELETE",
-            None,
-        )
-        .await?;
-        Ok(true)
-    }
-
-    async fn schedule_thread(
-        &self,
-        conversation_id: i64,
-        thread_id: i64,
-        scheduled_for: String,
-        unschedule_on_customer_reply: bool,
-    ) -> Result<bool> {
-        self.request(
-            &format!("/v2/conversations/{conversation_id}/threads/{thread_id}/schedule"),
-            "PUT",
-            Some(json!({
-                "scheduledFor": scheduled_for,
-                "unscheduleOnCustomerReply": unschedule_on_customer_reply,
-                "sendAsCreator": false,
-            })),
-        )
-        .await?;
-        Ok(true)
-    }
-
-    async fn publish_scheduled_thread(&self, conversation_id: i64, thread_id: i64) -> Result<bool> {
-        self.request(
-            &format!("/v2/conversations/{conversation_id}/threads/{thread_id}/schedule"),
-            "PATCH",
-            Some(json!({ "op": "replace", "path": "/state", "value": "published" })),
-        )
-        .await?;
-        Ok(true)
-    }
-
-    async fn delete_thread_schedule(&self, conversation_id: i64, thread_id: i64) -> Result<bool> {
-        self.request(
-            &format!("/v2/conversations/{conversation_id}/threads/{thread_id}/schedule"),
             "DELETE",
             None,
         )
@@ -1695,30 +1625,6 @@ impl HelpScoutProvider for RealHelpScoutProvider {
                 }
             }
         }
-    }
-
-    async fn get_routing_configuration(
-        &self,
-        mailbox_id: i64,
-    ) -> Result<Option<serde_json::Value>> {
-        match self
-            .request(&format!("/v2/mailboxes/{mailbox_id}/routing"), "GET", None)
-            .await
-        {
-            Ok(v) => Ok(Some(v)),
-            Err(e) => {
-                if crate::helpscout_real::hs_status(&e) == Some(404) {
-                    Ok(None)
-                } else {
-                    Err(e)
-                }
-            }
-        }
-    }
-
-    async fn ping(&self) -> Result<bool> {
-        self.get_me().await?;
-        Ok(true)
     }
 }
 

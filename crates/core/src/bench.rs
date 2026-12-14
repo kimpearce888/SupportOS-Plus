@@ -298,10 +298,6 @@ impl crate::helpscout::HelpScoutProvider for LocalBenchProvider {
         Ok(Vec::new())
     }
 
-    async fn list_docs(&self) -> crate::error::Result<Vec<crate::helpscout::HsDocArticle>> {
-        Ok(Vec::new())
-    }
-
     async fn list_ratings(&self) -> crate::error::Result<Vec<crate::helpscout::HsRating>> {
         Ok(Vec::new())
     }

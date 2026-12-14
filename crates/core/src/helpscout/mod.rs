@@ -558,8 +558,6 @@ pub trait HelpScoutProvider: Send + Sync {
 
     async fn list_beacon_chats(&self) -> Result<Vec<HsBeaconChat>>;
 
-    async fn list_docs(&self) -> Result<Vec<HsDocArticle>>;
-
     async fn list_ratings(&self) -> Result<Vec<HsRating>>;
 
     async fn get_rating(&self, _rating_id: i64) -> Result<Option<HsRating>> {
@@ -744,19 +742,6 @@ pub trait HelpScoutProvider: Send + Sync {
         ))
     }
 
-    fn submit_rating(
-        &self,
-        _conversation_remote_id: i64,
-        _rating: &str,
-        _comments: Option<&str>,
-    ) -> Option<HsRating> {
-        None
-    }
-
-    fn customer_replies(&self, _conversation_remote_id: i64, _text: &str) {}
-
-    fn reset(&self) {}
-
     fn docs_configured(&self) -> bool {
         true
     }
@@ -764,16 +749,6 @@ pub trait HelpScoutProvider: Send + Sync {
     async fn update_tags(&self, _conversation_id: i64, _tags: Vec<String>) -> Result<bool> {
         Err(crate::error::Error::Other(
             "update_tags is not supported by this provider".into(),
-        ))
-    }
-
-    async fn update_custom_fields(
-        &self,
-        _conversation_id: i64,
-        _fields: Vec<(i64, Option<String>)>,
-    ) -> Result<bool> {
-        Err(crate::error::Error::Other(
-            "update_custom_fields is not supported by this provider".into(),
         ))
     }
 
@@ -794,34 +769,6 @@ pub trait HelpScoutProvider: Send + Sync {
         ))
     }
 
-    async fn schedule_thread(
-        &self,
-        _conversation_id: i64,
-        _thread_id: i64,
-        _scheduled_for: String,
-        _unschedule_on_customer_reply: bool,
-    ) -> Result<bool> {
-        Err(crate::error::Error::Other(
-            "schedule_thread is not supported by this provider".into(),
-        ))
-    }
-
-    async fn publish_scheduled_thread(
-        &self,
-        _conversation_id: i64,
-        _thread_id: i64,
-    ) -> Result<bool> {
-        Err(crate::error::Error::Other(
-            "publish_scheduled_thread is not supported by this provider".into(),
-        ))
-    }
-
-    async fn delete_thread_schedule(&self, _conversation_id: i64, _thread_id: i64) -> Result<bool> {
-        Err(crate::error::Error::Other(
-            "delete_thread_schedule is not supported by this provider".into(),
-        ))
-    }
-
     async fn run_workflow(&self, _workflow_id: i64, _conversation_id: i64) -> Result<bool> {
         Err(crate::error::Error::Other(
             "run_workflow is not supported by this provider".into(),
@@ -835,19 +782,6 @@ pub trait HelpScoutProvider: Send + Sync {
         _attachment_id: i64,
     ) -> Result<Option<AttachmentData>> {
         Ok(None)
-    }
-
-    async fn get_routing_configuration(
-        &self,
-        _mailbox_id: i64,
-    ) -> Result<Option<serde_json::Value>> {
-        Ok(None)
-    }
-
-    async fn ping(&self) -> Result<bool> {
-        Err(crate::error::Error::Other(
-            "ping is not supported by this provider".into(),
-        ))
     }
 }
 
