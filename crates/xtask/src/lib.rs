@@ -1,4 +1,5 @@
 pub mod gate;
+pub mod healthcheck;
 pub mod icons;
 pub mod package;
 pub mod strip;
