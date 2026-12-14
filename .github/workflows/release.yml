@@ -23,10 +23,24 @@ env:
 
 jobs:
   build:
-    name: build + test + package (ubuntu:22.04, glibc 2.35 baseline)
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
+    name: build + test + package (${{ matrix.arch }}, ubuntu:22.04, glibc 2.35 baseline)
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
     container: ubuntu:22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+            timeout: 90
+            appimage_arch: x86_64
+            deb_arch: amd64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            timeout: 150
+            appimage_arch: aarch64
+            deb_arch: arm64
     steps:
       - name: Install build essentials
         run: |
@@ -54,6 +68,9 @@ jobs:
       - name: No-simulation gate
         run: cargo run --locked -p supportos-plus-xtask -- gate
 
+      - name: Zero-comment policy (strip-comments --check)
+        run: cargo run --locked -p supportos-plus-xtask -- strip-comments --check
+
       - name: Format check
         run: cargo fmt --all --check
 
@@ -79,19 +96,24 @@ jobs:
         run: cargo run --locked -p supportos-plus-xtask -- deb --skip-build
 
       - name: Stage dist/ (versioned names + SHA-256 checksums)
+        env:
+          ARCH: ${{ matrix.arch }}
+          APPIMAGE_ARCH: ${{ matrix.appimage_arch }}
+          DEB_ARCH: ${{ matrix.deb_arch }}
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           VERSION=$(awk -F'"' '/^version =/{print $2; exit}' Cargo.toml)
           mkdir -p dist
-          cp target/appimage/SupportOS-Plus-x86_64.AppImage \
-             "dist/SupportOS-Plus-${VERSION}-x86_64.AppImage"
-          cp target/deb/supportos-plus_*_amd64.deb \
-             "dist/supportos-plus_${VERSION}_amd64.deb"
+          cp "target/appimage/SupportOS-Plus-${APPIMAGE_ARCH}.AppImage" \
+             "dist/SupportOS-Plus-${VERSION}-${APPIMAGE_ARCH}.AppImage"
+          cp target/deb/supportos-plus_*_"${DEB_ARCH}".deb \
+             "dist/supportos-plus_${VERSION}_${DEB_ARCH}.deb"
           cd dist
           sha256sum SupportOS-Plus-* supportos-plus_* > SHA256SUMS.txt
           {
             echo "product: SupportOS+ (SupportOS-Plus)"
             echo "version: ${VERSION}"
+            echo "arch: ${ARCH}"
             echo "commit: $(git rev-parse HEAD)"
             echo "built-on: ubuntu:22.04 container (glibc 2.35 baseline)"
             echo "built-at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -101,33 +123,43 @@ jobs:
       - name: Upload dist artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: dist
+          name: dist-${{ matrix.arch }}
           path: dist/*
           if-no-files-found: error
 
   verify-deb:
-    name: "verify .deb on ${{ matrix.container }}"
+    name: "verify ${{ matrix.arch }} .deb on ${{ matrix.container }}"
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        arch: [x86_64, arm64]
         container: [ubuntu:22.04, ubuntu:24.04, debian:12]
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+            deb_arch: amd64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            deb_arch: arm64
     container: ${{ matrix.container }}
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: dist
+          name: dist-${{ matrix.arch }}
           path: dist
 
       - name: Integrity check (uploaded checksums)
         run: cd dist && sha256sum -c SHA256SUMS.txt
 
       - name: Install via APT (dependency resolution)
+        env:
+          DEB_ARCH: ${{ matrix.deb_arch }}
         run: |
           apt-get update
-          apt-get install -y ./dist/supportos-plus_*_amd64.deb
+          apt-get install -y ./dist/supportos-plus_*_"${DEB_ARCH}".deb
 
       - name: Package metadata + installed files
         run: |
@@ -180,8 +212,10 @@ jobs:
           test "$rc" -eq 124
 
       - name: Reinstall (dpkg file-replacement / upgrade mechanics)
+        env:
+          DEB_ARCH: ${{ matrix.deb_arch }}
         run: |
-          apt-get install -y --reinstall ./dist/supportos-plus_*_amd64.deb
+          apt-get install -y --reinstall ./dist/supportos-plus_*_"${DEB_ARCH}".deb
           SPP_SMOKE=1 /usr/bin/supportos-plus
 
       - name: Uninstall keeps user data; record fully cleared
@@ -205,27 +239,43 @@ jobs:
           fi
 
   verify-appimage:
-    name: verify AppImage (ubuntu-latest, glibc newer)
+    name: verify ${{ matrix.arch }} AppImage (glibc newer than the baseline)
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+            appimage_arch: x86_64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            appimage_arch: aarch64
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: dist
+          name: dist-${{ matrix.arch }}
           path: dist
 
       - name: Integrity check (uploaded checksums)
+        env:
+          APPIMAGE_ARCH: ${{ matrix.appimage_arch }}
         run: |
-          chmod +x dist/SupportOS-Plus-*-x86_64.AppImage
+          chmod +x dist/SupportOS-Plus-*-"${APPIMAGE_ARCH}".AppImage
           cd dist && sha256sum -c SHA256SUMS.txt
 
       - name: Smoke test (boot chain inside the AppImage)
+        env:
+          APPIMAGE_ARCH: ${{ matrix.appimage_arch }}
         run: |
           APPIMAGE_EXTRACT_AND_RUN=1 SPP_SMOKE=1 \
-            dist/SupportOS-Plus-*-x86_64.AppImage
+            dist/SupportOS-Plus-*-"${APPIMAGE_ARCH}".AppImage
 
       - name: GUI launch under Xvfb (self-contained runtime)
+        env:
+          APPIMAGE_ARCH: ${{ matrix.appimage_arch }}
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -233,7 +283,7 @@ jobs:
           set +e
           APPIMAGE_EXTRACT_AND_RUN=1 timeout --signal=TERM 25s \
             xvfb-run -a -s "-screen 0 1280x800x24" \
-            dist/SupportOS-Plus-*-x86_64.AppImage
+            dist/SupportOS-Plus-*-"${APPIMAGE_ARCH}".AppImage
           rc=$?
           set -e
           test "$rc" -eq 124
@@ -252,8 +302,13 @@ jobs:
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: dist
-          path: dist
+          name: dist-x86_64
+          path: dist/x86_64
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: dist-arm64
+          path: dist/arm64
 
       - name: Resolve tag + version
         env:
@@ -271,13 +326,29 @@ jobs:
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
 
-      - name: Verify artifacts match this exact source commit
+      - name: Verify artifacts match this exact source commit; merge checksums
         run: |
           SHA=$(git rev-parse HEAD)
-          grep -q "commit: $SHA" dist/BUILD-INFO.txt \
-            || { echo "BUILD-INFO commit mismatch"; exit 1; }
-          grep -q "version: $VERSION" dist/BUILD-INFO.txt \
-            || { echo "BUILD-INFO version mismatch"; exit 1; }
+          for arch in x86_64 arm64; do
+            (cd "dist/$arch" && sha256sum -c SHA256SUMS.txt)
+            grep -q "^commit: $SHA$" "dist/$arch/BUILD-INFO.txt" \
+              || { echo "BUILD-INFO commit mismatch ($arch)"; exit 1; }
+            grep -q "^version: $VERSION$" "dist/$arch/BUILD-INFO.txt" \
+              || { echo "BUILD-INFO version mismatch ($arch)"; exit 1; }
+          done
+          {
+            (cd dist/x86_64 && sha256sum SupportOS-Plus-* supportos-plus_*)
+            (cd dist/arm64 && sha256sum SupportOS-Plus-* supportos-plus_*)
+          } > dist/SHA256SUMS.txt
+          {
+            cat dist/x86_64/BUILD-INFO.txt
+            echo
+            cat dist/arm64/BUILD-INFO.txt
+          } > dist/BUILD-INFO.txt
+          mv dist/x86_64/*.AppImage dist/x86_64/*.deb \
+             dist/arm64/*.AppImage dist/arm64/*.deb dist/
+          rm -r dist/x86_64 dist/arm64
+          cat dist/SHA256SUMS.txt dist/BUILD-INFO.txt
 
       - name: Compose release notes
         run: |
@@ -285,7 +356,8 @@ jobs:
             echo "Install-ready Linux packages for **SupportOS+** (SupportOS-Plus) $VERSION."
             echo
             echo "Built and verified by CI from commit $(git rev-parse HEAD) on ubuntu:22.04"
-            echo "(glibc 2.35 baseline); artifacts are byte-identical to the files tested below."
+            echo "(glibc 2.35 baseline), for x86_64 and for arm64; artifacts are"
+            echo "byte-identical to the files tested below."
             echo
             echo "## Downloads"
             echo
@@ -298,10 +370,13 @@ jobs:
             echo
             echo "## Install"
             echo
-            echo '**.deb** — Ubuntu 22.04 LTS / 24.04 LTS, Debian 12+ (x86_64):'
+            echo '**.deb** — Ubuntu 22.04 LTS / 24.04 LTS, Debian 12+ (x86_64 and arm64):'
             echo
             echo '```sh'
+            echo "# x86_64 (amd64)"
             echo "sudo apt install ./supportos-plus_${VERSION}_amd64.deb"
+            echo "# arm64 (aarch64)"
+            echo "sudo apt install ./supportos-plus_${VERSION}_arm64.deb"
             echo '```'
             echo
             echo 'APT downloads and resolves every declared dependency automatically.'
@@ -313,11 +388,15 @@ jobs:
             echo 'the pre-1.0.0 `supportos-plusplus` directory on first launch — no'
             echo 'manual steps, nothing lost.'
             echo
-            echo '**AppImage** — any modern x86_64 desktop (glibc >= 2.35):'
+            echo '**AppImage** — any modern x86_64 or arm64 desktop (glibc >= 2.35):'
             echo
             echo '```sh'
+            echo "# x86_64 (amd64)"
             echo "chmod +x SupportOS-Plus-${VERSION}-x86_64.AppImage"
             echo "./SupportOS-Plus-${VERSION}-x86_64.AppImage"
+            echo "# arm64 (aarch64)"
+            echo "chmod +x SupportOS-Plus-${VERSION}-aarch64.AppImage"
+            echo "./SupportOS-Plus-${VERSION}-aarch64.AppImage"
             echo '```'
             echo
             echo 'Runs without installation; bundles everything except the host display'
@@ -326,21 +405,21 @@ jobs:
             echo
             echo "## System requirements"
             echo
-            echo "- CPU: x86_64 (amd64); OS: glibc 2.35+ (Ubuntu 22.04 LTS+, Debian 12+)"
+            echo "- CPU: x86_64 (amd64) or arm64 (aarch64); OS: glibc 2.35+ (Ubuntu 22.04 LTS+, Debian 12+)"
             echo "- A desktop session (X11 or Wayland); Mesa or any GPU driver"
             echo "- ~200 MB free disk space; no compilation, no dev tools, no manual setup"
             echo
             echo "## Verified in CI for this release"
             echo
             echo "- fmt + clippy (\`-D warnings\`) + the full workspace test suite,"
-            echo "  including the Landlock/seccomp parse-sandbox feature"
+            echo "  including the Landlock/seccomp parse-sandbox feature, on x86_64 and on arm64"
             echo "- .deb installed through APT on clean ubuntu:22.04, ubuntu:24.04 and"
-            echo "  debian:12 containers: dependency resolution, desktop entry + icons,"
-            echo "  boot-chain smoke, a 0.2.x-to-1.x data-directory upgrade"
-            echo "  (in-place migration, database preserved), GUI launch under Xvfb with"
-            echo "  only declared dependencies, reinstall, uninstall (user data"
+            echo "  debian:12 containers, on x86_64 and on arm64: dependency resolution,"
+            echo "  desktop entry + icons, boot-chain smoke, a 0.2.x-to-1.x data-directory"
+            echo "  upgrade (in-place migration, database preserved), GUI launch under Xvfb"
+            echo "  with only declared dependencies, reinstall, uninstall (user data"
             echo "  preserved), purge"
-            echo "- AppImage: boot-chain smoke + GUI launch under Xvfb"
+            echo "- AppImage on both architectures: boot-chain smoke + GUI launch under Xvfb"
             echo "- SHA-256 checksums in \`SHA256SUMS.txt\`; every download link checked live"
           } > body.md
 
@@ -357,16 +436,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/SupportOS-Plus-*-x86_64.AppImage \
-              dist/supportos-plus_*_amd64.deb dist/SHA256SUMS.txt \
+            gh release upload "$TAG" dist/SupportOS-Plus-*.AppImage \
+              dist/supportos-plus_*.deb dist/SHA256SUMS.txt \
               dist/BUILD-INFO.txt --clobber
             gh release edit "$TAG" --notes-file body.md \
               --title "SupportOS+ ${VERSION}"
           else
             gh release create "$TAG" --target "$(git rev-parse HEAD)" \
               --title "SupportOS+ ${VERSION}" --notes-file body.md \
-              dist/SupportOS-Plus-*-x86_64.AppImage \
-              dist/supportos-plus_*_amd64.deb \
+              dist/SupportOS-Plus-*.AppImage \
+              dist/supportos-plus_*.deb \
               dist/SHA256SUMS.txt dist/BUILD-INFO.txt
           fi
 
