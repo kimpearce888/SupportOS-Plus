@@ -1161,7 +1161,7 @@ impl SyncEngine {
                     &conn,
                     run_id,
                     RunUpdate {
-                        state: Some("ERROR".into()),
+                        state: Some("ERROR"),
                         resources_done: None,
                         resources_total: None,
                         records_processed: Some(0),
@@ -1213,7 +1213,7 @@ impl SyncEngine {
                 &conn,
                 run_id,
                 RunUpdate {
-                    state: Some("LIVE".into()),
+                    state: Some("LIVE"),
                     resources_done: None,
                     resources_total: None,
                     records_processed: Some(processed + removed),

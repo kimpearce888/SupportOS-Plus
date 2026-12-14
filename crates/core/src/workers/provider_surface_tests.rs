@@ -5,6 +5,8 @@ use crate::helpscout::{
     HsBeaconChat, HsDocArticle, HsMailbox, HsRating, HsTag, HsTeam, HsUser, Page, ThreadCreated,
 };
 use std::sync::Mutex;
+
+type RecordedFieldUpdates = Vec<(i64, Vec<(i64, Option<String>)>)>;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[derive(Default)]
@@ -13,7 +15,7 @@ struct RecordingProvider {
     scheduled: Mutex<Vec<(i64, i64, String, bool)>>,
     published: Mutex<Vec<(i64, i64)>>,
     schedule_deletions: Mutex<Vec<(i64, i64)>>,
-    custom_fields: Mutex<Vec<(i64, Vec<(i64, Option<String>)>)>>,
+    custom_fields: Mutex<RecordedFieldUpdates>,
     submitted_ratings: Mutex<Vec<(i64, String, Option<String>)>>,
     customer_replies_seen: Mutex<Vec<(i64, String)>>,
     resets: AtomicUsize,
