@@ -300,6 +300,9 @@ pub struct InboxPage {
     assistant_pending: Option<i64>,
     assistant_error: Option<String>,
     drafts: std::collections::HashMap<i64, StashedDraft>,
+    field_edits: std::collections::HashMap<i64, String>,
+    rating_pick: String,
+    rating_comment: String,
 }
 
 #[derive(Debug, Clone)]
@@ -391,6 +394,9 @@ impl InboxPage {
             assistant_pending: None,
             assistant_error: None,
             drafts: std::collections::HashMap::new(),
+            field_edits: std::collections::HashMap::new(),
+            rating_pick: String::new(),
+            rating_comment: String::new(),
         }
     }
 
@@ -1085,6 +1091,218 @@ impl InboxPage {
         self.set_status_message(outcome.message(), outcome.is_rejected());
         self.reload_detail(db);
         self.reload_list(db);
+        outcome
+    }
+
+    pub(crate) fn set_custom_fields(
+        &mut self,
+        db: &DbHandle,
+        bus: &EventBus,
+        detail: &ConversationDetail,
+    ) -> ActionOutcome {
+        let fields: Vec<serde_json::Value> = detail
+            .custom_fields
+            .iter()
+            .map(|f| {
+                let value = self
+                    .field_edits
+                    .get(&f.field_remote_id)
+                    .cloned()
+                    .unwrap_or_else(|| f.value.clone().unwrap_or_default());
+                json!({ "id": f.field_remote_id, "value": value })
+            })
+            .collect();
+        if fields.is_empty() {
+            return ActionOutcome::Rejected("This mailbox defines no custom fields.".into());
+        }
+        let result: std::result::Result<i64, String> = db.with_write(|conn| {
+            guard_eval_mode(conn)?;
+            if !provider_connected(conn) {
+                return Err(NOT_CONNECTED.to_string());
+            }
+            queue_job(
+                conn,
+                "update_custom_fields",
+                &json!({ "conversationId": detail.id, "fields": fields }),
+                Some(detail.id),
+                None,
+            )
+        });
+        let outcome = match result {
+            Ok(_) => {
+                self.field_edits.clear();
+                emit_updated(bus, detail.id, detail.number);
+                ActionOutcome::Success(
+                    "Custom fields accepted — sending to Help Scout (watch the status line)."
+                        .into(),
+                )
+            }
+            Err(reason) => ActionOutcome::Rejected(reason),
+        };
+        self.set_status_message(outcome.message(), outcome.is_rejected());
+        outcome
+    }
+
+    pub(crate) fn schedule_reply(
+        &mut self,
+        db: &DbHandle,
+        bus: &EventBus,
+        detail: &ConversationDetail,
+        scheduled_for: String,
+    ) -> ActionOutcome {
+        let body = self.composer_body.trim().to_string();
+        if body.is_empty() {
+            return ActionOutcome::Rejected(
+                "Write the reply first — there is no text to schedule.".into(),
+            );
+        }
+        let cc = self.composer_cc.clone();
+        let bcc = self.composer_bcc.clone();
+        let key = format!(
+            "{}|{scheduled_for}",
+            reply_key(detail.remote_id, true, &body)
+        );
+        let result: std::result::Result<i64, String> = db.with_write(|conn| {
+            guard_eval_mode(conn)?;
+            if !provider_connected(conn) {
+                return Err(NOT_CONNECTED.to_string());
+            }
+            let existing: Option<String> = conn
+                .query_row(
+                    "SELECT status FROM outbound_jobs WHERE idempotency_key = ?1",
+                    rusqlite::params![&key],
+                    |r| r.get(0),
+                )
+                .ok();
+            if existing.is_some_and(|status| status != "failed") {
+                return Err(
+                    "This exact reply was already scheduled (duplicate-send protection)."
+                        .to_string(),
+                );
+            }
+            queue_job(
+                conn,
+                "schedule_reply",
+                &json!({
+                    "conversationId": detail.id,
+                    "text": body,
+                    "cc": cc,
+                    "bcc": bcc,
+                    "scheduledFor": scheduled_for,
+                    "unscheduleOnCustomerReply": true,
+                }),
+                Some(detail.id),
+                Some(&key),
+            )
+        });
+        let outcome = match result {
+            Ok(_) => {
+                self.composer_body.clear();
+                self.draft_saved = false;
+                emit_updated(bus, detail.id, detail.number);
+                ActionOutcome::Success(format!(
+                    "Reply scheduled for {scheduled_for} — Help Scout creates a draft and \
+                     sends it at that time; a customer reply cancels it."
+                ))
+            }
+            Err(reason) => ActionOutcome::Rejected(reason),
+        };
+        self.set_status_message(outcome.message(), outcome.is_rejected());
+        outcome
+    }
+
+    pub(crate) fn record_rating(
+        &mut self,
+        db: &DbHandle,
+        bus: &EventBus,
+        detail: &ConversationDetail,
+    ) -> ActionOutcome {
+        let rating = self.rating_pick.trim().to_string();
+        if rating.is_empty() {
+            return ActionOutcome::Rejected(
+                "Pick a rating value first (Great, Okay or Not Good).".into(),
+            );
+        }
+        let comments = self.rating_comment.trim().to_string();
+        let result: std::result::Result<(), String> = db.with_write(|conn| {
+            guard_eval_mode(conn)?;
+            if !provider_connected(conn) {
+                return Err(NOT_CONNECTED.to_string());
+            }
+            spp_core::jobs::enqueue(
+                conn,
+                "record_rating",
+                &json!({
+                    "conversationId": detail.id,
+                    "rating": rating,
+                    "comments": if comments.is_empty() { None } else { Some(comments) },
+                })
+                .to_string(),
+            )
+            .map_err(|e| e.to_string())?;
+            Ok(())
+        });
+        let outcome = match result {
+            Ok(()) => {
+                self.rating_comment.clear();
+                self.rating_pick.clear();
+                emit_updated(bus, detail.id, detail.number);
+                ActionOutcome::Success(
+                    "Rating recorded — kept in the local mirror (Help Scout documents no \
+                     API for submitting one)."
+                        .into(),
+                )
+            }
+            Err(reason) => ActionOutcome::Rejected(reason),
+        };
+        self.set_status_message(outcome.message(), outcome.is_rejected());
+        outcome
+    }
+
+    pub(crate) fn thread_schedule_action(
+        &mut self,
+        db: &DbHandle,
+        bus: &EventBus,
+        detail: &ConversationDetail,
+        entry: &spp_core::inbox::ThreadEntry,
+        kind: &str,
+    ) -> ActionOutcome {
+        if entry.remote_id <= 0 {
+            return ActionOutcome::Rejected(
+                "This thread has no remote id yet — refresh the conversation first.".into(),
+            );
+        }
+        let result: std::result::Result<i64, String> = db.with_write(|conn| {
+            guard_eval_mode(conn)?;
+            if !provider_connected(conn) {
+                return Err(NOT_CONNECTED.to_string());
+            }
+            queue_job(
+                conn,
+                kind,
+                &json!({
+                    "conversationId": detail.id,
+                    "threadRemoteId": entry.remote_id,
+                }),
+                Some(detail.id),
+                None,
+            )
+        });
+        let outcome = match result {
+            Ok(_) => {
+                emit_updated(bus, detail.id, detail.number);
+                ActionOutcome::Success(
+                    if kind == "publish_scheduled_thread" {
+                        "Sending the scheduled reply now — watch the status line."
+                    } else {
+                        "Schedule cancelled — the reply goes back to a draft."
+                    }
+                    .into(),
+                )
+            }
+            Err(reason) => ActionOutcome::Rejected(reason),
+        };
+        self.set_status_message(outcome.message(), outcome.is_rejected());
         outcome
     }
 

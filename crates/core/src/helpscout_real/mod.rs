@@ -1720,6 +1720,10 @@ impl HelpScoutProvider for RealHelpScoutProvider {
         self.get_me().await?;
         Ok(true)
     }
+
+    fn reset(&self) {
+        self.limiter.reset();
+    }
 }
 
 impl RealHelpScoutProvider {

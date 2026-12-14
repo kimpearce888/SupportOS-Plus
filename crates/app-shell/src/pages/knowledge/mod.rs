@@ -805,6 +805,22 @@ impl KnowledgePage {
                     crate::pages::sync_health::spawn_docs_sync(db, engine);
                     self.status_message = Some("Help Center sync started…".into());
                 }
+                if design::button_with_icon(
+                    ui,
+                    Icon::Refresh,
+                    "Reconcile all docs",
+                    ButtonVariant::Outline,
+                )
+                .on_hover_text(
+                    "pull every article across all collections in one flat pass and \
+                     remove mirror rows whose article no longer exists remotely",
+                )
+                .clicked()
+                    && let Some(engine) = engine
+                {
+                    crate::pages::sync_health::spawn_docs_reconcile(db, engine);
+                    self.status_message = Some("Help Center reconcile started…".into());
+                }
             },
         );
         let docs_key_missing = db.with_read(|conn| {

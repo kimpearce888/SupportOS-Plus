@@ -705,8 +705,8 @@ fn upsert_thread(conn: &Connection, conversation_local: i64, t: &HsThread) -> Re
         "INSERT INTO conversation_threads
              (conversation_id, type, state, body_text, from_type,
               created_by_user_id, created_by_customer_id, created_by_system_user_id,
-              created_at, remote_id, raw_json_hash)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+              created_at, remote_id, raw_json_hash, scheduled_for)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
          ON CONFLICT(remote_id) DO UPDATE SET
             conversation_id = excluded.conversation_id, type = excluded.type,
             state = excluded.state,
@@ -718,7 +718,8 @@ fn upsert_thread(conn: &Connection, conversation_local: i64, t: &HsThread) -> Re
             -- DB-05 (M18): threads resurrect on upsert too
             -- (conversationRepo.ts:667 `deleted_at=NULL`).
             deleted_at = NULL,
-            raw_json_hash = excluded.raw_json_hash",
+            raw_json_hash = excluded.raw_json_hash,
+            scheduled_for = excluded.scheduled_for",
         params![
             conversation_local,
             t.kind,
@@ -730,7 +731,8 @@ fn upsert_thread(conn: &Connection, conversation_local: i64, t: &HsThread) -> Re
             created_by_system_user_id,
             t.created_at,
             t.remote_id,
-            raw_json_hash
+            raw_json_hash,
+            t.scheduled_for
         ],
     )?;
     record_thread_event(
@@ -1131,6 +1133,112 @@ impl SyncEngine {
         }
         self.emit_sync_completed("docs", processed, failed, trigger);
         Ok(results)
+    }
+
+    pub async fn reconcile_docs_flat(
+        &self,
+        trigger: crate::events::SyncTrigger,
+    ) -> Result<(i64, i64)> {
+        self.guard_provider_connected()?;
+        if self
+            .running
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return Err(Error::Other("A sync is already running".into()));
+        }
+        let _running = RunningGuard(&self.running);
+        let run_id = {
+            let conn = self.lock();
+            start_run(&conn, "docs_reconcile")?
+        };
+        let articles = match self.provider.list_docs().await {
+            Ok(a) => a,
+            Err(e) => {
+                let conn = self.lock();
+                record_failure(&conn, "docs_reconcile", &e.to_string(), 1);
+                let _ = update_run(
+                    &conn,
+                    run_id,
+                    RunUpdate {
+                        state: Some("ERROR".into()),
+                        resources_done: None,
+                        resources_total: None,
+                        records_processed: Some(0),
+                        errors: Some(1),
+                        detail: Some(serde_json::Value::String(e.to_string())),
+                        finished: true,
+                    },
+                );
+                return Err(e);
+            }
+        };
+        let kept: std::collections::HashSet<String> =
+            articles.iter().map(|a| a.remote_id.clone()).collect();
+        let (mut processed, mut removed) = (0i64, 0i64);
+        {
+            let mut conn = self.lock();
+            for a in &articles {
+                let Some(col_local) = local_id_str(&conn, "docs_collections", &a.collection_id)
+                else {
+                    continue;
+                };
+                upsert_doc_article(&mut conn, a, col_local)?;
+                processed += 1;
+            }
+            let existing: Vec<String> = crate::db::query_rows(
+                &conn,
+                "SELECT remote_id FROM docs_articles WHERE deleted_at IS NULL",
+                [],
+                |r| r.get::<_, String>(0),
+            )?;
+            for remote in existing {
+                if !kept.contains(&remote) {
+                    conn.execute(
+                        "DELETE FROM docs_articles WHERE remote_id = ?1",
+                        params![remote],
+                    )?;
+                    removed += 1;
+                }
+            }
+        }
+        if processed > 0 {
+            let conn = self.lock();
+            let _ = crate::jobs::enqueue_on(&conn, "embeddings", "embed_docs_chunks", "{}", 4, 2);
+        }
+        {
+            let conn = self.lock();
+            record_success(&conn, "docs_reconcile", processed);
+            let _ = update_run(
+                &conn,
+                run_id,
+                RunUpdate {
+                    state: Some("LIVE".into()),
+                    resources_done: None,
+                    resources_total: None,
+                    records_processed: Some(processed + removed),
+                    errors: Some(0),
+                    detail: Some(
+                        format!("{processed} articles reconciled, {removed} stale article(s) removed")
+                            .into(),
+                    ),
+                    finished: true,
+                },
+            );
+            let _ = crate::audit::log_event(
+                &conn,
+                "info",
+                "docs",
+                &format!(
+                    "Help Center reconcile finished: {processed} articles confirmed, \
+                     {removed} stale article(s) removed"
+                ),
+                None,
+                None,
+            );
+        }
+        self.emit_sync_completed("docs", processed + removed, 0, trigger);
+        Ok((processed, removed))
     }
 
     async fn sync_missing_threads(&self) -> Result<ResourceSyncResult> {

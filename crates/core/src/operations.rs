@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use crate::catalog::OperationsTileKey;
 use crate::catalog::routes::{AUTOMATION, DIAGNOSTICS, ISSUES, OUTREACH, SYNC_HEALTH};
 use crate::error::{Error, Result};
+use crate::helpscout::HelpScoutProvider as _;
 use crate::saved_views::RESPONSE_STATE_SQL;
 
 pub(crate) const OPS_WAITING_THRESHOLD_SETTING: &str = "ops_waiting_threshold_minutes";
@@ -477,6 +478,203 @@ fn count_campaign_activity(conn: &Connection) -> Result<u32> {
     Ok(u32::try_from(n).unwrap_or(0))
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RoutingConfigurationRow {
+    pub mailbox_local_id: i64,
+    pub mailbox_name: String,
+    pub state: Option<String>,
+    pub assignment_method: Option<String>,
+    pub assignment_limit: Option<i64>,
+    pub user_ids: Vec<i64>,
+    pub fetched_at: Option<String>,
+}
+
+#[must_use]
+pub fn load_routing_configurations(conn: &Connection) -> Vec<RoutingConfigurationRow> {
+    let mut stmt = match conn.prepare(
+        "SELECT r.mailbox_local_id, m.name, r.state, r.assignment_method,
+                r.assignment_limit, r.user_ids_json, r.fetched_at
+           FROM routing_configurations r
+           JOIN mailboxes m ON m.id = r.mailbox_local_id
+          ORDER BY m.name ASC",
+    ) {
+        Ok(stmt) => stmt,
+        Err(_) => return Vec::new(),
+    };
+    let rows = stmt
+        .query_map([], |row| {
+            let user_ids_json: Option<String> = row.get(5)?;
+            let user_ids: Vec<i64> = user_ids_json
+                .as_deref()
+                .and_then(|raw| serde_json::from_str(raw).ok())
+                .unwrap_or_default();
+            Ok(RoutingConfigurationRow {
+                mailbox_local_id: row.get(0)?,
+                mailbox_name: row.get(1)?,
+                state: row.get(2)?,
+                assignment_method: row.get(3)?,
+                assignment_limit: row.get(4)?,
+                user_ids,
+                fetched_at: row.get(6)?,
+            })
+        })
+        .map(|mapped| mapped.filter_map(|r| r.ok()).collect())
+        .unwrap_or_default();
+    rows
+}
+
+pub async fn refresh_routing_configurations(db: &crate::db::DbHandle) -> Result<usize> {
+    let (credentials, mailboxes): (
+        crate::helpscout_real::HsCredentials,
+        Vec<(i64, String)>,
+    ) = db.with_read(|conn| {
+        (
+            crate::helpscout_real::HsCredentials::resolve(conn).0,
+            crate::db::query_rows(
+                conn,
+                "SELECT remote_id, name FROM mailboxes WHERE deleted_at IS NULL ORDER BY name",
+                [],
+                |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
+            )
+            .unwrap_or_default(),
+        )
+    });
+    if !credentials.is_configured() {
+        return Err(Error::Config(
+            "Help Scout is not connected — add credentials in Settings (Help Scout tab) first"
+                .into(),
+        ));
+    }
+    if mailboxes.is_empty() {
+        return Err(Error::Other(
+            "no mailboxes are mirrored yet — run a sync first".into(),
+        ));
+    }
+    let provider = crate::helpscout_real::RealHelpScoutProvider::new(db.clone(), credentials);
+    let mut fetched = 0usize;
+    for (mailbox_remote, _name) in mailboxes {
+        let config = provider.get_routing_configuration(mailbox_remote).await?;
+        let raw_json = config
+            .as_ref()
+            .map(|value| serde_json::to_string(value).unwrap_or_default())
+            .unwrap_or_default();
+        let (state, assignment_method, assignment_limit, user_ids) = match &config {
+            Some(value) => (
+                value
+                    .get("state")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string),
+                value
+                    .get("assignmentMethod")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string),
+                value.get("assignmentLimit").and_then(|v| v.as_i64()),
+                value
+                    .get("userIds")
+                    .and_then(|v| v.as_array())
+                    .map(|list| {
+                        list.iter()
+                            .filter_map(|v| v.as_i64())
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default(),
+            ),
+            None => (None, None, None, Vec::new()),
+        };
+        db.with_write(|conn| -> Result<()> {
+            let mailbox_local: Option<i64> = conn
+                .query_row(
+                    "SELECT id FROM mailboxes WHERE remote_id = ?1",
+                    rusqlite::params![mailbox_remote],
+                    |r| r.get(0),
+                )
+                .ok();
+            let Some(mailbox_local) = mailbox_local else {
+                return Ok(());
+            };
+            conn.execute(
+                "INSERT INTO routing_configurations
+                     (mailbox_local_id, state, assignment_method, assignment_limit,
+                      user_ids_json, raw_json, fetched_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+                 ON CONFLICT(mailbox_local_id) DO UPDATE SET
+                    state = excluded.state,
+                    assignment_method = excluded.assignment_method,
+                    assignment_limit = excluded.assignment_limit,
+                    user_ids_json = excluded.user_ids_json,
+                    raw_json = excluded.raw_json,
+                    fetched_at = excluded.fetched_at",
+                rusqlite::params![
+                    mailbox_local,
+                    state,
+                    assignment_method,
+                    assignment_limit,
+                    serde_json::to_string(&user_ids).unwrap_or_default(),
+                    raw_json
+                ],
+            )
+            .map_err(Error::from)?;
+            Ok(())
+        })?;
+        fetched += 1;
+    }
+    Ok(fetched)
+}
+
+pub const PROVIDER_PING_SETTING: &str = "provider_ping_last";
+
+pub async fn measure_provider_ping(db: &crate::db::DbHandle) -> std::result::Result<i64, String> {
+    let credentials = db.with_read(|conn| crate::helpscout_real::HsCredentials::resolve(conn).0);
+    if !credentials.is_configured() {
+        return Err("Help Scout is not connected — add credentials in Settings first".into());
+    }
+    let provider = crate::helpscout_real::RealHelpScoutProvider::new(db.clone(), credentials);
+    let started = std::time::Instant::now();
+    match provider.ping().await {
+        Ok(true) => {
+            let elapsed_ms = i64::try_from(started.elapsed().as_millis()).unwrap_or(i64::MAX);
+            db.with_write(|conn| {
+                let _ = crate::settings::set_string(
+                    conn,
+                    PROVIDER_PING_SETTING,
+                    &serde_json::json!({
+                        "ok": true,
+                        "ms": elapsed_ms,
+                        "at": crate::timefmt::iso_millis(jiff::Timestamp::now()),
+                    })
+                    .to_string(),
+                );
+            });
+            Ok(elapsed_ms)
+        }
+        Ok(false) => Err("the provider answered but reported not reachable".into()),
+        Err(e) => {
+            let message = e.to_string();
+            db.with_write(|conn| {
+                let _ = crate::settings::set_string(
+                    conn,
+                    PROVIDER_PING_SETTING,
+                    &serde_json::json!({
+                        "ok": false,
+                        "error": message,
+                        "at": crate::timefmt::iso_millis(jiff::Timestamp::now()),
+                    })
+                    .to_string(),
+                );
+            });
+            Err(message)
+        }
+    }
+}
+
+#[must_use]
+pub fn read_last_ping(conn: &Connection) -> Option<serde_json::Value> {
+    crate::settings::get_string(conn, PROVIDER_PING_SETTING)
+        .ok()
+        .flatten()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -560,5 +758,46 @@ mod tests {
                 "conversation tile {key} must drill into the inbox"
             );
         }
+    }
+
+    #[test]
+    fn routing_configuration_rows_round_trip() {
+        let conn = snapshot_db();
+        conn.execute(
+            "INSERT INTO mailboxes (remote_id, name) VALUES (101, 'Support')",
+            [],
+        )
+        .expect("mailbox");
+        conn.execute(
+            "INSERT INTO routing_configurations
+                 (mailbox_local_id, state, assignment_method, assignment_limit,
+                  user_ids_json, fetched_at)
+             VALUES ((SELECT id FROM mailboxes WHERE remote_id = 101), 'enabled',
+                     'round_robin', 10, '[5,6]', '2026-12-14T08:00:00.000Z')",
+            [],
+        )
+        .expect("routing row");
+        let rows = load_routing_configurations(&conn);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].mailbox_name, "Support");
+        assert_eq!(rows[0].state.as_deref(), Some("enabled"));
+        assert_eq!(rows[0].assignment_method.as_deref(), Some("round_robin"));
+        assert_eq!(rows[0].assignment_limit, Some(10));
+        assert_eq!(rows[0].user_ids, vec![5, 6]);
+    }
+
+    #[test]
+    fn last_ping_round_trips_through_the_setting() {
+        let conn = snapshot_db();
+        assert!(read_last_ping(&conn).is_none());
+        crate::settings::set_string(
+            &conn,
+            PROVIDER_PING_SETTING,
+            r#"{"ok":true,"ms":312,"at":"2026-12-14T08:00:00.000Z"}"#,
+        )
+        .expect("set ping");
+        let ping = read_last_ping(&conn).expect("ping row");
+        assert_eq!(ping["ok"], true);
+        assert_eq!(ping["ms"], 312);
     }
 }

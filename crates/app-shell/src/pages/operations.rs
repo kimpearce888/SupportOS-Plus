@@ -951,6 +951,49 @@ impl OperationsPage {
         if wf_rows.is_empty() {
             design::hint_text(ui, "no workflows mirrored yet");
         }
+        ui.add_space(8.0);
+        design::section_title(ui, "Mailbox routing");
+        design::hint_text(
+            ui,
+            "automatic assignment per mailbox, fetched live from Help Scout \
+             (GET /v2/mailboxes/{{id}}/routing)",
+        );
+        let routing = db.with_read(spp_core::operations::load_routing_configurations);
+        if routing.is_empty() {
+            design::hint_text(ui, "no routing configuration fetched yet — press Fetch");
+        }
+        for row in &routing {
+            ui.horizontal(|ui| {
+                let tone = if row.state.as_deref() == Some("enabled") {
+                    BadgeTone::Success
+                } else {
+                    BadgeTone::Neutral
+                };
+                design::badge(ui, row.state.as_deref().unwrap_or("not configured"), tone)
+                    .on_hover_text("the routing state stored on the mailbox");
+                ui.label(&row.mailbox_name);
+                ui.label(format!(
+                    "method {} · limit {} · {} user(s) · fetched {}",
+                    row.assignment_method.as_deref().unwrap_or("-"),
+                    row.assignment_limit
+                        .map(|v| v.to_string())
+                        .unwrap_or_else(|| "-".into()),
+                    row.user_ids.len(),
+                    row.fetched_at
+                        .as_deref()
+                        .map(|at| at.trim_end_matches('Z').replace('T', " "))
+                        .unwrap_or_default(),
+                ));
+            });
+        }
+        if design::button(ui, "Fetch live routing", ButtonVariant::Outline)
+            .on_hover_text(
+                "ask Help Scout for the current routing configuration of every mailbox",
+            )
+            .clicked()
+        {
+            spawn_routing_refresh(db);
+        }
         match action {
             LibraryAction::None => {}
             LibraryAction::NewReply => {
@@ -1379,6 +1422,41 @@ mod tests {
             "the typed workflow number is kept"
         );
         assert!(!library.stale, "the reload cleared the stale flag");
+    }
+}
+
+fn spawn_routing_refresh(db: &DbHandle) {
+    let db = db.clone();
+    let log_db = db.clone();
+    let spawned = std::thread::Builder::new()
+        .name("spp-routing-refresh".to_string())
+        .spawn(move || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build();
+            let result = runtime
+                .map_err(|e| spp_core::Error::Config(e.to_string()))
+                .and_then(|rt| {
+                    rt.block_on(spp_core::operations::refresh_routing_configurations(&db))
+                });
+            if let Err(e) = result {
+                db.with_write(|conn| {
+                    let _ = spp_core::jobs::log_error(
+                        conn,
+                        "operations",
+                        &format!("routing fetch failed: {e}"),
+                    );
+                });
+            }
+        });
+    if spawned.is_err() {
+        log_db.with_write(|conn| {
+            let _ = spp_core::jobs::log_error(
+                conn,
+                "operations",
+                "failed to spawn the routing fetch thread",
+            );
+        });
     }
 }
 

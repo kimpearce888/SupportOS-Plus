@@ -421,7 +421,7 @@ impl InboxPage {
                     self.briefing_ui(ui);
                     ui.add_space(design::scale::space::SP2);
                 }
-                self.thread_ui(ui, &detail);
+                self.thread_ui(ui, db, bus, &detail);
                 ui.add_space(design::scale::space::SP2);
                 self.state_history_ui(ui, db, &detail);
                 if let Some(qa) = self.qa_review.clone() {
@@ -640,6 +640,84 @@ impl InboxPage {
                     }
                 }
             });
+            if !detail.custom_fields.is_empty() {
+                for field in &detail.custom_fields {
+                    ui.add_space(design::scale::space::SP2);
+                    ui.horizontal(|ui| {
+                        row_label(ui, &ellipsize(&field.name, 12));
+                        let current = self
+                            .field_edits
+                            .get(&field.field_remote_id)
+                            .cloned()
+                            .or_else(|| field.value.clone())
+                            .unwrap_or_default();
+                        if field.options.is_empty() {
+                            let mut buf = current;
+                            let changed = ui
+                                .add_sized(
+                                    [180.0, 26.0],
+                                    egui::TextEdit::singleline(&mut buf).hint_text("set value…"),
+                                )
+                                .changed();
+                            if changed {
+                                self.field_edits.insert(field.field_remote_id, buf);
+                            }
+                        } else {
+                            let selected_label = field
+                                .options
+                                .iter()
+                                .find(|(value, _)| *value == current)
+                                .map(|(_, label)| label.clone())
+                                .unwrap_or_else(|| {
+                                    if current.is_empty() {
+                                        "pick…".to_string()
+                                    } else {
+                                        current.clone()
+                                    }
+                                });
+                            design::select(
+                                ui,
+                                &format!("inbox-field-{}", field.field_remote_id),
+                                &selected_label,
+                                180.0,
+                                |ui| {
+                                    for (value, label) in &field.options {
+                                        if ui
+                                            .selectable_label(selected_label == *label, label)
+                                            .clicked()
+                                        {
+                                            self.field_edits
+                                                .insert(field.field_remote_id, value.clone());
+                                        }
+                                    }
+                                },
+                            );
+                        }
+                        if let Some(text) = field.text.as_deref().filter(|t| !t.is_empty()) {
+                            design::hint_text(ui, text);
+                        }
+                    });
+                }
+                ui.add_space(design::scale::space::SP2);
+                ui.horizontal(|ui| {
+                    row_label(ui, "Fields");
+                    if design::button(ui, "Save fields", ButtonVariant::Secondary)
+                        .on_hover_text(
+                            "send every custom field on this conversation to Help Scout",
+                        )
+                        .clicked()
+                    {
+                        self.set_custom_fields(db, bus, detail);
+                    }
+                    if !self.field_edits.is_empty()
+                        && design::button(ui, "Discard edits", ButtonVariant::Ghost)
+                            .on_hover_text("drop the unsaved custom field edits")
+                            .clicked()
+                    {
+                        self.field_edits.clear();
+                    }
+                });
+            }
             ui.add_space(design::scale::space::SP2);
             ui.horizontal(|ui| {
                 row_label(ui, "Snooze");
@@ -671,6 +749,60 @@ impl InboxPage {
                             self.snooze(db, bus, until);
                         }
                     }
+                }
+            });
+            ui.add_space(design::scale::space::SP2);
+            ui.horizontal(|ui| {
+                row_label(ui, "Rating");
+                if let Some(rating) = &detail.rating {
+                    let tone = match rating.rating.as_deref() {
+                        Some("Great") => BadgeTone::Success,
+                        Some("Not Good") => BadgeTone::Destructive,
+                        _ => BadgeTone::Neutral,
+                    };
+                    let badge_text = rating
+                        .rating
+                        .clone()
+                        .unwrap_or_else(|| "rating".to_string());
+                    let hover = format!(
+                        "{}{}",
+                        rating.comment.as_deref().unwrap_or("no comment"),
+                        if rating.recorded_locally {
+                            " — recorded locally (Help Scout documents no rating-creation API)"
+                        } else {
+                            " — received from Help Scout"
+                        }
+                    );
+                    design::badge(ui, &badge_text, tone).on_hover_text(hover);
+                }
+                for value in ["Great", "Okay", "Not Good"] {
+                    if design::chip(ui, self.rating_pick == value, value)
+                        .on_hover_text("record a rating the customer gave outside the survey")
+                        .clicked()
+                    {
+                        self.rating_pick = if self.rating_pick == value {
+                            String::new()
+                        } else {
+                            value.to_string()
+                        };
+                    }
+                }
+                let comment_changed = ui
+                    .add_sized(
+                        [150.0, 26.0],
+                        egui::TextEdit::singleline(&mut self.rating_comment)
+                            .hint_text("comment (optional)…"),
+                    )
+                    .changed();
+                let _ = comment_changed;
+                if design::button(ui, "Record", ButtonVariant::Secondary)
+                    .on_hover_text(
+                        "keep this rating in the local mirror; Help Scout documents no \
+                         API for submitting one",
+                    )
+                    .clicked()
+                {
+                    self.record_rating(db, bus, detail);
                 }
             });
             ui.add_space(design::scale::space::SP2);
