@@ -543,10 +543,6 @@ mod tests {
             Ok(Vec::new())
         }
 
-        async fn list_docs(&self) -> Result<Vec<crate::helpscout::HsDocArticle>> {
-            Ok(Vec::new())
-        }
-
         async fn list_ratings(&self) -> Result<Vec<crate::helpscout::HsRating>> {
             Ok(Vec::new())
         }
