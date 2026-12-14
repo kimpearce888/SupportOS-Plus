@@ -84,6 +84,7 @@ pub(crate) fn process_event(conn: &Connection, row_id: i64, event_type: &str, ra
         .or_else(|| positive_number(payload.get("conversationId")));
 
     let mut enqueued: Option<(&str, serde_json::Value)> = None;
+    let mut extra_jobs: Vec<(&str, serde_json::Value)> = Vec::new();
     match event_type {
         "convo.created"
         | "convo.updated"
@@ -141,6 +142,43 @@ pub(crate) fn process_event(conn: &Connection, row_id: i64, event_type: &str, ra
         "tag.created" | "tag.updated" | "tag.deleted" => {
             enqueued = Some(("sync_tags", serde_json::json!({})));
         }
+        "message.survey.response.received" => {
+            let rating = payload
+                .get("rating")
+                .and_then(|v| v.as_str())
+                .or_else(|| {
+                    payload
+                        .get("rating")
+                        .and_then(|r| r.get("rating"))
+                        .and_then(|v| v.as_str())
+                })
+                .or_else(|| payload.get("score").and_then(|v| v.as_str()))
+                .unwrap_or_default()
+                .to_string();
+            let comments = payload
+                .get("comments")
+                .or_else(|| payload.get("comment"))
+                .and_then(|v| v.as_str())
+                .map(str::to_string);
+            match (conversation_id, rating.is_empty()) {
+                (Some(_), false) => {
+                    extra_jobs.push((
+                        "record_rating",
+                        serde_json::json!({
+                            "remoteId": conversation_id,
+                            "rating": rating,
+                            "comments": comments,
+                        }),
+                    ));
+                }
+                _ => {
+                    let note =
+                        "survey response carried no rating value or no conversation — ignored";
+                    let _ = webhook::set_webhook_event_state(conn, row_id, "ignored", Some(note));
+                    return;
+                }
+            }
+        }
         "user.status.changed" => {
             enqueued = Some(("sync_user_statuses", serde_json::json!({})));
         }
@@ -177,12 +215,34 @@ pub(crate) fn process_event(conn: &Connection, row_id: i64, event_type: &str, ra
         }
     }
 
+    if event_type == "convo.customer.reply.created"
+        && let Some(remote) = conversation_id
+    {
+        let text = payload
+            .get("text")
+            .or_else(|| payload.get("body"))
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        extra_jobs.push((
+            "customer_replied",
+            serde_json::json!({ "remoteId": remote, "text": text }),
+        ));
+    }
+
     if let Some((kind, payload)) = enqueued
         && let Err(e) = jobs::enqueue(conn, kind, &payload.to_string())
     {
         tracing::error!(error = %e, kind, "failed to enqueue webhook job");
         let _ = webhook::set_webhook_event_state(conn, row_id, "failed", Some(&e.to_string()));
         return;
+    }
+
+    for (kind, payload) in extra_jobs {
+        if let Err(e) = jobs::enqueue(conn, kind, &payload.to_string()) {
+            tracing::error!(error = %e, kind, "failed to enqueue webhook job");
+            let _ = webhook::set_webhook_event_state(conn, row_id, "failed", Some(&e.to_string()));
+            return;
+        }
     }
 
     let _ = webhook::set_webhook_event_state(conn, row_id, "processed", None);
@@ -460,5 +520,111 @@ mod tests {
             )
             .expect("count");
         assert_eq!(states, 1);
+    }
+
+    #[test]
+    fn survey_response_enqueues_a_local_rating_record() {
+        let conn = fresh_conn();
+        let secret = b"survey-secret";
+        let body = br#"{"objectID": 101, "rating": "Great", "comments": "loved the help"}"#;
+        let sig = signed(secret, body);
+
+        let row_id = match process_webhook(
+            &conn,
+            secret,
+            body,
+            Some(&sig),
+            "message.survey.response.received",
+        ) {
+            WebhookProcessResult::Accepted { row_id } => row_id,
+            other => panic!("expected Accepted, got {other:?}"),
+        };
+        drain_pending(&conn);
+
+        let (state, job_count, job_type): (String, i64, String) = conn
+            .query_row(
+                "SELECT processing_state,
+                        (SELECT COUNT(*) FROM jobs WHERE type = 'record_rating'),
+                        (SELECT payload FROM jobs WHERE type = 'record_rating' LIMIT 1)
+                 FROM webhook_events WHERE id = ?1",
+                rusqlite::params![row_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .expect("event row");
+        assert_eq!(state, "processed");
+        assert_eq!(job_count, 1, "the survey response queues one record_rating job");
+        let payload: serde_json::Value = serde_json::from_str(&job_type).expect("job payload");
+        assert_eq!(payload["remoteId"], 101);
+        assert_eq!(payload["rating"], "Great");
+        assert_eq!(payload["comments"], "loved the help");
+    }
+
+    #[test]
+    fn survey_response_without_a_rating_is_ignored() {
+        let conn = fresh_conn();
+        let secret = b"survey-secret";
+        let body = br#"{"objectID": 101}"#;
+        let sig = signed(secret, body);
+
+        let row_id = match process_webhook(
+            &conn,
+            secret,
+            body,
+            Some(&sig),
+            "message.survey.response.received",
+        ) {
+            WebhookProcessResult::Accepted { row_id } => row_id,
+            other => panic!("expected Accepted, got {other:?}"),
+        };
+        drain_pending(&conn);
+
+        let (state, jobs): (String, i64) = conn
+            .query_row(
+                "SELECT processing_state,
+                        (SELECT COUNT(*) FROM jobs WHERE type = 'record_rating')
+                 FROM webhook_events WHERE id = ?1",
+                rusqlite::params![row_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .expect("event row");
+        assert_eq!(state, "ignored");
+        assert_eq!(jobs, 0, "nothing is recorded without a rating value");
+    }
+
+    #[test]
+    fn customer_reply_also_notifies_the_provider_hook() {
+        let conn = fresh_conn();
+        let secret = b"reply-secret";
+        let body = br#"{"objectID": 101, "text": "customer wrote back"}"#;
+        let sig = signed(secret, body);
+
+        let row_id = match process_webhook(
+            &conn,
+            secret,
+            body,
+            Some(&sig),
+            "convo.customer.reply.created",
+        ) {
+            WebhookProcessResult::Accepted { row_id } => row_id,
+            other => panic!("expected Accepted, got {other:?}"),
+        };
+        drain_pending(&conn);
+
+        let (state, sync_jobs, hook_jobs): (String, i64, i64) = conn
+            .query_row(
+                "SELECT processing_state,
+                        (SELECT COUNT(*) FROM jobs WHERE type = 'sync_conversation'),
+                        (SELECT COUNT(*) FROM jobs WHERE type = 'customer_replied')
+                 FROM webhook_events WHERE id = ?1",
+                rusqlite::params![row_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .expect("event row");
+        assert_eq!(state, "processed");
+        assert_eq!(sync_jobs, 1, "the conversation still re-syncs as before");
+        assert_eq!(
+            hook_jobs, 1,
+            "the provider hook learns about the customer reply"
+        );
     }
 }

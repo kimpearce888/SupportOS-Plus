@@ -79,6 +79,122 @@ impl WorkerManager {
         }
         Ok(())
     }
+
+    pub(super) async fn record_rating_job(
+        &self,
+        conversation_local: i64,
+        rating: &str,
+        comments: Option<&str>,
+    ) -> Result<()> {
+        let (conv_remote, customer_local, conv_number, customer_name) = {
+            let conn = self.lock();
+            let conv_remote: Option<i64> = conn
+                .query_row(
+                    "SELECT remote_id FROM conversations WHERE id = ?1",
+                    rusqlite::params![conversation_local],
+                    |r| r.get(0),
+                )
+                .ok();
+            let customer_local: Option<i64> = conn
+                .query_row(
+                    "SELECT customer_local_id FROM conversations WHERE id = ?1",
+                    rusqlite::params![conversation_local],
+                    |r| r.get(0),
+                )
+                .ok()
+                .flatten();
+            let conv_number: Option<i64> = conn
+                .query_row(
+                    "SELECT number FROM conversations WHERE id = ?1",
+                    rusqlite::params![conversation_local],
+                    |r| r.get(0),
+                )
+                .ok();
+            let customer_name: Option<String> = customer_local.and_then(|cl| {
+                conn.query_row(
+                    "SELECT TRIM(COALESCE(first_name, '') || ' ' || COALESCE(last_name, ''))
+                       FROM customers WHERE id = ?1",
+                    rusqlite::params![cl],
+                    |r| r.get(0),
+                )
+                .ok()
+                .map(|name: String| name.trim().to_string())
+                .filter(|name| !name.is_empty())
+            });
+            (conv_remote, customer_local, conv_number, customer_name)
+        };
+        let Some(conv_remote) = conv_remote else {
+            return Err(Error::Other(
+                "record_rating: the conversation has no remote id".into(),
+            ));
+        };
+        let provider_accepts = self.provider.submit_rating(conv_remote, rating, comments);
+        let accepted_by_provider = provider_accepts.is_some();
+        let recorded = provider_accepts.unwrap_or_else(|| crate::helpscout::HsRating {
+            remote_id: -jiff::Timestamp::now().as_millisecond(),
+            conversation_id: Some(conv_remote),
+            thread_id: None,
+            rating: Some(rating.to_string()),
+            comment: comments.map(str::to_string),
+            customer_id: None,
+            customer_name,
+            user_id: None,
+            created_at: Some(crate::timefmt::iso_millis(jiff::Timestamp::now())),
+        });
+        let inserted = {
+            let conn = self.lock();
+            upsert_rating_row(&conn, &recorded, Some(conversation_local), customer_local, None)?
+        };
+        if inserted {
+            crate::event_bus::notify_rating_received(
+                &self.bus,
+                recorded.rating.as_deref(),
+                Some(conversation_local),
+                conv_number,
+                customer_local,
+                recorded.customer_name.as_deref(),
+                recorded.comment.as_deref(),
+            );
+        }
+        let conn = self.lock();
+        let _ = crate::jobs::audit(
+            &conn,
+            "user",
+            "rating_recorded",
+            Some(conversation_local),
+            None,
+            None,
+            Some(&format!(
+                "rating \"{rating}\" recorded for conversation {}",
+                conv_number.map_or_else(|| conv_remote.to_string(), |n| n.to_string())
+            )),
+            Some(if accepted_by_provider {
+                "accepted by the provider"
+            } else {
+                "kept in the local mirror; Help Scout documents no rating-creation endpoint"
+            }),
+            false,
+        );
+        Ok(())
+    }
+
+    pub(super) fn customer_replied_job(&self, remote: i64, text: &str) -> Result<()> {
+        self.provider.customer_replies(remote, text);
+        let local = self.conversation_local_id_for_remote(remote);
+        let conn = self.lock();
+        let _ = crate::jobs::audit(
+            &conn,
+            "system",
+            "customer_replied",
+            local,
+            None,
+            None,
+            Some(&format!("customer replied on conversation {remote}")),
+            Some("scheduled replies with unschedule-on-customer-reply are dropped"),
+            false,
+        );
+        Ok(())
+    }
     pub(super) fn embed_chunks_job(
         &self,
         kind: &str,

@@ -291,6 +291,11 @@ const BOOT_STEPS: &[BootStep] = &[
         label: "m064_vector_index_setting_key",
         apply: crate::settings::apply_m064_vector_index_setting_key,
     },
+    BootStep {
+        version: 56,
+        label: "m065_provider_surface",
+        apply: crate::mirror_tables::apply_m065_provider_surface,
+    },
 ];
 
 fn apply_boot_steps(conn: &mut Connection, steps: &[BootStep]) -> Result<()> {

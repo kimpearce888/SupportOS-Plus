@@ -1770,3 +1770,194 @@ fn audp0_malformed_sync_job_payloads_fail_loudly() {
         "no provider call happens for a malformed payload"
     );
 }
+
+#[test]
+fn schedule_thread_publish_and_delete_roundtrip() {
+    let _secrets = secrets_guard();
+    let mock = MockServer::start(Arc::new(|req: &crate::mockserver::MockRequest| {
+        match (req.method.as_str(), req.path.as_str()) {
+            ("PUT", "/v2/conversations/77/threads/88/schedule") => MockResponse::empty(204),
+            ("PATCH", "/v2/conversations/77/threads/88/schedule") => MockResponse::empty(204),
+            ("DELETE", "/v2/conversations/77/threads/88/schedule") => MockResponse::empty(204),
+            _ => crate::mockserver::not_found()(req),
+        }
+    }))
+    .expect("mock server");
+    let db = fixture_db();
+    let p = provider_with_token(&db, &creds(&mock));
+    let rt = runtime();
+
+    rt.block_on(async {
+        p.schedule_thread(77, 88, "2026-12-15T09:00:00Z".to_string(), true)
+            .await
+    })
+    .expect("schedule_thread");
+    rt.block_on(async { p.publish_scheduled_thread(77, 88).await })
+        .expect("publish_scheduled_thread");
+    rt.block_on(async { p.delete_thread_schedule(77, 88).await })
+        .expect("delete_thread_schedule");
+
+    let hits = mock.hits();
+    assert_eq!(hits.len(), 3, "one request per schedule operation");
+    assert_eq!(hits[0].method, "PUT");
+    let put_body: Value =
+        serde_json::from_str(&hits[0].body).expect("the schedule body is JSON");
+    assert_eq!(put_body["scheduledFor"], "2026-12-15T09:00:00Z");
+    assert_eq!(put_body["unscheduleOnCustomerReply"], true);
+    assert_eq!(put_body["sendAsCreator"], false);
+    assert_eq!(hits[1].method, "PATCH");
+    let patch_body: Value =
+        serde_json::from_str(&hits[1].body).expect("the publish body is JSON");
+    assert_eq!(patch_body["op"], "replace");
+    assert_eq!(patch_body["path"], "/state");
+    assert_eq!(patch_body["value"], "published");
+    assert_eq!(hits[2].method, "DELETE");
+    assert!(
+        hits[2].body.is_empty(),
+        "the schedule deletion carries no body"
+    );
+}
+
+#[test]
+fn update_custom_fields_roundtrip() {
+    let _secrets = secrets_guard();
+    let mock = MockServer::start(Arc::new(|req: &crate::mockserver::MockRequest| {
+        if req.method == "PUT" && req.path == "/v2/conversations/77/fields" {
+            MockResponse::empty(204)
+        } else {
+            crate::mockserver::not_found()(req)
+        }
+    }))
+    .expect("mock server");
+    let db = fixture_db();
+    let p = provider_with_token(&db, &creds(&mock));
+
+    let updated = runtime()
+        .block_on(async {
+            p.update_custom_fields(77, vec![(21, Some("High".into())), (22, None)])
+                .await
+        })
+        .expect("update_custom_fields");
+    assert!(updated);
+
+    let hits = mock.hits();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].method, "PUT");
+    let body: Value = serde_json::from_str(&hits[0].body).expect("fields body");
+    let fields = body["fields"].as_array().expect("fields array");
+    assert_eq!(fields[0]["id"], 21);
+    assert_eq!(fields[0]["value"], "High");
+    assert_eq!(
+        fields[1]["value"], "",
+        "a cleared field is sent as an empty value, matching the API contract"
+    );
+}
+
+#[test]
+fn get_routing_configuration_roundtrip_and_absence() {
+    let _secrets = secrets_guard();
+    let mock = MockServer::start(Arc::new(|req: &crate::mockserver::MockRequest| {
+        if req.method == "GET" && req.path == "/v2/mailboxes/1/routing" {
+            MockResponse::json(
+                200,
+                json!({
+                    "state": "enabled",
+                    "assignmentMethod": "round_robin",
+                    "assignmentLimit": 10,
+                    "userIds": [5, 6],
+                    "mailboxId": 1
+                }),
+            )
+        } else if req.method == "GET" && req.path == "/v2/mailboxes/2/routing" {
+            MockResponse::json(404, json!({"message": "no routing on this mailbox"}))
+        } else {
+            crate::mockserver::not_found()(req)
+        }
+    }))
+    .expect("mock server");
+    let db = fixture_db();
+    let p = provider_with_token(&db, &creds(&mock));
+    let rt = runtime();
+
+    let configured = rt
+        .block_on(async { p.get_routing_configuration(1).await })
+        .expect("routing lookup");
+    let configured = configured.expect("mailbox 1 has routing");
+    assert_eq!(configured["state"], "enabled");
+    assert_eq!(configured["assignmentMethod"], "round_robin");
+    assert_eq!(configured["assignmentLimit"], 10);
+
+    let absent = rt
+        .block_on(async { p.get_routing_configuration(2).await })
+        .expect("routing lookup must not fail on 404");
+    assert!(
+        absent.is_none(),
+        "a mailbox without routing yields None, not an error"
+    );
+}
+
+#[test]
+fn ping_roundtrip_answers_true_after_get_me() {
+    let _secrets = secrets_guard();
+    let mock = MockServer::start(crate::mockserver::fixed(MockResponse::json(
+        200,
+        me_json().to_string(),
+    )))
+    .expect("mock server");
+    let db = fixture_db();
+    let p = provider_with_token(&db, &creds(&mock));
+
+    let reachable = runtime()
+        .block_on(async { p.ping().await })
+        .expect("ping");
+    assert!(reachable);
+
+    let hits = mock.hits();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].method, "GET");
+    assert_eq!(hits[0].path, "/v2/users/me");
+}
+
+#[test]
+fn list_docs_flattens_every_collection() {
+    let _secrets = secrets_guard();
+    let mock = MockServer::start(Arc::new(|req: &crate::mockserver::MockRequest| {
+        if req.method == "GET" && req.path == "/v1/collections" {
+            MockResponse::json(
+                200,
+                json!({"collections": {"page": 1, "pages": 1, "count": 2,
+                       "items": [
+                           {"id": "col-1", "name": "Docs", "slug": "docs", "articleCount": 1},
+                           {"id": "col-2", "name": "Guides", "slug": "guides", "articleCount": 1}
+                       ]}}),
+            )
+        } else if req.method == "GET" && req.path.starts_with("/v1/collections/") && req.path.ends_with("/articles") {
+            let collection = req.path.trim_start_matches("/v1/collections/");
+            let collection = collection.trim_end_matches("/articles");
+            MockResponse::json(
+                200,
+                json!({"articles": {"page": 1, "pages": 1, "count": 1,
+                       "items": [{"id": format!("art-{collection}"), "name": "An article",
+                                  "slug": "an-article", "status": "published",
+                                  "text": "body", "collectionId": collection}]}}),
+            )
+        } else {
+            crate::mockserver::not_found()(req)
+        }
+    }))
+    .expect("mock server");
+    let db = fixture_db();
+    let mut c = creds(&mock);
+    c.docs_api_key = "docs-key".into();
+    let p = provider_with_token(&db, &c);
+
+    let docs = runtime()
+        .block_on(async { p.list_docs().await })
+        .expect("list_docs");
+    let mut ids: Vec<&str> = docs.iter().map(|a| a.remote_id.as_str()).collect();
+    ids.sort();
+    assert_eq!(ids, vec!["art-col-1", "art-col-2"]);
+    assert!(docs
+        .iter()
+        .all(|a| a.collection_id == a.remote_id.trim_start_matches("art-")));
+}

@@ -32,6 +32,7 @@ pub(crate) struct InertWorld {
     pub organizations: Vec<HsOrganization>,
     pub threads: Vec<HsThread>,
     pub ratings: Vec<HsRating>,
+    pub schedule_flags: std::collections::HashMap<i64, bool>,
     pub user_statuses: Vec<HsUserStatus>,
     pub doc_collections: Vec<HsDocCollection>,
     pub doc_categories: Vec<HsDocCategory>,
@@ -586,7 +587,7 @@ impl HelpScoutProvider for EmptyHelpScoutProvider {
         conversation_id: i64,
         thread_id: i64,
         scheduled_for: String,
-        _unschedule_on_customer_reply: bool,
+        unschedule_on_customer_reply: bool,
     ) -> Result<bool> {
         let mut guard = self.lock_world();
         let world: &mut InertWorld = &mut guard;
@@ -595,6 +596,9 @@ impl HelpScoutProvider for EmptyHelpScoutProvider {
         };
         t.scheduled_for = Some(scheduled_for);
         t.state = Some("scheduled".into());
+        world
+            .schedule_flags
+            .insert(thread_id, unschedule_on_customer_reply);
         let _ = conversation_id;
         Ok(true)
     }
@@ -684,6 +688,66 @@ impl HelpScoutProvider for EmptyHelpScoutProvider {
 
     async fn ping(&self) -> Result<bool> {
         Ok(true)
+    }
+
+    fn submit_rating(
+        &self,
+        conversation_remote_id: i64,
+        rating: &str,
+        comments: Option<&str>,
+    ) -> Option<HsRating> {
+        let mut guard = self.lock_world();
+        let world: &mut InertWorld = &mut guard;
+        let recorded = HsRating {
+            remote_id: world
+                .ratings
+                .iter()
+                .map(|r| r.remote_id)
+                .min()
+                .unwrap_or(0)
+                - 1,
+            conversation_id: Some(conversation_remote_id),
+            thread_id: None,
+            rating: Some(rating.to_string()),
+            comment: comments.map(str::to_string),
+            customer_id: world
+                .conversations
+                .iter()
+                .find(|c| c.remote_id == conversation_remote_id)
+                .map(|c| c.customer_id),
+            customer_name: None,
+            user_id: None,
+            created_at: Some(crate::timefmt::iso_millis(jiff::Timestamp::now())),
+        };
+        world.ratings.push(recorded.clone());
+        Some(recorded)
+    }
+
+    fn customer_replies(&self, conversation_remote_id: i64, _text: &str) {
+        let mut guard = self.lock_world();
+        let world: &mut InertWorld = &mut guard;
+        let thread_ids: Vec<i64> = world
+            .threads
+            .iter()
+            .filter(|t| {
+                t.conversation_id == conversation_remote_id
+                    && t.state.as_deref() == Some("scheduled")
+                    && world.schedule_flags.get(&t.remote_id).copied() != Some(false)
+            })
+            .map(|t| t.remote_id)
+            .collect();
+        for id in thread_ids {
+            if let Some(t) = world.threads.iter_mut().find(|t| t.remote_id == id) {
+                t.scheduled_for = None;
+                t.state = Some("draft".into());
+            }
+            world.schedule_flags.remove(&id);
+        }
+    }
+
+    fn reset(&self) {
+        let mut guard = self.lock_world();
+        *guard = InertWorld::default();
     }
 }
 

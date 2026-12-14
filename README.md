@@ -181,6 +181,23 @@ confirmation, and arms a fresh first sync for the next start. Credentials,
 application settings, business hours, automation rules, saved views/replies
 and custom object types are kept.
 
+**The provider surface** (new in 1.11.0): the parts of Help Scout the app
+never exercised before are wired to real features now. The inbox composer
+has a **Send later** row — the reply is created as a Help Scout draft and
+scheduled (unschedule-on-customer-reply is on, so a customer reply cancels
+it); scheduled threads show a badge in the reader with **Send now** and
+**Cancel**. Conversation **custom fields** are mirrored and editable in the
+reader's action bar (dropdown for list fields), saved through
+`PUT /v2/conversations/{id}/fields`. **Operations → Library → Mailbox
+routing** fetches each mailbox's live routing configuration.
+**Sync Health → Provider round-trip** pings `GET /v2/users/me` and reports
+the latency. The Knowledge page can **reconcile all docs** in one flat pass
+(articles that vanished remotely are removed from the mirror). The reader
+can **record a rating** the customer gave outside the survey — kept in the
+local mirror (Help Scout documents no rating-creation endpoint), and the
+`message.survey.response.received` webhook records the same way.
+Resetting workspace data also resets the provider's local rate-limit state.
+
 **Upgrading from 0.2.x:** the first 1.0.0 launch moves your existing data from
 the old `~/.local/share/supportos-plusplus/` directory to the new location
 (and renames the database inside it) automatically — one atomic directory

@@ -546,6 +546,17 @@ impl WorkerManager {
             "update_status" => self.send_update_status(&payload, remote_id).await,
             "assign" => self.send_assign(&payload, remote_id).await,
             "update_tags" => self.send_update_tags(&payload, remote_id).await,
+            "update_custom_fields" => self.send_update_custom_fields(&payload, remote_id).await,
+            "schedule_reply" => {
+                self.send_schedule_reply(&payload, remote_id, customer_remote)
+                    .await
+            }
+            "publish_scheduled_thread" => {
+                self.send_publish_scheduled_thread(&payload, remote_id).await
+            }
+            "delete_thread_schedule" => {
+                self.send_delete_thread_schedule(&payload, remote_id).await
+            }
             "snooze" => self.send_snooze(&payload, remote_id).await,
             "unsnooze" => self
                 .provider
@@ -577,6 +588,10 @@ impl WorkerManager {
                         "create_note" => "note_sent",
                         "update_status" => "status_changed",
                         "update_tags" => "tags_updated",
+                        "update_custom_fields" => "custom_fields_updated",
+                        "schedule_reply" => "reply_scheduled",
+                        "publish_scheduled_thread" => "scheduled_reply_sent",
+                        "delete_thread_schedule" => "schedule_cancelled",
                         "snooze" => "snoozed",
                         "unsnooze" => "unsnoozed",
                         _ => "conversation_assigned",
@@ -852,6 +867,141 @@ impl WorkerManager {
                     .map(|_| format!("tags updated on conversation {remote_id}"))
             }
         }
+    }
+
+    async fn send_update_custom_fields(
+        &self,
+        payload: &serde_json::Value,
+        remote_id: i64,
+    ) -> Result<String> {
+        let fields = payload["fields"]
+            .as_array()
+            .ok_or_else(|| Error::Other("custom field update job has no fields list".into()))?;
+        let pairs: Vec<(i64, Option<String>)> = fields
+            .iter()
+            .filter_map(|entry| {
+                let id = entry["id"].as_i64()?;
+                let value = entry["value"].as_str().unwrap_or_default().to_string();
+                Some((id, Some(value)))
+            })
+            .collect();
+        if pairs.is_empty() {
+            return Err(Error::Other(
+                "custom field update job has no field ids".into(),
+            ));
+        }
+        self.provider
+            .update_custom_fields(remote_id, pairs)
+            .await
+            .map(|_| format!("custom fields updated on conversation {remote_id}"))
+    }
+
+    async fn send_schedule_reply(
+        &self,
+        payload: &serde_json::Value,
+        remote_id: i64,
+        customer_remote: Option<i64>,
+    ) -> Result<String> {
+        let text = outbound_str_or(payload, "text", "");
+        if text.trim().is_empty() {
+            return Err(Error::Other("scheduled reply text is empty".into()));
+        }
+        let scheduled_for = outbound_str_or(payload, "scheduledFor", "");
+        if scheduled_for.trim().is_empty() {
+            return Err(Error::Other(
+                "scheduled reply job is missing the scheduledFor timestamp".into(),
+            ));
+        }
+        let cc: Vec<String> = payload["cc"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let bcc: Vec<String> = payload["bcc"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let customer_id = match customer_remote {
+            Some(id) => Some(id),
+            None => match self.provider.get_conversation(remote_id).await {
+                Ok(Some(conv)) if conv.customer_id > 0 => Some(conv.customer_id),
+                Ok(_) => None,
+                Err(e) => {
+                    tracing::warn!(
+                        error = %e,
+                        "scheduled reply dispatch: could not resolve the customer from the API"
+                    );
+                    None
+                }
+            },
+        };
+        let Some(customer_id) = customer_id else {
+            return Err(Error::Other(
+                "the scheduled reply cannot be created: Help Scout requires the customer \
+                 being replied to, and this conversation has no customer in the local \
+                 mirror or on the server (it may have been deleted or merged). Refresh \
+                 the conversation and retry."
+                    .into(),
+            ));
+        };
+        let created = self
+            .provider
+            .create_reply_thread(CreateThreadInput {
+                conversation_id: remote_id,
+                text,
+                draft: true,
+                cc,
+                bcc,
+                status_after: None,
+                assign_to: None,
+                customer_id: Some(customer_id),
+            })
+            .await?;
+        let unschedule_on_reply = payload["unscheduleOnCustomerReply"].as_bool().unwrap_or(true);
+        self.provider
+            .schedule_thread(remote_id, created.thread_id, scheduled_for.clone(), unschedule_on_reply)
+            .await
+            .map(|_| {
+                format!(
+                    "reply scheduled for {scheduled_for} (draft thread {})",
+                    created.thread_id
+                )
+            })
+    }
+
+    async fn send_publish_scheduled_thread(
+        &self,
+        payload: &serde_json::Value,
+        remote_id: i64,
+    ) -> Result<String> {
+        let thread_remote = outbound_num(payload, "threadRemoteId").ok_or_else(|| {
+            Error::Other("publish scheduled reply job has no threadRemoteId".into())
+        })?;
+        self.provider
+            .publish_scheduled_thread(remote_id, thread_remote)
+            .await
+            .map(|_| format!("scheduled reply {thread_remote} sent now"))
+    }
+
+    async fn send_delete_thread_schedule(
+        &self,
+        payload: &serde_json::Value,
+        remote_id: i64,
+    ) -> Result<String> {
+        let thread_remote = outbound_num(payload, "threadRemoteId").ok_or_else(|| {
+            Error::Other("cancel schedule job has no threadRemoteId".into())
+        })?;
+        self.provider
+            .delete_thread_schedule(remote_id, thread_remote)
+            .await
+            .map(|_| format!("schedule on reply {thread_remote} cancelled"))
     }
 
     async fn send_snooze(&self, payload: &serde_json::Value, remote_id: i64) -> Result<String> {
@@ -1382,3 +1532,5 @@ mod batch20_audit22_tests;
 mod batch27_workers_tests;
 #[cfg(test)]
 mod batch28_workers_tests;
+#[cfg(test)]
+mod provider_surface_tests;

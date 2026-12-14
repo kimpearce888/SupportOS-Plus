@@ -119,6 +119,10 @@ impl ProviderHandle {
         tracing::info!(previous = previous.as_str(), "provider deactivated (empty)");
         previous
     }
+
+    pub fn reset(&self) {
+        self.provider().reset();
+    }
 }
 
 #[async_trait::async_trait]
