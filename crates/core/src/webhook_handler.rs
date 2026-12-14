@@ -552,7 +552,10 @@ mod tests {
             )
             .expect("event row");
         assert_eq!(state, "processed");
-        assert_eq!(job_count, 1, "the survey response queues one record_rating job");
+        assert_eq!(
+            job_count, 1,
+            "the survey response queues one record_rating job"
+        );
         let payload: serde_json::Value = serde_json::from_str(&job_type).expect("job payload");
         assert_eq!(payload["remoteId"], 101);
         assert_eq!(payload["rating"], "Great");

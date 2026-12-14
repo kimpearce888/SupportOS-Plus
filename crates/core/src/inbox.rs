@@ -358,7 +358,11 @@ pub fn get_conversation(
                 actor_id: row.get(5)?,
                 actor_name: row.get(6)?,
                 created_at: row.get(7)?,
-                remote_id: row.get::<_, Option<i64>>(8).ok().flatten().unwrap_or_default(),
+                remote_id: row
+                    .get::<_, Option<i64>>(8)
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default(),
                 state: row.get(9)?,
                 scheduled_for: row.get(10)?,
             })
@@ -386,7 +390,10 @@ pub fn get_conversation(
             })?;
             for row in rows {
                 let (field_id, value, label) = row?;
-                options_by_field.entry(field_id).or_default().push((value, label));
+                options_by_field
+                    .entry(field_id)
+                    .or_default()
+                    .push((value, label));
             }
         }
         let mut stmt = conn.prepare(

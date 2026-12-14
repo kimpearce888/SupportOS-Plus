@@ -143,7 +143,13 @@ impl WorkerManager {
         });
         let inserted = {
             let conn = self.lock();
-            upsert_rating_row(&conn, &recorded, Some(conversation_local), customer_local, None)?
+            upsert_rating_row(
+                &conn,
+                &recorded,
+                Some(conversation_local),
+                customer_local,
+                None,
+            )?
         };
         if inserted {
             crate::event_bus::notify_rating_received(

@@ -552,11 +552,10 @@ impl WorkerManager {
                     .await
             }
             "publish_scheduled_thread" => {
-                self.send_publish_scheduled_thread(&payload, remote_id).await
+                self.send_publish_scheduled_thread(&payload, remote_id)
+                    .await
             }
-            "delete_thread_schedule" => {
-                self.send_delete_thread_schedule(&payload, remote_id).await
-            }
+            "delete_thread_schedule" => self.send_delete_thread_schedule(&payload, remote_id).await,
             "snooze" => self.send_snooze(&payload, remote_id).await,
             "unsnooze" => self
                 .provider
@@ -964,9 +963,16 @@ impl WorkerManager {
                 customer_id: Some(customer_id),
             })
             .await?;
-        let unschedule_on_reply = payload["unscheduleOnCustomerReply"].as_bool().unwrap_or(true);
+        let unschedule_on_reply = payload["unscheduleOnCustomerReply"]
+            .as_bool()
+            .unwrap_or(true);
         self.provider
-            .schedule_thread(remote_id, created.thread_id, scheduled_for.clone(), unschedule_on_reply)
+            .schedule_thread(
+                remote_id,
+                created.thread_id,
+                scheduled_for.clone(),
+                unschedule_on_reply,
+            )
             .await
             .map(|_| {
                 format!(
@@ -995,9 +1001,8 @@ impl WorkerManager {
         payload: &serde_json::Value,
         remote_id: i64,
     ) -> Result<String> {
-        let thread_remote = outbound_num(payload, "threadRemoteId").ok_or_else(|| {
-            Error::Other("cancel schedule job has no threadRemoteId".into())
-        })?;
+        let thread_remote = outbound_num(payload, "threadRemoteId")
+            .ok_or_else(|| Error::Other("cancel schedule job has no threadRemoteId".into()))?;
         self.provider
             .delete_thread_schedule(remote_id, thread_remote)
             .await

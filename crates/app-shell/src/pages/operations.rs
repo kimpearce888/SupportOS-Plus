@@ -987,9 +987,7 @@ impl OperationsPage {
             });
         }
         if design::button(ui, "Fetch live routing", ButtonVariant::Outline)
-            .on_hover_text(
-                "ask Help Scout for the current routing configuration of every mailbox",
-            )
+            .on_hover_text("ask Help Scout for the current routing configuration of every mailbox")
             .clicked()
         {
             spawn_routing_refresh(db);
