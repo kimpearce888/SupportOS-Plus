@@ -159,10 +159,6 @@ impl HelpScoutProvider for ProviderHandle {
         self.provider().list_beacon_chats().await
     }
 
-    async fn list_docs(&self) -> Result<Vec<HsDocArticle>> {
-        self.provider().list_docs().await
-    }
-
     async fn list_ratings(&self) -> Result<Vec<HsRating>> {
         self.provider().list_ratings().await
     }
@@ -313,37 +309,8 @@ impl HelpScoutProvider for ProviderHandle {
         self.provider().create_conversation(input).await
     }
 
-    fn submit_rating(
-        &self,
-        conversation_remote_id: i64,
-        rating: &str,
-        comments: Option<&str>,
-    ) -> Option<HsRating> {
-        self.provider()
-            .submit_rating(conversation_remote_id, rating, comments)
-    }
-
-    fn customer_replies(&self, conversation_remote_id: i64, text: &str) {
-        self.provider()
-            .customer_replies(conversation_remote_id, text);
-    }
-
-    fn reset(&self) {
-        self.provider().reset();
-    }
-
     async fn update_tags(&self, conversation_id: i64, tags: Vec<String>) -> Result<bool> {
         self.provider().update_tags(conversation_id, tags).await
-    }
-
-    async fn update_custom_fields(
-        &self,
-        conversation_id: i64,
-        fields: Vec<(i64, Option<String>)>,
-    ) -> Result<bool> {
-        self.provider()
-            .update_custom_fields(conversation_id, fields)
-            .await
     }
 
     async fn snooze_conversation(
@@ -359,29 +326,6 @@ impl HelpScoutProvider for ProviderHandle {
 
     async fn unsnooze_conversation(&self, conversation_id: i64) -> Result<bool> {
         self.provider().unsnooze_conversation(conversation_id).await
-    }
-
-    async fn schedule_thread(
-        &self,
-        conversation_id: i64,
-        thread_id: i64,
-        scheduled_for: String,
-        unschedule_on_customer_reply: bool,
-    ) -> Result<bool> {
-        self.provider()
-            .schedule_thread(
-                conversation_id,
-                thread_id,
-                scheduled_for,
-                unschedule_on_customer_reply,
-            )
-            .await
-    }
-
-    async fn publish_scheduled_thread(&self, conversation_id: i64, thread_id: i64) -> Result<bool> {
-        self.provider()
-            .publish_scheduled_thread(conversation_id, thread_id)
-            .await
     }
 
     fn docs_configured(&self) -> bool {
@@ -412,12 +356,6 @@ impl HelpScoutProvider for ProviderHandle {
             .await
     }
 
-    async fn delete_thread_schedule(&self, conversation_id: i64, thread_id: i64) -> Result<bool> {
-        self.provider()
-            .delete_thread_schedule(conversation_id, thread_id)
-            .await
-    }
-
     async fn run_workflow(&self, workflow_id: i64, conversation_id: i64) -> Result<bool> {
         self.provider()
             .run_workflow(workflow_id, conversation_id)
@@ -433,17 +371,6 @@ impl HelpScoutProvider for ProviderHandle {
         self.provider()
             .get_attachment_data(conversation_id, thread_id, attachment_id)
             .await
-    }
-
-    async fn get_routing_configuration(
-        &self,
-        mailbox_id: i64,
-    ) -> Result<Option<serde_json::Value>> {
-        self.provider().get_routing_configuration(mailbox_id).await
-    }
-
-    async fn ping(&self) -> Result<bool> {
-        self.provider().ping().await
     }
 }
 
