@@ -524,21 +524,19 @@ pub fn load_routing_configurations(conn: &Connection) -> Vec<RoutingConfiguratio
 }
 
 pub async fn refresh_routing_configurations(db: &crate::db::DbHandle) -> Result<usize> {
-    let (credentials, mailboxes): (
-        crate::helpscout_real::HsCredentials,
-        Vec<(i64, String)>,
-    ) = db.with_read(|conn| {
-        (
-            crate::helpscout_real::HsCredentials::resolve(conn).0,
-            crate::db::query_rows(
-                conn,
-                "SELECT remote_id, name FROM mailboxes WHERE deleted_at IS NULL ORDER BY name",
-                [],
-                |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
+    let (credentials, mailboxes): (crate::helpscout_real::HsCredentials, Vec<(i64, String)>) = db
+        .with_read(|conn| {
+            (
+                crate::helpscout_real::HsCredentials::resolve(conn).0,
+                crate::db::query_rows(
+                    conn,
+                    "SELECT remote_id, name FROM mailboxes WHERE deleted_at IS NULL ORDER BY name",
+                    [],
+                    |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
+                )
+                .unwrap_or_default(),
             )
-            .unwrap_or_default(),
-        )
-    });
+        });
     if !credentials.is_configured() {
         return Err(Error::Config(
             "Help Scout is not connected — add credentials in Settings (Help Scout tab) first"
@@ -572,11 +570,7 @@ pub async fn refresh_routing_configurations(db: &crate::db::DbHandle) -> Result<
                 value
                     .get("userIds")
                     .and_then(|v| v.as_array())
-                    .map(|list| {
-                        list.iter()
-                            .filter_map(|v| v.as_i64())
-                            .collect::<Vec<_>>()
-                    })
+                    .map(|list| list.iter().filter_map(|v| v.as_i64()).collect::<Vec<_>>())
                     .unwrap_or_default(),
             ),
             None => (None, None, None, Vec::new()),

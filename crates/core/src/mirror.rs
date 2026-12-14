@@ -397,13 +397,7 @@ pub(crate) fn write_conversation_custom_fields(
                 text = excluded.text,
                 system_type = excluded.system_type,
                 updated_at = excluded.updated_at",
-            params![
-                conversation_id,
-                field_local,
-                v.value,
-                v.text,
-                v.system_type
-            ],
+            params![conversation_id, field_local, v.value, v.text, v.system_type],
         )?;
     }
     Ok(())

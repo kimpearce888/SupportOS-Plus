@@ -111,9 +111,7 @@ impl InboxPage {
                     let at = entry
                         .scheduled_for
                         .as_deref()
-                        .map(|at| {
-                            cap_chars(at.trim_end_matches('Z').replace('T', " ").trim(), 16)
-                        })
+                        .map(|at| cap_chars(at.trim_end_matches('Z').replace('T', " ").trim(), 16))
                         .unwrap_or_else(|| "unknown time".to_string());
                     design::badge(ui, &format!("scheduled {at} UTC"), BadgeTone::Info)
                         .on_hover_text(

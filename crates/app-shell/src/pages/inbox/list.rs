@@ -702,9 +702,7 @@ impl InboxPage {
                 ui.horizontal(|ui| {
                     row_label(ui, "Fields");
                     if design::button(ui, "Save fields", ButtonVariant::Secondary)
-                        .on_hover_text(
-                            "send every custom field on this conversation to Help Scout",
-                        )
+                        .on_hover_text("send every custom field on this conversation to Help Scout")
                         .clicked()
                     {
                         self.set_custom_fields(db, bus, detail);

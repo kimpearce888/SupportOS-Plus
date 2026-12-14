@@ -4,8 +4,8 @@ use crate::helpscout::{
     ConversationPatch, ConversationQuery, CreateThreadInput, CustomerQuery, HelpScoutProvider,
     HsBeaconChat, HsDocArticle, HsMailbox, HsRating, HsTag, HsTeam, HsUser, Page, ThreadCreated,
 };
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[derive(Default)]
 struct RecordingProvider {
@@ -118,7 +118,12 @@ impl HelpScoutProvider for RecordingProvider {
         self.scheduled
             .lock()
             .unwrap_or_else(|p| p.into_inner())
-            .push((conversation_id, thread_id, scheduled_for, unschedule_on_customer_reply));
+            .push((
+                conversation_id,
+                thread_id,
+                scheduled_for,
+                unschedule_on_customer_reply,
+            ));
         Ok(true)
     }
 
@@ -255,7 +260,12 @@ fn outbound_status(db: &crate::db::DbHandle, id: i64) -> (String, Option<String>
         conn.query_row(
             "SELECT status, COALESCE(remote_result, '') FROM outbound_jobs WHERE id = ?1",
             rusqlite::params![id],
-            |r| Ok((r.get(0)?, r.get::<_, String>(1).ok().filter(|s| !s.is_empty()))),
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get::<_, String>(1).ok().filter(|s| !s.is_empty()),
+                ))
+            },
         )
         .expect("job row")
     })
@@ -296,9 +306,15 @@ fn schedule_reply_outbound_creates_draft_then_schedules() {
     run_one_tick(&manager);
 
     let (status, result) = outbound_status(&db, job_id);
-    assert_eq!(status, "confirmed", "the scheduled send is confirmed: {result:?}");
+    assert_eq!(
+        status, "confirmed",
+        "the scheduled send is confirmed: {result:?}"
+    );
     assert!(
-        result.clone().unwrap_or_default().contains("2026-12-15T09:00:00Z"),
+        result
+            .clone()
+            .unwrap_or_default()
+            .contains("2026-12-15T09:00:00Z"),
         "the remote result names the schedule time: {result:?}"
     );
 
@@ -438,7 +454,10 @@ fn update_custom_fields_without_ids_fails_honestly() {
     run_one_tick(&manager);
 
     let (status, _) = outbound_status(&db, job_id);
-    assert_eq!(status, "failed", "an empty field list must not reach the API");
+    assert_eq!(
+        status, "failed",
+        "an empty field list must not reach the API"
+    );
     assert!(
         provider
             .custom_fields
@@ -499,7 +518,11 @@ fn record_rating_job_keeps_the_rating_locally_when_the_provider_declines() {
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .clone(),
-        vec![(101, "Great".to_string(), Some("customer called it in".to_string()))],
+        vec![(
+            101,
+            "Great".to_string(),
+            Some("customer called it in".to_string())
+        )],
         "the provider is asked first and declines honestly"
     );
     assert!(
@@ -597,18 +620,22 @@ fn upsert_conversation_mirrors_custom_field_values_once() {
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .expect("field value row");
-        let stamped: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM conversations
+        let stamped: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM conversations
               WHERE remote_id = 101 AND last_custom_field_change_at IS NOT NULL",
-            [],
-            |r| r.get(0),
-        )
-        .expect("stamp count");
+                [],
+                |r| r.get(0),
+            )
+            .expect("stamp count");
         (value, text, stamped)
     });
     assert_eq!(value, "31");
     assert_eq!(text, "High");
-    assert_eq!(stamped, 1, "last_custom_field_change_at finally gets a writer");
+    assert_eq!(
+        stamped, 1,
+        "last_custom_field_change_at finally gets a writer"
+    );
 
     db.with_write(|conn| crate::mirror::upsert_conversation(conn, &conv))
         .expect("second upsert");

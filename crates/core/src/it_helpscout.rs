@@ -1800,14 +1800,12 @@ fn schedule_thread_publish_and_delete_roundtrip() {
     let hits = mock.hits();
     assert_eq!(hits.len(), 3, "one request per schedule operation");
     assert_eq!(hits[0].method, "PUT");
-    let put_body: Value =
-        serde_json::from_str(&hits[0].body).expect("the schedule body is JSON");
+    let put_body: Value = serde_json::from_str(&hits[0].body).expect("the schedule body is JSON");
     assert_eq!(put_body["scheduledFor"], "2026-12-15T09:00:00Z");
     assert_eq!(put_body["unscheduleOnCustomerReply"], true);
     assert_eq!(put_body["sendAsCreator"], false);
     assert_eq!(hits[1].method, "PATCH");
-    let patch_body: Value =
-        serde_json::from_str(&hits[1].body).expect("the publish body is JSON");
+    let patch_body: Value = serde_json::from_str(&hits[1].body).expect("the publish body is JSON");
     assert_eq!(patch_body["op"], "replace");
     assert_eq!(patch_body["path"], "/state");
     assert_eq!(patch_body["value"], "published");
@@ -1907,9 +1905,7 @@ fn ping_roundtrip_answers_true_after_get_me() {
     let db = fixture_db();
     let p = provider_with_token(&db, &creds(&mock));
 
-    let reachable = runtime()
-        .block_on(async { p.ping().await })
-        .expect("ping");
+    let reachable = runtime().block_on(async { p.ping().await }).expect("ping");
     assert!(reachable);
 
     let hits = mock.hits();
@@ -1926,12 +1922,15 @@ fn list_docs_flattens_every_collection() {
             MockResponse::json(
                 200,
                 json!({"collections": {"page": 1, "pages": 1, "count": 2,
-                       "items": [
-                           {"id": "col-1", "name": "Docs", "slug": "docs", "articleCount": 1},
-                           {"id": "col-2", "name": "Guides", "slug": "guides", "articleCount": 1}
-                       ]}}),
+                "items": [
+                    {"id": "col-1", "name": "Docs", "slug": "docs", "articleCount": 1},
+                    {"id": "col-2", "name": "Guides", "slug": "guides", "articleCount": 1}
+                ]}}),
             )
-        } else if req.method == "GET" && req.path.starts_with("/v1/collections/") && req.path.ends_with("/articles") {
+        } else if req.method == "GET"
+            && req.path.starts_with("/v1/collections/")
+            && req.path.ends_with("/articles")
+        {
             let collection = req.path.trim_start_matches("/v1/collections/");
             let collection = collection.trim_end_matches("/articles");
             MockResponse::json(
@@ -1957,7 +1956,8 @@ fn list_docs_flattens_every_collection() {
     let mut ids: Vec<&str> = docs.iter().map(|a| a.remote_id.as_str()).collect();
     ids.sort();
     assert_eq!(ids, vec!["art-col-1", "art-col-2"]);
-    assert!(docs
-        .iter()
-        .all(|a| a.collection_id == a.remote_id.trim_start_matches("art-")));
+    assert!(
+        docs.iter()
+            .all(|a| a.collection_id == a.remote_id.trim_start_matches("art-"))
+    );
 }

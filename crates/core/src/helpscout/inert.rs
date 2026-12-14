@@ -699,13 +699,7 @@ impl HelpScoutProvider for EmptyHelpScoutProvider {
         let mut guard = self.lock_world();
         let world: &mut InertWorld = &mut guard;
         let recorded = HsRating {
-            remote_id: world
-                .ratings
-                .iter()
-                .map(|r| r.remote_id)
-                .min()
-                .unwrap_or(0)
-                - 1,
+            remote_id: world.ratings.iter().map(|r| r.remote_id).min().unwrap_or(0) - 1,
             conversation_id: Some(conversation_remote_id),
             thread_id: None,
             rating: Some(rating.to_string()),
