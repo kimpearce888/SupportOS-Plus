@@ -1219,8 +1219,10 @@ impl SyncEngine {
                     records_processed: Some(processed + removed),
                     errors: Some(0),
                     detail: Some(
-                        format!("{processed} articles reconciled, {removed} stale article(s) removed")
-                            .into(),
+                        format!(
+                            "{processed} articles reconciled, {removed} stale article(s) removed"
+                        )
+                        .into(),
                     ),
                     finished: true,
                 },

@@ -162,7 +162,7 @@ fn seeded_page() -> (InboxPage, DbHandle, EventBus) {
     .expect("field options");
     conn.execute(
         "INSERT INTO conversation_field_values (conversation_id, field_id, value, text)
-         VALUES ((SELECT id FROM conversations WHERE remote_id = 1),
+         VALUES ((SELECT id FROM conversations WHERE id = 1),
                  (SELECT id FROM inbox_fields WHERE remote_id = 21), '31', 'High')",
         [],
     )

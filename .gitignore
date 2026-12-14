@@ -34,3 +34,4 @@ crates/app-shell/tests/snapshots/*.new.png
 crates/app-shell/tests/snapshots/*.diff.png
 crates/app-shell/tests/snapshots/*.old.png
 
+core
