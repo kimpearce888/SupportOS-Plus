@@ -501,26 +501,24 @@ pub fn load_routing_configurations(conn: &Connection) -> Vec<RoutingConfiguratio
         Ok(stmt) => stmt,
         Err(_) => return Vec::new(),
     };
-    let rows = stmt
-        .query_map([], |row| {
-            let user_ids_json: Option<String> = row.get(5)?;
-            let user_ids: Vec<i64> = user_ids_json
-                .as_deref()
-                .and_then(|raw| serde_json::from_str(raw).ok())
-                .unwrap_or_default();
-            Ok(RoutingConfigurationRow {
-                mailbox_local_id: row.get(0)?,
-                mailbox_name: row.get(1)?,
-                state: row.get(2)?,
-                assignment_method: row.get(3)?,
-                assignment_limit: row.get(4)?,
-                user_ids,
-                fetched_at: row.get(6)?,
-            })
+    stmt.query_map([], |row| {
+        let user_ids_json: Option<String> = row.get(5)?;
+        let user_ids: Vec<i64> = user_ids_json
+            .as_deref()
+            .and_then(|raw| serde_json::from_str(raw).ok())
+            .unwrap_or_default();
+        Ok(RoutingConfigurationRow {
+            mailbox_local_id: row.get(0)?,
+            mailbox_name: row.get(1)?,
+            state: row.get(2)?,
+            assignment_method: row.get(3)?,
+            assignment_limit: row.get(4)?,
+            user_ids,
+            fetched_at: row.get(6)?,
         })
-        .map(|mapped| mapped.filter_map(|r| r.ok()).collect())
-        .unwrap_or_default();
-    rows
+    })
+    .map(|mapped| mapped.filter_map(|r| r.ok()).collect())
+    .unwrap_or_default()
 }
 
 pub async fn refresh_routing_configurations(db: &crate::db::DbHandle) -> Result<usize> {
