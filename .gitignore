@@ -35,3 +35,6 @@ crates/app-shell/tests/snapshots/*.diff.png
 crates/app-shell/tests/snapshots/*.old.png
 
 core
+
+# the local lavapipe renderer debs live outside the repo now
+*.deb
