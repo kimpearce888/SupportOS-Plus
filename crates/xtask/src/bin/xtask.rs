@@ -384,26 +384,9 @@ fn run_unwrap_policy() -> anyhow::Result<()> {
 }
 
 fn run_healthcheck(db_path: &str) -> anyhow::Result<()> {
-    let path = std::path::Path::new(db_path);
-    if !path.exists() {
-        anyhow::bail!("database file not found: {}", path.display());
+    let report = spp_xtask::healthcheck::run(std::path::Path::new(db_path))?;
+    for line in report.lines() {
+        println!("{line}");
     }
-    let conn = spp_core::db::open(path)?;
-    let version = spp_core::db::latest_version(&conn)?;
-    let table_count: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
-            [],
-            |r| r.get(0),
-        )
-        .unwrap_or(0);
-    let error_count: i64 = conn
-        .query_row("SELECT COUNT(*) FROM application_errors", [], |r| r.get(0))
-        .unwrap_or(0);
-    println!("healthcheck: OK");
-    println!("  database:   {}", path.display());
-    println!("  schema:     version {version}");
-    println!("  tables:     {table_count}");
-    println!("  errors:     {error_count} (in application_errors)");
     Ok(())
 }
