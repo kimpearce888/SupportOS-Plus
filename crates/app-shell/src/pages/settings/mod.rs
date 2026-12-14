@@ -54,6 +54,7 @@ pub(crate) struct GeneralSettings {
     pub automation_enabled: bool,
     pub automation_write_actions_enabled: bool,
     pub attachment_auto_download: bool,
+    pub ai_evaluation_mode: bool,
     pub reply_status_after: String,
     pub log_level: String,
     pub agent_language: String,
@@ -73,6 +74,7 @@ impl Default for GeneralSettings {
             automation_enabled: false,
             automation_write_actions_enabled: false,
             attachment_auto_download: true,
+            ai_evaluation_mode: false,
             reply_status_after: "pending".into(),
             log_level: "info".into(),
             agent_language: "en".into(),
@@ -142,6 +144,7 @@ impl GeneralSettings {
                 defaults.attachment_auto_download,
             )
             .unwrap_or(defaults.attachment_auto_download),
+            ai_evaluation_mode: spp_core::conversation_ops::eval_mode_on(conn),
             reply_status_after: spp_core::settings::get_string(conn, "reply_status_after")
                 .ok()
                 .flatten()
@@ -196,6 +199,7 @@ impl GeneralSettings {
             "attachment_auto_download",
             self.attachment_auto_download,
         )?;
+        spp_core::conversation_ops::set_eval_mode(conn, self.ai_evaluation_mode)?;
         spp_core::settings::set_string(conn, "reply_status_after", &self.reply_status_after)?;
         spp_core::settings::set_string(conn, "log_level", &self.log_level)?;
         spp_core::settings::set_string(conn, "agent_language", &self.agent_language)?;
@@ -1235,6 +1239,35 @@ impl SettingsPage {
                         });
                     });
                     ui.add_space(4.0);
+                }
+                ui.horizontal(|ui| {
+                    ui.set_min_width(ui.available_width());
+                    ui.label(
+                        egui::RichText::new("AI evaluation mode")
+                            .size(design::scale::text::BODY)
+                            .color(design::tokens(ui).foreground),
+                    )
+                    .on_hover_text(
+                        "while ON, notes, replies, status changes and assignments are \
+                         never sent to Help Scout; saving applies it immediately, without \
+                         a restart",
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let next = design::switch(ui, general.ai_evaluation_mode);
+                        if next != general.ai_evaluation_mode {
+                            general.ai_evaluation_mode = next;
+                        }
+                    });
+                });
+                if general.ai_evaluation_mode {
+                    design::callout(
+                        ui,
+                        design::CalloutRole::Warn,
+                        "AI evaluation mode is ON: notes, replies, status changes and \
+                         assignments are not sent to Help Scout. Actions are rejected with \
+                         this reason, and queued outbound work is marked failed instead of \
+                         being delivered. Switch it off and save to resume sending.",
+                    );
                 }
                 ui.add_space(6.0);
             },

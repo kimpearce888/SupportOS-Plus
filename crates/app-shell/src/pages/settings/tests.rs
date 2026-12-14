@@ -20,6 +20,48 @@ fn general_settings_round_trip_through_the_settings_table() {
 }
 
 #[test]
+fn ai_evaluation_mode_round_trips_through_the_settings_table() {
+    let db = fixture(Vec::new());
+    assert!(!db.with_read(GeneralSettings::load).ai_evaluation_mode);
+    assert!(!db.with_read(spp_core::conversation_ops::eval_mode_on));
+
+    let switched_on = GeneralSettings {
+        ai_evaluation_mode: true,
+        ..GeneralSettings::default()
+    };
+    db.with_write(|conn| switched_on.save(conn)).expect("save");
+
+    assert!(db.with_read(spp_core::conversation_ops::eval_mode_on));
+    assert_eq!(db.with_read(GeneralSettings::load), switched_on);
+
+    let mut switched_off = switched_on.clone();
+    switched_off.ai_evaluation_mode = false;
+    db.with_write(|conn| switched_off.save(conn)).expect("save");
+
+    assert!(!db.with_read(spp_core::conversation_ops::eval_mode_on));
+    assert_eq!(db.with_read(GeneralSettings::load), switched_off);
+}
+
+#[test]
+fn values_written_by_other_tools_load_as_evaluation_mode_on() {
+    let db = fixture(Vec::new());
+    for stored in ["1", "on", "true"] {
+        db.with_write(|conn| {
+            spp_core::settings::set_string(
+                conn,
+                spp_core::conversation_ops::AI_EVALUATION_MODE_KEY,
+                stored,
+            )
+        })
+        .expect("write");
+        assert!(
+            db.with_read(GeneralSettings::load).ai_evaluation_mode,
+            "{stored:?} must load as on"
+        );
+    }
+}
+
+#[test]
 fn audit25_legacy_waiting_setting_loads_as_open() {
     let db = fixture(Vec::new());
     for (stored, expected) in [
