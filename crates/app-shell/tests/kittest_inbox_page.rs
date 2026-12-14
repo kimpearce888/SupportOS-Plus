@@ -146,6 +146,37 @@ fn seeded_page() -> (InboxPage, DbHandle, EventBus) {
         "2026-02-16T09:47:00.000Z",
     );
 
+    conn.execute(
+        "INSERT INTO inbox_fields (remote_id, mailbox_id, name, type, sort_order)
+         VALUES (21, (SELECT id FROM mailboxes WHERE remote_id = 101), 'Severity',
+                 'single-line-list', 0)",
+        [],
+    )
+    .expect("inbox field");
+    conn.execute(
+        "INSERT INTO inbox_field_options (remote_id, field_id, label, sort_order)
+         VALUES (31, (SELECT id FROM inbox_fields WHERE remote_id = 21), 'High', 0),
+                (32, (SELECT id FROM inbox_fields WHERE remote_id = 21), 'Low', 1)",
+        [],
+    )
+    .expect("field options");
+    conn.execute(
+        "INSERT INTO conversation_field_values (conversation_id, field_id, value, text)
+         VALUES ((SELECT id FROM conversations WHERE remote_id = 1),
+                 (SELECT id FROM inbox_fields WHERE remote_id = 21), '31', 'High')",
+        [],
+    )
+    .expect("field values");
+    conn.execute(
+        "INSERT INTO conversation_threads (conversation_id, type, body_text, from_type,
+             created_by_user_id, created_at, remote_id, state, scheduled_for)
+         VALUES (1, 'reply', 'Thanks — I will follow up on the export bug tomorrow morning.',
+                 'user', 5, '2026-02-16T09:48:00.000Z', 5005, 'scheduled',
+                 '2026-02-17T09:00:00Z')",
+        [],
+    )
+    .expect("scheduled thread");
+
     let db = DbHandle::new(conn);
     let mut page = InboxPage::new();
     page.select(&db, 1);

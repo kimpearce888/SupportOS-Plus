@@ -75,6 +75,28 @@ pub struct ThreadEntry {
     pub actor_id: Option<i64>,
     pub actor_name: Option<String>,
     pub created_at: String,
+    pub remote_id: i64,
+    pub state: Option<String>,
+    pub scheduled_for: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustomFieldView {
+    pub field_remote_id: i64,
+    pub name: String,
+    pub kind: String,
+    pub system_type: Option<String>,
+    pub value: Option<String>,
+    pub text: Option<String>,
+    pub options: Vec<(String, String)>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RatingView {
+    pub rating: Option<String>,
+    pub comment: Option<String>,
+    pub created_at: Option<String>,
+    pub recorded_locally: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -103,6 +125,8 @@ pub struct ConversationDetail {
     pub tags: Vec<String>,
     pub snoozed_until: Option<String>,
     pub workflow_state: Option<String>,
+    pub custom_fields: Vec<CustomFieldView>,
+    pub rating: Option<RatingView>,
 }
 
 pub fn list_conversations(
@@ -295,6 +319,8 @@ pub fn get_conversation(
                 tags: crate::conversation_ops::read_conversation_tags(conn, row.get(0)?),
                 snoozed_until: row.get::<_, Option<String>>(20).ok().flatten(),
                 workflow_state: row.get::<_, Option<String>>(21).ok().flatten(),
+                custom_fields: Vec::new(),
+                rating: None,
             })
         },
     );
@@ -314,7 +340,7 @@ pub fn get_conversation(
                      WHEN t.created_by_customer_id IS NOT NULL
                      THEN cu.first_name || ' ' || cu.last_name
                      ELSE NULL END,
-                t.created_at
+                t.created_at, t.remote_id, t.state, t.scheduled_for
          FROM conversation_threads t
          LEFT JOIN users u ON u.id = t.created_by_user_id
          LEFT JOIN customers cu ON cu.id = t.created_by_customer_id
@@ -332,11 +358,88 @@ pub fn get_conversation(
                 actor_id: row.get(5)?,
                 actor_name: row.get(6)?,
                 created_at: row.get(7)?,
+                remote_id: row.get::<_, Option<i64>>(8).ok().flatten().unwrap_or_default(),
+                state: row.get(9)?,
+                scheduled_for: row.get(10)?,
             })
         })?
         .collect::<std::result::Result<Vec<_>, _>>()
         .map_err(|e| e.into());
     detail.thread = thread?;
+
+    if let Some(mailbox) = detail.mailbox_id {
+        let mut options_by_field: std::collections::HashMap<i64, Vec<(String, String)>> =
+            std::collections::HashMap::new();
+        {
+            let mut stmt = conn.prepare(
+                "SELECT o.field_id, CAST(o.remote_id AS TEXT), o.label FROM inbox_field_options o
+                   JOIN inbox_fields f ON f.id = o.field_id
+                  WHERE f.mailbox_id = ?1 AND f.deleted_at IS NULL
+                  ORDER BY o.sort_order, o.label",
+            )?;
+            let rows = stmt.query_map(params![mailbox], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            })?;
+            for row in rows {
+                let (field_id, value, label) = row?;
+                options_by_field.entry(field_id).or_default().push((value, label));
+            }
+        }
+        let mut stmt = conn.prepare(
+            "SELECT f.id, f.remote_id, f.name, COALESCE(f.type, ''), f.system_type,
+                    v.value, v.text
+               FROM inbox_fields f
+               LEFT JOIN conversation_field_values v
+                      ON v.field_id = f.id AND v.conversation_id = ?1
+              WHERE f.mailbox_id = ?2 AND f.deleted_at IS NULL
+              ORDER BY f.sort_order, f.name",
+        )?;
+        let rows = stmt.query_map(params![conversation_id, mailbox], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, i64>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, Option<String>>(4)?,
+                row.get::<_, Option<String>>(5)?,
+                row.get::<_, Option<String>>(6)?,
+            ))
+        })?;
+        for row in rows {
+            let (field_id, field_remote_id, name, kind, system_type, value, text) = row?;
+            detail.custom_fields.push(CustomFieldView {
+                field_remote_id,
+                name,
+                kind,
+                system_type,
+                value,
+                text,
+                options: options_by_field.get(&field_id).cloned().unwrap_or_default(),
+            });
+        }
+    }
+
+    let rating = conn
+        .query_row(
+            "SELECT rating, comments, remote_created_at, remote_id
+               FROM ratings WHERE conversation_id = ?1
+              ORDER BY COALESCE(remote_created_at, '') DESC, id DESC LIMIT 1",
+            params![conversation_id],
+            |row| {
+                Ok(RatingView {
+                    rating: row.get(0)?,
+                    comment: row.get(1)?,
+                    created_at: row.get(2)?,
+                    recorded_locally: row.get::<_, i64>(3)? < 0,
+                })
+            },
+        )
+        .ok();
+    detail.rating = rating;
 
     Ok(Some(detail))
 }

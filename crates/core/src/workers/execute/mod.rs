@@ -96,6 +96,53 @@ impl WorkerManager {
                     let conv_remote = num("conversationId").or_else(|| num("remoteId"));
                     self.sync_conversation_ratings_job(rating_id, conv_remote).await?;
                 }
+                "record_rating" => {
+                    let rating = payload
+                        .get("rating")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or_default()
+                        .to_string();
+                    let comments = payload
+                        .get("comments")
+                        .and_then(|v| v.as_str())
+                        .map(str::to_string);
+                    let conversation_local = num("conversationId").or_else(|| {
+                        num("remoteId").and_then(|remote| {
+                            let conn = self.lock();
+                            crate::sync_engine::conversation_local_id(&conn, remote)
+                        })
+                    });
+                    match (conversation_local, rating.trim().is_empty()) {
+                        (Some(conversation_id), false) => {
+                            self.record_rating_job(conversation_id, &rating, comments.as_deref())
+                                .await?;
+                        }
+                        _ => {
+                            let conn = self.lock();
+                            jobs::fail(
+                                &conn,
+                                job_id,
+                                "record_rating missing conversationId/rating",
+                                false,
+                            )?;
+                            return Ok(());
+                        }
+                    }
+                }
+                "customer_replied" => {
+                    if let Some(remote) = num("remoteId") {
+                        let text = payload
+                            .get("text")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or_default()
+                            .to_string();
+                        self.customer_replied_job(remote, &text)?;
+                    } else {
+                        let conn = self.lock();
+                        jobs::fail(&conn, job_id, "customer_replied missing remoteId", false)?;
+                        return Ok(());
+                    }
+                }
                 "embed_knowledge_chunks" => {
                     self.embed_chunks_job(
                         kind,

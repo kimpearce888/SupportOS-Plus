@@ -130,6 +130,17 @@ impl HsRateLimiter {
         self.persist(&state);
     }
 
+    pub(crate) fn reset(&self) {
+        self.send_timestamps
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clear();
+        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        *state = RateLimitState::default();
+        state.updated_at = crate::timefmt::rfc3339(jiff::Timestamp::now());
+        self.persist(&state);
+    }
+
     pub fn snapshot(&self) -> Value {
         let now_ms = jiff::Timestamp::now().as_millisecond();
         let state = self.state.lock().unwrap_or_else(|p| p.into_inner()).clone();

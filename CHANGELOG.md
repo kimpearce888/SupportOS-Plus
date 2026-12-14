@@ -6,6 +6,52 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — the provider surface, wired to real features
+
+The ten provider methods without a production caller (removed in an
+earlier pass) are back, each behind a real feature instead of deletion:
+
+- **Scheduled replies.** The inbox composer has a Send-later row
+  (in 2h, tomorrow, in 3d). Sending schedules a Help Scout draft and
+  arms it with unschedule-on-customer-reply, so a customer reply
+  cancels it automatically. Scheduled threads show a badge in the
+  reader with **Send now** (publish immediately) and **Cancel**
+  (back to draft). Thread schedules are mirrored
+  (`conversation_threads.scheduled_for` is finally written by sync).
+- **Custom fields you can edit.** Conversation custom field values are
+  mirrored into a new `conversation_field_values` table, shown and
+  editable in the reader's action bar (dropdown for list fields, text
+  otherwise) with Save/Discard. Saving queues a real
+  `PUT /v2/conversations/{id}/fields`. The long-dead
+  `last_custom_field_change_at` column now gets a writer, and changes
+  land in the activity feed as `custom_fields_changed`.
+- **Mailbox routing.** Operations → Library gained a "Mailbox routing"
+  section: a Fetch button asks Help Scout for
+  `GET /v2/mailboxes/{id}/routing` per mailbox (state, assignment
+  method, limit, users) and stores it in `routing_configurations`.
+- **Provider round-trip.** Sync Health gained a ping card: one timed
+  authenticated `GET /v2/users/me` from this machine, with the last
+  result and latency.
+- **Help Center reconcile.** Knowledge gained "Reconcile all docs":
+  one flat pass over every collection's articles
+  (`list_docs`) that confirms the mirror and removes rows whose
+  article no longer exists remotely.
+- **Out-of-band ratings.** The reader's action bar can record a rating
+  the customer gave outside the survey (Great/Okay/Not Good with a
+  comment). The provider is asked first; the real provider declines
+  honestly (Help Scout documents no rating-creation endpoint) and the
+  rating is kept in the local mirror with a negative id and a
+  "recorded locally" marker. The `message.survey.response.received`
+  webhook is no longer rejected as unknown: it records the same way.
+- **A provider hook for customer replies.** `convo.customer.reply.created`
+  now also notifies the provider, which in the empty world drops
+  scheduled replies flagged unschedule-on-customer-reply — the same
+  semantics the real Help Scout applies remotely.
+- **Reset clears provider state.** Settings → Data reset now also
+  resets the provider (rate-limit window and counters), so a wiped
+  workspace starts with clean local request bookkeeping.
+
+
 ### Fixed — the dead-code audit
 
 Two passes over the independent audit's findings. Changes the user can

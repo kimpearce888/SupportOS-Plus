@@ -231,6 +231,14 @@ pub(crate) fn upsert_conversation(conn: &Connection, c: &HsConversation) -> Resu
         }
         None => None,
     };
+    let previous_fields: Option<Vec<(i64, String)>> = match local {
+        Some(conv_local) => {
+            let prev = conversation_field_values_snapshot(conn, conv_local)?;
+            write_conversation_custom_fields(conn, conv_local, &c.custom_fields)?;
+            Some(prev)
+        }
+        None => None,
+    };
     if let (Some(prev), Some(conv_local), Some(prev_tags)) = (previous, local, previous_tags) {
         let observed_at = crate::business_hours::now_iso();
         let emit_diff = |event_type: &str,
@@ -304,6 +312,98 @@ pub(crate) fn upsert_conversation(conn: &Connection, c: &HsConversation) -> Resu
             "tags_changed",
             &serde_json::json!(normalized_tag_set(&prev_tags)),
             &serde_json::json!(normalized_tag_set(&c.tags)),
+        )?;
+    }
+    if let Some(conv_local) = local {
+        let prev_fields = previous_fields.unwrap_or_default();
+        let next_fields = conversation_field_values_snapshot(conn, conv_local)?;
+        if prev_fields != next_fields {
+            let observed_at = crate::business_hours::now_iso();
+            conn.execute(
+                "UPDATE conversations SET last_custom_field_change_at = ?2 WHERE id = ?1",
+                params![conv_local, observed_at],
+            )?;
+            crate::activity::record_full_event(
+                conn,
+                &crate::activity::FullActivityEvent {
+                    base: crate::activity::ActivityEvent {
+                        id: None,
+                        conversation_id: conv_local,
+                        event_type: "custom_fields_changed".into(),
+                        actor_type: "user".into(),
+                        actor_id: None,
+                        occurred_at: observed_at.clone(),
+                        dedup_key: format!("custom_fields_changed:{}:{observed_at}", c.remote_id),
+                    },
+                    thread_local_id: None,
+                    source: "sync".into(),
+                    metadata: Some(
+                        serde_json::json!({
+                            "previous": prev_fields,
+                            "next": next_fields,
+                            "observed": true
+                        })
+                        .to_string(),
+                    ),
+                },
+            )?;
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn conversation_field_values_snapshot(
+    conn: &Connection,
+    conversation_id: i64,
+) -> Result<Vec<(i64, String)>> {
+    let mut stmt = conn.prepare(
+        "SELECT field_id, COALESCE(value, '') FROM conversation_field_values
+          WHERE conversation_id = ?1 ORDER BY field_id ASC",
+    )?;
+    let rows = stmt
+        .query_map(params![conversation_id], |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+pub(crate) fn write_conversation_custom_fields(
+    conn: &Connection,
+    conversation_id: i64,
+    values: &[crate::helpscout::HsCustomFieldValue],
+) -> Result<()> {
+    conn.execute(
+        "DELETE FROM conversation_field_values WHERE conversation_id = ?1",
+        params![conversation_id],
+    )?;
+    for v in values {
+        let field_local: Option<i64> = conn
+            .query_row(
+                "SELECT id FROM inbox_fields WHERE remote_id = ?1",
+                params![v.field_id],
+                |r| r.get(0),
+            )
+            .ok();
+        let Some(field_local) = field_local else {
+            continue;
+        };
+        conn.execute(
+            "INSERT INTO conversation_field_values
+                 (conversation_id, field_id, value, text, system_type, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+             ON CONFLICT(conversation_id, field_id) DO UPDATE SET
+                value = excluded.value,
+                text = excluded.text,
+                system_type = excluded.system_type,
+                updated_at = excluded.updated_at",
+            params![
+                conversation_id,
+                field_local,
+                v.value,
+                v.text,
+                v.system_type
+            ],
         )?;
     }
     Ok(())

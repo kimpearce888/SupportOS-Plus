@@ -247,6 +247,34 @@ pub(crate) fn apply_m062_customer_chats(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn apply_m065_provider_surface(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS conversation_field_values (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            conversation_id INTEGER NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
+            field_id        INTEGER NOT NULL REFERENCES inbox_fields (id) ON DELETE CASCADE,
+            value           TEXT,
+            text            TEXT,
+            system_type     TEXT,
+            updated_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            UNIQUE (conversation_id, field_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_conversation_field_values_conversation
+            ON conversation_field_values (conversation_id);
+
+        CREATE TABLE IF NOT EXISTS routing_configurations (
+            mailbox_local_id  INTEGER PRIMARY KEY REFERENCES mailboxes (id) ON DELETE CASCADE,
+            state             TEXT,
+            assignment_method TEXT,
+            assignment_limit  INTEGER,
+            user_ids_json     TEXT,
+            raw_json          TEXT,
+            fetched_at        TEXT
+        );",
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -328,6 +328,92 @@ pub(crate) fn spawn_docs_sync(db: &DbHandle, engine: &Arc<SyncEngine>) {
     }
 }
 
+pub(crate) fn spawn_docs_reconcile(db: &DbHandle, engine: &Arc<SyncEngine>) {
+    if engine.is_running() {
+        return;
+    }
+    let engine = Arc::clone(engine);
+    let db = db.clone();
+    let log_db = db.clone();
+    let spawned = std::thread::Builder::new()
+        .name("spp-docs-reconcile".to_string())
+        .spawn(move || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build();
+            let bus = engine.bus.clone();
+            let result = runtime
+                .map_err(|e| spp_core::Error::Config(e.to_string()))
+                .and_then(|rt| {
+                    rt.block_on(async move {
+                        engine
+                            .reconcile_docs_flat(spp_core::events::SyncTrigger::Manual)
+                            .await
+                            .map(|_| ())
+                    })
+                });
+            if let Err(e) = result {
+                db.with_write(|conn| {
+                    let _ = spp_core::jobs::log_error(
+                        conn,
+                        "docs",
+                        &format!("Help Center reconcile failed: {e}"),
+                    );
+                });
+                if let Some(bus) = &bus {
+                    spp_core::event_bus::notify_error(
+                        bus,
+                        "error",
+                        &format!("Help Center reconcile failed: {e}"),
+                        "docs",
+                        None,
+                    );
+                }
+            }
+        });
+    if spawned.is_err() {
+        log_db.with_write(|conn| {
+            let _ = spp_core::jobs::log_error(
+                conn,
+                "docs",
+                "failed to spawn the Help Center reconcile thread",
+            );
+        });
+    }
+}
+
+pub(crate) fn spawn_provider_ping(db: &DbHandle) {
+    let db = db.clone();
+    let log_db = db.clone();
+    let spawned = std::thread::Builder::new()
+        .name("spp-provider-ping".to_string())
+        .spawn(move || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build();
+            let result = runtime
+                .map_err(|e| spp_core::Error::Config(e.to_string()))
+                .and_then(|rt| {
+                    rt.block_on(spp_core::operations::measure_provider_ping(&db))
+                        .map_err(|msg| spp_core::Error::Other(msg.into()))
+                });
+            if let Err(e) = result {
+                db.with_write(|conn| {
+                    let _ = spp_core::jobs::log_error(
+                        conn,
+                        "sync",
+                        &format!("provider ping failed: {e}"),
+                    );
+                });
+            }
+        });
+    if spawned.is_err() {
+        log_db.with_write(|conn| {
+            let _ = spp_core::jobs::log_error(conn, "sync", "failed to spawn the ping thread");
+        });
+    }
+}
+
 pub struct SyncHealthPage {
     status: Option<SyncStatus>,
     message: Option<String>,
@@ -459,6 +545,41 @@ impl SyncHealthPage {
                         health.verdict, health.checked_at, health.detail
                     ),
                 );
+            }
+        });
+        ui.add_space(8.0);
+        design::card_titled(ui, "Provider round-trip", None, |ui| {
+            let last_ping = db.with_read(spp_core::operations::read_last_ping);
+            if let Some(ping) = &last_ping {
+                let at = ping
+                    .get("at")
+                    .and_then(|v| v.as_str())
+                    .map(|at| at.trim_end_matches('Z').replace('T', " "))
+                    .unwrap_or_else(|| "unknown time".to_string());
+                if ping.get("ok").and_then(|v| v.as_bool()) == Some(true) {
+                    let ms = ping.get("ms").and_then(|v| v.as_i64()).unwrap_or_default();
+                    design::badge(ui, &format!("{ms} ms"), crate::design::BadgeTone::Success);
+                } else {
+                    let error = ping
+                        .get("error")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("failed");
+                    design::badge(ui, "failed", crate::design::BadgeTone::Destructive)
+                        .on_hover_text(error);
+                }
+                design::hint_text(ui, &format!("last ping: {at} UTC"));
+            } else {
+                design::hint_text(ui, "never pinged");
+            }
+            if design::button(ui, "Ping now", ButtonVariant::Outline)
+                .on_hover_text(
+                    "one authenticated GET /v2/users/me round-trip, timed — the live \
+                     connection check from this machine",
+                )
+                .clicked()
+            {
+                spawn_provider_ping(db);
+                self.message = Some("ping sent…".into());
             }
         });
         ui.add_space(8.0);

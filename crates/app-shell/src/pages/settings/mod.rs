@@ -881,6 +881,9 @@ impl SettingsPage {
         if let Some(workers) = &self.workers {
             workers.pause();
         }
+        if let Some(handle) = &self.provider {
+            handle.reset();
+        }
         let result = db.with_write(|conn| {
             spp_core::data_reset::reset_workspace_data(conn, self.data_dir.as_deref())
         });

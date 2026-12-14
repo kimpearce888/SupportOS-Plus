@@ -64,7 +64,13 @@ fn composer_tool_row(
 }
 
 impl InboxPage {
-    pub(super) fn thread_ui(&mut self, ui: &mut egui::Ui, detail: &ConversationDetail) {
+    pub(super) fn thread_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        bus: &EventBus,
+        detail: &ConversationDetail,
+    ) {
         if detail.thread.is_empty() {
             design::empty_state_slim(
                 ui,
@@ -99,6 +105,54 @@ impl InboxPage {
                 move |ui| render_rich_spans(ui, &spans),
                 |_ui| {},
             );
+            if entry.state.as_deref() == Some("scheduled") {
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    let at = entry
+                        .scheduled_for
+                        .as_deref()
+                        .map(|at| {
+                            cap_chars(at.trim_end_matches('Z').replace('T', " ").trim(), 16)
+                        })
+                        .unwrap_or_else(|| "unknown time".to_string());
+                    design::badge(ui, &format!("scheduled {at} UTC"), BadgeTone::Info)
+                        .on_hover_text(
+                            "this reply is scheduled at Help Scout; a customer reply \
+                             cancels it (unschedule-on-customer-reply)",
+                        );
+                    if design::button(ui, "Send now", ButtonVariant::Secondary)
+                        .on_hover_text("publish this scheduled reply immediately")
+                        .clicked()
+                    {
+                        self.thread_schedule_action(
+                            db,
+                            bus,
+                            detail,
+                            entry,
+                            "publish_scheduled_thread",
+                        );
+                    }
+                    if design::button(ui, "Cancel", ButtonVariant::Ghost)
+                        .on_hover_text(
+                            "drop the schedule; the reply goes back to a draft at Help Scout",
+                        )
+                        .clicked()
+                    {
+                        self.thread_schedule_action(
+                            db,
+                            bus,
+                            detail,
+                            entry,
+                            "delete_thread_schedule",
+                        );
+                    }
+                });
+            } else if entry.state.as_deref() == Some("draft") {
+                ui.add_space(4.0);
+                design::badge(ui, "draft", BadgeTone::Warning).on_hover_text(
+                    "this reply is a draft at Help Scout; schedule or edit it there",
+                );
+            }
             ui.add_space(design::scale::space::SP2);
         }
     }
@@ -188,6 +242,39 @@ impl InboxPage {
         }
         self.enqueue_composer_tool(db, conv_id, tool);
         self.apply_composer_act(db, bus, conv_id, act, &state);
+
+        if reply_mode {
+            ui.add_space(design::scale::space::SP1);
+            ui.horizontal(|ui| {
+                let mut scheduled: Option<String> = None;
+                ui.label(
+                    egui::RichText::new("Send later")
+                        .size(design::scale::text::SMALL)
+                        .color(design::tokens(ui).muted_foreground),
+                );
+                let now = jiff::Timestamp::now();
+                let presets = [
+                    ("in 2h", spp_core::timefmt::hours_after(now, 2)),
+                    ("tomorrow", spp_core::timefmt::hours_after(now, 24)),
+                    ("in 3d", spp_core::timefmt::hours_after(now, 72)),
+                ];
+                for (label, at) in presets {
+                    if design::chip(ui, false, label)
+                        .on_hover_text(format!(
+                            "create a draft reply at Help Scout and schedule it for {} — \
+                             a customer reply cancels it",
+                            at.strftime("%Y-%m-%d %H:%M UTC")
+                        ))
+                        .clicked()
+                    {
+                        scheduled = Some(at.strftime("%Y-%m-%dT%H:%M:%SZ").to_string());
+                    }
+                }
+                if let Some(at) = scheduled {
+                    self.schedule_reply(db, bus, detail, at);
+                }
+            });
+        }
 
         self.mention_popup_ui(ui);
     }
