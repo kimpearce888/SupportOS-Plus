@@ -235,11 +235,17 @@ pub(crate) fn set_attachment_state(
     );
 }
 
+pub const AI_EVALUATION_MODE_KEY: &str = "ai_evaluation_mode";
+
 pub fn eval_mode_on(conn: &Connection) -> bool {
-    let on: Option<String> = crate::settings::get_string(conn, "ai_evaluation_mode")
+    let on: Option<String> = crate::settings::get_string(conn, AI_EVALUATION_MODE_KEY)
         .ok()
         .flatten();
     matches!(on.as_deref(), Some("1") | Some("true") | Some("on"))
+}
+
+pub fn set_eval_mode(conn: &Connection, on: bool) -> Result<()> {
+    crate::settings::set_bool(conn, AI_EVALUATION_MODE_KEY, on)
 }
 
 pub const NOT_CONNECTED: &str = "Help Scout is not connected. Remote actions are disabled - connect Help Scout in Settings first.";
@@ -269,4 +275,54 @@ pub fn create_outbound_job_keyed(
             |r| r.get(0),
         )
         .unwrap_or_else(|_| conn.last_insert_rowid()))
+}
+
+#[cfg(test)]
+mod eval_mode_tests {
+    use super::*;
+
+    fn migrated_conn() -> Connection {
+        let mut conn = Connection::open_in_memory().expect("in-memory connection");
+        crate::bootstrap::apply_all(&mut conn).expect("migrations");
+        conn
+    }
+
+    fn stored_value(conn: &Connection) -> Option<String> {
+        crate::settings::get_string(conn, AI_EVALUATION_MODE_KEY).expect("read the setting")
+    }
+
+    #[test]
+    fn the_evaluation_mode_is_off_until_it_is_switched_on() {
+        let conn = migrated_conn();
+        assert_eq!(stored_value(&conn), None);
+        assert!(!eval_mode_on(&conn));
+    }
+
+    #[test]
+    fn the_switch_round_trips_through_the_settings_table() {
+        let conn = migrated_conn();
+
+        set_eval_mode(&conn, true).expect("switch on");
+
+        assert_eq!(stored_value(&conn).as_deref(), Some("true"));
+        assert!(eval_mode_on(&conn));
+
+        set_eval_mode(&conn, false).expect("switch off");
+
+        assert_eq!(stored_value(&conn).as_deref(), Some("false"));
+        assert!(!eval_mode_on(&conn));
+    }
+
+    #[test]
+    fn values_written_by_other_tools_still_switch_the_mode() {
+        let conn = migrated_conn();
+        for stored in ["1", "on", "true"] {
+            crate::settings::set_string(&conn, AI_EVALUATION_MODE_KEY, stored).expect("write");
+            assert!(eval_mode_on(&conn), "{stored:?} must read as on");
+        }
+        for stored in ["0", "off", "false", ""] {
+            crate::settings::set_string(&conn, AI_EVALUATION_MODE_KEY, stored).expect("write");
+            assert!(!eval_mode_on(&conn), "{stored:?} must read as off");
+        }
+    }
 }
