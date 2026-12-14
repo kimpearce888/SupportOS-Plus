@@ -3,7 +3,7 @@ use crate::db::DbHandle;
 use crate::error::Error;
 use crate::helpscout::{
     ConversationPatch, ConversationQuery, CreateThreadInput, CustomerQuery, HelpScoutProvider,
-    HsBeaconChat, HsMailbox, HsRating, HsTag, HsTeam, HsUser, Page, ThreadCreated,
+    HsBeaconChat, HsDocArticle, HsMailbox, HsRating, HsTag, HsTeam, HsUser, Page, ThreadCreated,
 };
 use crate::helpscout_real::HsApiError;
 use std::sync::Mutex;
@@ -72,6 +72,9 @@ impl HelpScoutProvider for ScriptedProvider {
         })
     }
     async fn list_beacon_chats(&self) -> Result<Vec<HsBeaconChat>> {
+        Ok(Vec::new())
+    }
+    async fn list_docs(&self) -> Result<Vec<HsDocArticle>> {
         Ok(Vec::new())
     }
     async fn list_ratings(&self) -> Result<Vec<HsRating>> {
