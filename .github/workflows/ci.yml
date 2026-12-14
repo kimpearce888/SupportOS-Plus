@@ -47,6 +47,9 @@ jobs:
       - name: Verify icons
         run: cargo run --locked -p supportos-plus-xtask -- verify-icons
 
+      - name: Zero-comment policy (strip-comments --check)
+        run: cargo run --locked -p supportos-plus-xtask -- strip-comments --check
+
       - name: Clippy (workspace)
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
@@ -62,10 +65,10 @@ jobs:
       - name: Install cargo-deny
         uses: taiki-e/install-action@a4d3f3f761dcd95cce1b72cb61cb6d1963438177
         with:
-          tool: cargo-deny
+          tool: cargo-deny@0.22.3
 
-      - name: Deny (advisories, licenses, bans, sources)
-        run: cargo deny check advisories licenses bans sources
+      - name: Deny (advisories, licenses, bans, sources; all features, both release targets)
+        run: cargo deny --all-features check advisories licenses bans sources
 
   packages:
     name: AppImage + .deb build, smoke

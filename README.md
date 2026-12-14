@@ -31,18 +31,22 @@ release binary, including the Landlock + seccomp parse sandbox.
 
 | Package | File | Target |
 |---|---|---|
-| `.deb` | `supportos-plus_<version>_amd64.deb` | Ubuntu 22.04 LTS / 24.04 LTS, Debian 12+ |
-| `.AppImage` | `SupportOS-Plus-<version>-x86_64.AppImage` | any modern x86_64 desktop (glibc >= 2.35) |
+| `.deb` | `supportos-plus_<version>_amd64.deb`, `supportos-plus_<version>_arm64.deb` | Ubuntu 22.04 LTS / 24.04 LTS, Debian 12+ (x86_64 and arm64) |
+| `.AppImage` | `SupportOS-Plus-<version>-x86_64.AppImage`, `SupportOS-Plus-<version>-aarch64.AppImage` | any modern x86_64 or arm64 desktop (glibc >= 2.35) |
 
-**System requirements:** x86_64 (amd64) Linux with glibc 2.35 or newer, a desktop
-session (X11 or Wayland) and a GL or Vulkan driver (Mesa software rendering
-works on GPU-less machines). ~200 MB free disk space. No compilation, no
-development tools, no Docker, no external services, no manual configuration.
+**System requirements:** x86_64 (amd64) or arm64 (aarch64) Linux with glibc
+2.35 or newer, a desktop session (X11 or Wayland) and a GL or Vulkan driver
+(Mesa software rendering works on GPU-less machines). ~200 MB free disk
+space. No compilation, no development tools, no Docker, no external
+services, no manual configuration.
 
 ### .deb
 
 ```sh
+# x86_64 (amd64)
 sudo apt install ./supportos-plus_<version>_amd64.deb
+# arm64 (aarch64)
+sudo apt install ./supportos-plus_<version>_arm64.deb
 ```
 
 APT downloads and resolves every declared dependency automatically — the
@@ -53,8 +57,12 @@ menu, or run `supportos-plus`.
 ### AppImage
 
 ```sh
+# x86_64 (amd64)
 chmod +x SupportOS-Plus-<version>-x86_64.AppImage
 ./SupportOS-Plus-<version>-x86_64.AppImage
+# arm64 (aarch64)
+chmod +x SupportOS-Plus-<version>-aarch64.AppImage
+./SupportOS-Plus-<version>-aarch64.AppImage
 ```
 
 Runs without installation; the type-2 AppImage bundles the binary, icons and
@@ -276,25 +284,26 @@ targets are gone; the two Linux packages are the complete packaging surface.
 - **CI (every push to main):** the no-simulation gate (the xtask `gate`
   subcommand — the app builds empty), the unwrap/panic policy gate (xtask
   `unwrap-policy`: zero production unwraps, one allowlisted
-  constant-regex expect), fmt, icon verification, clippy (`-D warnings`,
+  constant-regex expect), fmt, icon verification, the zero-comment check
+  (xtask `strip-comments --check`), clippy (`-D warnings`,
   including a 20-lint zero-fire pedantic set) across the workspace and the
   `sandbox` feature, the full workspace test suite plus the sandbox-feature
-  tests, `cargo-deny` advisories/licenses/bans, and the kittest snapshot
+  tests, `cargo-deny` advisories/licenses/bans/sources with every feature
+  enabled and for both release targets, and the kittest snapshot
   locks (the reskin drift gate — 203 golden snapshots diff-locked on
   lavapipe). A second job adds an AppImage build, a `.deb` build, and
   boot-chain smoke runs of both packages (`SPP_SMOKE=1` verifies logging,
   single-instance lock, migrations, boot services, background workers and
-  the loopback listener), on x86_64 and arm64. The dev battery
-  (`cargo xtask lint` + `strip-comments --check`) additionally enforces the
-  zero-comment tree.
-- **Release pipeline (every tag):** builds both packages on the ubuntu:22.04
-  glibc 2.35 baseline, installs the `.deb` through APT on clean
-  ubuntu:22.04 / ubuntu:24.04 / debian:12 containers (dependency resolution,
+  the loopback listener), on x86_64 and arm64.
+- **Release pipeline (every tag):** builds both packages for x86_64 and for
+  arm64 on the ubuntu:22.04 glibc 2.35 baseline, installs each `.deb`
+  through APT on clean ubuntu:22.04 / ubuntu:24.04 / debian:12 containers
+  of its own architecture (dependency resolution,
   desktop entry + icons, boot smoke, GUI launch under Xvfb using only the
   declared dependencies, reinstall, uninstall with user data preserved,
-  purge), launches the AppImage under Xvfb, then publishes the release with
-  SHA-256 checksums and live-verified download links. Nothing is published
-  unless every step passes.
+  purge), launches both AppImages under Xvfb, then publishes the release
+  with SHA-256 checksums and live-verified download links. Nothing is
+  published unless every step passes.
 
 ## License
 
