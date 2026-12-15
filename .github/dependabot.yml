@@ -1,0 +1,40 @@
+# Dependabot keeps the lock file and the GitHub Actions current.
+# Grouped weekly updates open few, reviewable pull requests; the CI
+# workflow (fmt, clippy, tests, cargo-deny, kittest snapshots, the
+# Windows check and both package builds) gates every one of them.
+version: 2
+
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/London
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      cargo-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/London
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      actions-updates:
+        update-types:
+          - "minor"
+          - "patch"
+    open-pull-requests-limit: 3
+    labels:
+      - dependencies
