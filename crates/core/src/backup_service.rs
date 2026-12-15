@@ -71,8 +71,7 @@ fn try_backup(conn: &Connection, backups_dir: &Path) -> Result<BackupResult> {
     fs::create_dir_all(backups_dir)?;
     let stamp = stamp();
     let target = backups_dir.join(format!("supportos-backup-{stamp}.db"));
-    let escaped = target.to_string_lossy().replace('\'', "''");
-    conn.execute_batch(&format!("VACUUM INTO '{escaped}'"))?;
+    conn.execute("VACUUM INTO ?1", [target.to_string_lossy().as_ref()])?;
     crypto::restrict_permissions(&target);
 
     let settings_target = target.with_extension("settings.json");
@@ -507,6 +506,21 @@ mod tests {
     }
 
     #[test]
+    fn backup_writes_into_a_directory_whose_name_contains_a_quote() {
+        let dir = temp_dir("quote");
+        let quoted = dir.join("agent's backups");
+        fs::create_dir_all(&quoted).expect("quoted directory");
+        let conn = conn_with_settings();
+
+        let result = backup(&conn, &quoted);
+        assert!(result.ok, "backup failed: {}", result.message);
+        assert_eq!(result.verified, Some(true));
+        assert!(PathBuf::from(result.path.expect("backup path")).exists());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn verify_backup_rejects_non_database_files() {
         let dir = temp_dir("verify");
         let junk = dir.join("junk.db");
@@ -551,11 +565,8 @@ mod tests {
         )
         .expect("source data");
         let backup_path = dir.join("backup.db");
-        conn.execute_batch(&format!(
-            "VACUUM INTO '{}'",
-            backup_path.to_string_lossy().replace('\'', "''")
-        ))
-        .expect("vacuum into");
+        conn.execute("VACUUM INTO ?1", [backup_path.to_string_lossy().as_ref()])
+            .expect("vacuum into");
 
         let target = dir.join("target.db");
         fs::write(dir.join("target.db-wal"), b"stale").expect("wal");

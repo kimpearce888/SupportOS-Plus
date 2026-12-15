@@ -296,9 +296,17 @@ pub fn list(conn: &Connection, opts: &ListOptions<'_>) -> Result<NotificationLis
     if opts.unread_only {
         where_sql.push_str(" AND n.read_at IS NULL");
     }
-    if let Some(t) = opts.notif_type {
-        where_sql.push_str(&format!(" AND n.type = '{}'", t.replace('\'', "''")));
+    let notif_type = opts.notif_type;
+    let mut filter_params: Vec<&dyn rusqlite::ToSql> = vec![&me];
+    if notif_type.is_some() {
+        where_sql.push_str(" AND n.type = ?2");
+        filter_params.push(&notif_type);
     }
+    let limit_slot = filter_params.len() + 1;
+    let offset_slot = limit_slot + 1;
+    let mut page_params = filter_params.clone();
+    page_params.push(&limit);
+    page_params.push(&offset);
     let rows: Vec<NotificationRecord> = {
         let mut stmt = conn.prepare(&format!(
             "SELECT n.id, n.type, n.severity, n.title, n.body, n.target_user_id,
@@ -306,15 +314,15 @@ pub fn list(conn: &Connection, opts: &ListOptions<'_>) -> Result<NotificationLis
                     n.customer_local_id, n.issue_id, n.campaign_id, n.job_id,
                     n.side_thread_id, n.created_at, n.read_at, n.payload
              FROM notifications n WHERE {where_sql}
-             ORDER BY n.created_at DESC, n.id DESC LIMIT ?2 OFFSET ?3"
+             ORDER BY n.created_at DESC, n.id DESC LIMIT ?{limit_slot} OFFSET ?{offset_slot}"
         ))?;
 
-        stmt.query_map(params![me, limit, offset], row_to_notification)?
+        stmt.query_map(page_params.as_slice(), row_to_notification)?
             .collect::<rusqlite::Result<Vec<_>>>()?
     };
     let total: i64 = conn.query_row(
         &format!("SELECT COUNT(*) FROM notifications n WHERE {where_sql}"),
-        params![me],
+        filter_params.as_slice(),
         |r| r.get(0),
     )?;
     let unread: i64 = conn.query_row(
@@ -479,5 +487,53 @@ mod audp2_tests {
             Some(solo),
             "one LIVE user (the deleted one doesn't count) — the fallback is safe"
         );
+    }
+}
+
+#[cfg(test)]
+mod list_filter_tests {
+    use super::*;
+    use rusqlite::Connection;
+
+    #[test]
+    fn the_type_filter_is_a_bound_parameter_not_quoted_text() {
+        let mut conn = Connection::open_in_memory().expect("db");
+        crate::bootstrap::apply_all(&mut conn).expect("migrations");
+        let mentioned = NotificationInput {
+            notification_type: NotificationType::Mentioned,
+            title: "Ada mentioned you".to_string(),
+            dedup_key: "filter-test-mentioned".to_string(),
+            ..NotificationInput::default()
+        };
+        insert(&conn, &mentioned).expect("mentioned row");
+        let replied = NotificationInput {
+            dedup_key: "filter-test-replied".to_string(),
+            ..NotificationInput::default()
+        };
+        insert(&conn, &replied).expect("replied row");
+
+        let of_type = |notif_type: Option<&str>| {
+            list(
+                &conn,
+                &ListOptions {
+                    notif_type,
+                    ..ListOptions::default()
+                },
+            )
+            .expect("list")
+            .total
+        };
+        assert_eq!(of_type(Some(NotificationType::Mentioned.as_str())), 1);
+        assert_eq!(
+            of_type(Some("mentioned' OR 1=1 --")),
+            0,
+            "a quote in the type must not widen the filter"
+        );
+        assert_eq!(
+            of_type(Some("it's")),
+            0,
+            "a lone quote is matched literally"
+        );
+        assert_eq!(of_type(None), 2);
     }
 }
