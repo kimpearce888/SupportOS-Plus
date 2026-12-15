@@ -3,14 +3,17 @@
 targets = [
     { triple = "x86_64-unknown-linux-gnu" },
     { triple = "aarch64-unknown-linux-gnu" },
+    { triple = "x86_64-pc-windows-msvc" },
 ]
 
 [advisories]
+unmaintained = "all"
+unsound = "all"
 ignore = [
-    { id = "RUSTSEC-2026-0192", reason = "ttf-parser unmaintained; pulled via epaint (egui font parsing)" },
-    { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained (merged into zbus 6); pulled via accesskit_unix (Linux accessibility bus)" },
-    { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained; pulled via accesskit_unix (Linux accessibility bus)" },
-    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained; pulled via accesskit_unix (Linux accessibility bus)" },
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser unmaintained; pulled via lopdf (pdf-extract, the knowledge-base PDF parser) and via owned_ttf_parser/ab_glyph (font rendering behind winit and egui). Review by 2027-03-15: check for a maintained parser release under pdf-extract and egui" },
+    { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained (merged into zbus 6); pulled via accesskit_unix (Linux accessibility bus). Review by 2027-03-15: check whether accesskit has moved to zbus 6" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained; pulled via accesskit_unix (Linux accessibility bus). Review by 2027-03-15: check whether accesskit has moved to zbus 6" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained; pulled via accesskit_unix (Linux accessibility bus). Review by 2027-03-15: check whether accesskit has moved to zbus 6" },
 ]
 
 [licenses]
@@ -47,7 +50,6 @@ skip = [
     { crate = "cpufeatures", reason = "transitive: generations from different upstreams" },
     { crate = "euclid", reason = "transitive: generations from different upstreams" },
     { crate = "foldhash", reason = "transitive: generations from different upstreams" },
-    { crate = "getrandom", reason = "transitive: 0.2/0.3/0.4 generations required by different upstreams" },
     { crate = "hashbrown", reason = "transitive: 0.15/0.16/0.17 generations required by different upstreams" },
     { crate = "linux-raw-sys", reason = "transitive: rustix generations" },
     { crate = "miniz_oxide", reason = "transitive: generations from different upstreams" },
@@ -60,6 +62,8 @@ skip = [
     { crate = "calloop", reason = "transitive: winit wayland-stack generations" },
     { crate = "calloop-wayland-source", reason = "transitive: winit wayland-stack generations" },
     { crate = "smithay-client-toolkit", reason = "transitive: winit wayland-stack generations" },
+    { crate = "windows-link", reason = "transitive: Windows-only graph; generations required by different upstreams" },
+    { crate = "windows-sys", reason = "transitive: Windows-only graph; winit and glutin (0.52), arboard and tokio (0.61), anstyle (0.101) require different generations" },
 ]
 
 [sources]
