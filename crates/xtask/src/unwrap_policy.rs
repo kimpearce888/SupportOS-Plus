@@ -259,11 +259,11 @@ struct FileData {
     regions: Vec<(usize, usize)>,
 }
 
-fn in_region(regions: &[(usize, usize)], idx: usize) -> bool {
+pub(crate) fn in_region(regions: &[(usize, usize)], idx: usize) -> bool {
     regions.iter().any(|&(a, b)| a <= idx && idx <= b)
 }
 
-fn strip_for_analysis(src: &str) -> String {
+pub(crate) fn strip_for_analysis(src: &str) -> String {
     let text = strip_strings(src);
     blank_line_comments(&text)
 }
@@ -389,7 +389,7 @@ fn blank_line_comments(text: &str) -> String {
     out
 }
 
-fn split_lines(text: &str) -> Vec<String> {
+pub(crate) fn split_lines(text: &str) -> Vec<String> {
     let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
     if lines.last().is_some_and(|l| l.is_empty()) {
         lines.pop();
@@ -397,7 +397,7 @@ fn split_lines(text: &str) -> Vec<String> {
     lines
 }
 
-fn detect_regions(lines: &[String], dir: &Path) -> (Vec<(usize, usize)>, Vec<PathBuf>) {
+pub(crate) fn detect_regions(lines: &[String], dir: &Path) -> (Vec<(usize, usize)>, Vec<PathBuf>) {
     let mut regions: Vec<(usize, usize)> = Vec::new();
     let mut externals: Vec<PathBuf> = Vec::new();
     let n = lines.len();
@@ -512,7 +512,7 @@ fn resolve_mod_file(dir: &Path, name: &str) -> Option<PathBuf> {
     None
 }
 
-fn match_brace(lines: &[String], open_line: usize, open_col: usize) -> Option<usize> {
+pub(crate) fn match_brace(lines: &[String], open_line: usize, open_col: usize) -> Option<usize> {
     let mut depth = 0i64;
     for (li, line) in lines.iter().enumerate().skip(open_line) {
         let seg: &str = if li == open_line {
@@ -587,7 +587,7 @@ fn sorted_subdirs(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
-fn collect_rs_files(path: &Path, out: &mut Vec<PathBuf>) {
+pub(crate) fn collect_rs_files(path: &Path, out: &mut Vec<PathBuf>) {
     if !path.is_dir() {
         return;
     }
@@ -604,7 +604,7 @@ fn collect_rs_files(path: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn rel_display(path: &Path, root: &Path) -> String {
+pub(crate) fn rel_display(path: &Path, root: &Path) -> String {
     rel_opt(path, root).unwrap_or_else(|| path.display().to_string())
 }
 
