@@ -66,6 +66,7 @@ ptr_offset_by_literal = "warn"
 return_self_not_must_use = "warn"
 string_add_assign = "warn"
 transmute_ptr_to_ptr = "warn"
+undocumented_unsafe_blocks = "warn"
 unnecessary_box_returns = "warn"
 unsafe_derive_deserialize = "warn"
 

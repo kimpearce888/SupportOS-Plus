@@ -48,13 +48,20 @@ pub fn store_dir(data_dir: &Path) -> PathBuf {
 
 fn register_extension_once() {
     static REGISTER: Once = Once::new();
-    REGISTER.call_once(|| unsafe {
-        let init: unsafe extern "C" fn(
-            *mut rusqlite::ffi::sqlite3,
-            *mut *mut std::ffi::c_char,
-            *const rusqlite::ffi::sqlite3_api_routines,
-        ) -> std::ffi::c_int = std::mem::transmute(sqlite_vec::sqlite3_vec_init as *const ());
-        rusqlite::ffi::sqlite3_auto_extension(Some(init));
+    REGISTER.call_once(|| {
+        // SAFETY: `sqlite3_vec_init` is the C entry point of the bundled sqlite-vec
+        // build and has the `(sqlite3 *, char **, const sqlite3_api_routines *) -> int`
+        // signature that `sqlite3_auto_extension` requires, so the transmute keeps the
+        // real calling convention and argument layout; the function is static, so the
+        // pointer stays valid for the lifetime of the process.
+        unsafe {
+            let init: unsafe extern "C" fn(
+                *mut rusqlite::ffi::sqlite3,
+                *mut *mut std::ffi::c_char,
+                *const rusqlite::ffi::sqlite3_api_routines,
+            ) -> std::ffi::c_int = std::mem::transmute(sqlite_vec::sqlite3_vec_init as *const ());
+            rusqlite::ffi::sqlite3_auto_extension(Some(init));
+        }
     });
 }
 

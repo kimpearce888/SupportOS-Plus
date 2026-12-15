@@ -119,6 +119,30 @@ fn trim_trailing_ws(out: &mut Vec<u8>) {
     }
 }
 
+fn is_safety_comment(text: &[u8]) -> bool {
+    text.iter()
+        .skip_while(|&&x| is_ws(x))
+        .copied()
+        .collect::<Vec<u8>>()
+        .starts_with(b"SAFETY:")
+}
+
+fn continues_safety_block(out: &[u8], line_start_out: usize) -> bool {
+    let Some(end) = line_start_out.checked_sub(1) else {
+        return false;
+    };
+    let start = out[..end]
+        .iter()
+        .rposition(|&x| x == b'\n')
+        .map_or(0, |pos| pos + 1);
+    let prev: Vec<u8> = out[start..end]
+        .iter()
+        .skip_while(|&&x| is_ws(x))
+        .copied()
+        .collect();
+    prev.starts_with(b"//")
+}
+
 fn strip_source(src: &str) -> (String, SourceStats) {
     let b = src.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(b.len());
@@ -230,7 +254,13 @@ fn strip_source(src: &str) -> (String, SourceStats) {
                     e += 1;
                 }
                 let line_only = out[line_start_out..].iter().all(|&x| is_ws(x));
-                if line_only {
+                if line_only
+                    && (is_safety_comment(&b[i + 2..e])
+                        || continues_safety_block(&out, line_start_out))
+                {
+                    out.extend_from_slice(&b[i..e]);
+                    i = e;
+                } else if line_only {
                     let next = if e < b.len() { e + 1 } else { e };
                     stats.whole_lines += b[i..next].iter().filter(|&&x| x == b'\n').count().max(1);
                     out.truncate(line_start_out);
@@ -302,6 +332,40 @@ mod tests {
     fn trailing_comment_is_removed_and_whitespace_trimmed() {
         assert_eq!(stripped("let x = 1; // note\n"), "let x = 1;\n");
         assert_eq!(stripped("let x = 1;   // note\n"), "let x = 1;\n");
+    }
+
+    #[test]
+    fn safety_comment_lines_are_preserved() {
+        let src = "fn a() {\n    // SAFETY: the fd stays open for the lock lifetime\n    unsafe {\n        x();\n    }\n}\n";
+        assert_eq!(stripped(src), src);
+        assert_eq!(stripped(&stripped(src)), src);
+    }
+
+    #[test]
+    fn a_multi_line_safety_block_is_kept_in_full() {
+        let src = "fn a() {\n    // SAFETY: first line of the justification\n    // continues here\n    // and here\n    unsafe {\n        x();\n    }\n}\n";
+        assert_eq!(stripped(src), src);
+        let followed = "fn a() {\n    // SAFETY: kept\n    let y = 1;\n    // ordinary note\n}\n";
+        assert_eq!(
+            stripped(followed),
+            "fn a() {\n    // SAFETY: kept\n    let y = 1;\n}\n"
+        );
+    }
+
+    #[test]
+    fn safety_comment_lines_are_not_counted() {
+        let (_, stats) = super::strip_source("// SAFETY: invariant\nfn a() {}\n// note\n");
+        assert_eq!(stats.whole_lines, 1);
+        assert_eq!(stats.inline_comments, 0);
+    }
+
+    #[test]
+    fn only_a_whole_line_safety_comment_with_a_colon_is_preserved() {
+        assert_eq!(stripped("// SAFETY reasons\n"), "");
+        assert_eq!(stripped("// safety: lower case\n"), "");
+        assert_eq!(stripped("/// SAFETY: doc form\n"), "");
+        assert_eq!(stripped("/* SAFETY: block form */\n"), "");
+        assert_eq!(stripped("let x = 1; // SAFETY: inline\n"), "let x = 1;\n");
     }
 
     #[test]

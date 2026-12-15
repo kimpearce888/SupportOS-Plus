@@ -199,6 +199,8 @@ mod tests {
     fn sandbox_m13_blocks_reads_beyond_stdio() {
         let errno = run_sandboxed("m13-read", || {
             let mut buf = [0u8; 16];
+            // SAFETY: the buffer is live and 16 bytes long for the call; the read is
+            // expected to fail with EPERM before any memory is written.
             unsafe { libc::read(999, buf.as_mut_ptr().cast(), buf.len()) };
             std::io::Error::last_os_error().raw_os_error().unwrap_or(0)
         })
@@ -209,6 +211,8 @@ mod tests {
     #[test]
     fn sandbox_m13_blocks_close_of_host_fds() {
         let errno = run_sandboxed("m13-close", || {
+            // SAFETY: `close` has no memory preconditions; descriptor 999 is used
+            // because the test never opens it.
             unsafe { libc::close(999) };
             std::io::Error::last_os_error().raw_os_error().unwrap_or(0)
         })
@@ -224,6 +228,9 @@ mod tests {
         let fd = std::os::fd::AsRawFd::as_raw_fd(&file);
 
         let errno = run_sandboxed("m13-mmap", move || {
+            // SAFETY: `mmap` with a null hint only needs `fd` to be an open descriptor
+            // (the file is kept open above) and writes no Rust memory; `MAP_FAILED` is
+            // checked before the result is used.
             let m = unsafe {
                 libc::mmap(
                     std::ptr::null_mut(),

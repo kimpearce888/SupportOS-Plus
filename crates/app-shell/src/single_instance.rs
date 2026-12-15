@@ -52,6 +52,9 @@ mod platform {
     use super::AcquireError;
 
     pub(super) fn lock(file: &File) -> Result<(), AcquireError> {
+        // SAFETY: `file` is an open `File`, so the raw descriptor is valid for the
+        // duration of the call and stays open while the lock is held; `flock` only
+        // reads that integer argument and touches no Rust memory.
         let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
         if rc != 0 {
             let err = std::io::Error::last_os_error();
@@ -64,6 +67,8 @@ mod platform {
     }
 
     pub(super) fn release(file: &File) {
+        // SAFETY: the lock file is still open here, so its descriptor is a valid
+        // `flock` target; the unlock is best effort and ignores the return code.
         let _ = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_UN) };
     }
 }
@@ -86,6 +91,9 @@ mod platform {
     pub(super) fn lock(file: &File) -> Result<(), AcquireError> {
         let handle: HANDLE = file.as_raw_handle();
         let mut overlapped = OVERLAPPED::default();
+        // SAFETY: `handle` comes from an open `File` and `overlapped` is a live,
+        // zero-initialised `OVERLAPPED` that outlives the call; those are the only
+        // handle and pointer preconditions of `LockFileEx`.
         let acquired = unsafe { LockFileEx(handle, LOCK_FLAGS, 0, 1, 0, &raw mut overlapped) };
         if acquired == 0 {
             let err = std::io::Error::last_os_error();
@@ -101,6 +109,9 @@ mod platform {
     pub(super) fn release(file: &File) {
         let handle: HANDLE = file.as_raw_handle();
         let mut overlapped = OVERLAPPED::default();
+        // SAFETY: `handle` is the still-open lock file handle and `overlapped` is a
+        // live, zero-initialised value for the duration of the call; the unlock is
+        // best effort and ignores the return code.
         let _ = unsafe { UnlockFileEx(handle, 0, 1, 0, &raw mut overlapped) };
     }
 
