@@ -849,10 +849,13 @@ pub(crate) async fn analyze_ticket(
     {
         Ok(r) => r,
         Err(e) => {
-            let _ = fail_run(
-                conn,
-                run_id,
-                &format!("LM Studio chat failed: {}", e.message),
+            crate::log_failure(
+                fail_run(
+                    conn,
+                    run_id,
+                    &format!("LM Studio chat failed: {}", e.message),
+                ),
+                "record the failed AI run",
             );
             return Err(e);
         }
@@ -860,10 +863,13 @@ pub(crate) async fn analyze_ticket(
     let analysis = match parse_ticket_analysis(res.json.as_ref()) {
         Some(a) => a,
         None => {
-            let _ = fail_run(
-                conn,
-                run_id,
-                "AI analysis returned an unparseable structure",
+            crate::log_failure(
+                fail_run(
+                    conn,
+                    run_id,
+                    "AI analysis returned an unparseable structure",
+                ),
+                "record the failed AI run",
             );
             return Err(LmStudioError::new(
                 "The local model did not return a valid analysis JSON. Try a stronger model or retry.",
@@ -872,10 +878,13 @@ pub(crate) async fn analyze_ticket(
         }
     };
     if !analysis_has_core_content(&analysis) {
-        let _ = fail_run(
-            conn,
-            run_id,
-            "AI analysis returned no usable core field (summary/intent/customer_goal all empty)",
+        crate::log_failure(
+            fail_run(
+                conn,
+                run_id,
+                "AI analysis returned no usable core field (summary/intent/customer_goal all empty)",
+            ),
+            "record the failed AI run",
         );
         return Err(LmStudioError::new(
             "The local model returned an empty analysis (no summary, intent, or customer goal). \
@@ -1015,7 +1024,10 @@ pub(crate) async fn generate_draft(
     let res = match res {
         Ok(r) => r,
         Err(e) => {
-            let _ = fail_run(conn, run_id, &e.message);
+            crate::log_failure(
+                fail_run(conn, run_id, &e.message),
+                "record the failed AI run",
+            );
             return Err(e);
         }
     };
@@ -1033,7 +1045,10 @@ pub(crate) async fn generate_draft(
         _ if res.json.is_none() => match res.raw.as_deref().map(str::trim) {
             Some(t) if !t.is_empty() => t.to_string(),
             _ => {
-                let _ = fail_run(conn, run_id, "AI draft generation returned empty content");
+                crate::log_failure(
+                    fail_run(conn, run_id, "AI draft generation returned empty content"),
+                    "record the failed AI run",
+                );
                 return Err(LmStudioError::new(
                     "The local model returned an empty draft. Retry or use a different model.",
                     false,
@@ -1041,10 +1056,13 @@ pub(crate) async fn generate_draft(
             }
         },
         _ => {
-            let _ = fail_run(
-                conn,
-                run_id,
-                "AI draft JSON had no draft text (envelope without a usable draft field)",
+            crate::log_failure(
+                fail_run(
+                    conn,
+                    run_id,
+                    "AI draft JSON had no draft text (envelope without a usable draft field)",
+                ),
+                "record the failed AI run",
             );
             return Err(LmStudioError::new(
                 "The local model returned JSON without a draft field. Retry or use a different model.",
@@ -1153,7 +1171,10 @@ pub(crate) async fn verify_draft_internal(
     let res = match res {
         Ok(r) => r,
         Err(e) => {
-            let _ = fail_run(conn, run_id, &e.message);
+            crate::log_failure(
+                fail_run(conn, run_id, &e.message),
+                "record the failed AI run",
+            );
             return Err(e);
         }
     };
@@ -1290,7 +1311,10 @@ pub(crate) async fn rewrite_composer_text(
         Ok(res) => {
             let rewritten = res.content.unwrap_or_default().trim().to_string();
             if rewritten.is_empty() {
-                let _ = fail_run(conn, run_id, "The model returned an empty rewrite.");
+                crate::log_failure(
+                    fail_run(conn, run_id, "The model returned an empty rewrite."),
+                    "record the failed AI run",
+                );
                 return Err(LmStudioError::new(
                     "The local model returned an empty rewrite.",
                     false,
@@ -1308,7 +1332,10 @@ pub(crate) async fn rewrite_composer_text(
             Ok(rewritten)
         }
         Err(e) => {
-            let _ = fail_run(conn, run_id, &e.to_string());
+            crate::log_failure(
+                fail_run(conn, run_id, &e.to_string()),
+                "record the failed AI run",
+            );
             Err(LmStudioError::new(e.to_string(), true))
         }
     }
@@ -1377,7 +1404,10 @@ pub(crate) async fn extract_memories(
     let res = match res {
         Ok(r) => r,
         Err(e) => {
-            let _ = fail_run(conn, run_id, &e.message);
+            crate::log_failure(
+                fail_run(conn, run_id, &e.message),
+                "record the failed AI run",
+            );
             return 0;
         }
     };
@@ -1403,26 +1433,32 @@ pub(crate) async fn extract_memories(
                 .collect()
         })
         .unwrap_or_default();
-    let _ = complete_run_with_usage(
-        conn,
-        run_id,
-        &serde_json::json!({ "memories": memories }),
-        res.latency_ms,
-        res.usage.as_ref(),
-        backend.endpoint_id(),
+    crate::log_failure(
+        complete_run_with_usage(
+            conn,
+            run_id,
+            &serde_json::json!({ "memories": memories }),
+            res.latency_ms,
+            res.usage.as_ref(),
+            backend.endpoint_id(),
+        ),
+        "complete the AI run",
     );
     for (key, value, confidence) in &memories {
-        let _ = upsert_memory(
-            conn,
-            customer_id,
-            key,
-            value,
-            &UpsertMemoryOpts {
-                source: "ai",
-                origin: "conversation",
-                conversation_id: Some(conversation_local_id),
-                confidence,
-            },
+        crate::log_failure(
+            upsert_memory(
+                conn,
+                customer_id,
+                key,
+                value,
+                &UpsertMemoryOpts {
+                    source: "ai",
+                    origin: "conversation",
+                    conversation_id: Some(conversation_local_id),
+                    confidence,
+                },
+            ),
+            "upsert memory",
         );
     }
     memories.len()
@@ -1520,7 +1556,10 @@ pub(crate) async fn cluster_issues(
     let res = match res {
         Ok(r) => r,
         Err(e) => {
-            let _ = fail_run(conn, run_id, &e.message);
+            crate::log_failure(
+                fail_run(conn, run_id, &e.message),
+                "record the failed AI run",
+            );
             return Err(e);
         }
     };
@@ -1531,13 +1570,16 @@ pub(crate) async fn cluster_issues(
         .and_then(|c| c.as_array())
         .cloned()
         .unwrap_or_default();
-    let _ = complete_run_with_usage(
-        conn,
-        run_id,
-        &serde_json::json!({ "clusters": raw_clusters }),
-        res.latency_ms,
-        res.usage.as_ref(),
-        backend.endpoint_id(),
+    crate::log_failure(
+        complete_run_with_usage(
+            conn,
+            run_id,
+            &serde_json::json!({ "clusters": raw_clusters }),
+            res.latency_ms,
+            res.usage.as_ref(),
+            backend.endpoint_id(),
+        ),
+        "complete the AI run",
     );
     let mut out: Vec<ClusterOut> = Vec::new();
     for c in raw_clusters {
@@ -1579,22 +1621,25 @@ pub(crate) async fn cluster_issues(
                 .map(|s| s.to_string()),
             conversation_ids: ids,
         };
-        let _ = upsert_cluster(
-            conn,
-            &ClusterUpsert {
-                title: cluster.title.clone(),
-                summary: cluster.summary.clone(),
-                category: cluster.category.clone(),
-                product: cluster.product.clone(),
-                feature: cluster.feature.clone(),
-                known_issue_id: None,
-                ai_generated: true,
-                conversation_ids: cluster.conversation_ids.clone(),
-            },
+        crate::log_failure(
+            upsert_cluster(
+                conn,
+                &ClusterUpsert {
+                    title: cluster.title.clone(),
+                    summary: cluster.summary.clone(),
+                    category: cluster.category.clone(),
+                    product: cluster.product.clone(),
+                    feature: cluster.feature.clone(),
+                    known_issue_id: None,
+                    ai_generated: true,
+                    conversation_ids: cluster.conversation_ids.clone(),
+                },
+            ),
+            "upsert cluster",
         );
         out.push(cluster);
     }
-    let _ = compute_trends(conn);
+    crate::log_failure(compute_trends(conn), "compute trends");
     Ok(out)
 }
 
@@ -1813,7 +1858,10 @@ pub(crate) async fn draft_article(
     let res = match res {
         Ok(r) => r,
         Err(e) => {
-            let _ = fail_run(conn, run_id, &e.message);
+            crate::log_failure(
+                fail_run(conn, run_id, &e.message),
+                "record the failed AI run",
+            );
             return Err(e);
         }
     };
@@ -1821,10 +1869,13 @@ pub(crate) async fn draft_article(
     let title = json["title"].as_str().unwrap_or_default().trim();
     let body = json["body_markdown"].as_str().unwrap_or_default().trim();
     if title.is_empty() || body.is_empty() {
-        let _ = fail_run(
-            conn,
-            run_id,
-            "model returned no article (empty title or body)",
+        crate::log_failure(
+            fail_run(
+                conn,
+                run_id,
+                "model returned no article (empty title or body)",
+            ),
+            "record the failed AI run",
         );
         return Err(LmStudioError::new(
             "The model did not return a usable article (empty title or body).",
@@ -1841,13 +1892,16 @@ pub(crate) async fn draft_article(
         Some(run_id),
     )
     .map_err(|e| LmStudioError::new(e.to_string(), true))?;
-    let _ = complete_run_with_usage(
-        conn,
-        run_id,
-        &serde_json::json!({ "draft_id": draft_id, "title": title }),
-        res.latency_ms,
-        res.usage.as_ref(),
-        backend.endpoint_id(),
+    crate::log_failure(
+        complete_run_with_usage(
+            conn,
+            run_id,
+            &serde_json::json!({ "draft_id": draft_id, "title": title }),
+            res.latency_ms,
+            res.usage.as_ref(),
+            backend.endpoint_id(),
+        ),
+        "complete the AI run",
     );
     Ok(draft_id)
 }
@@ -1897,28 +1951,34 @@ pub(crate) async fn weekly_digest(
                         });
                     match narrative {
                         Some(n) if !n.trim().is_empty() => {
-                            let _ = complete_run_with_usage(
-                                conn,
-                                rid,
-                                &serde_json::json!({ "narrative": n }),
-                                res.latency_ms,
-                                res.usage.as_ref(),
-                                backend.endpoint_id(),
+                            crate::log_failure(
+                                complete_run_with_usage(
+                                    conn,
+                                    rid,
+                                    &serde_json::json!({ "narrative": n }),
+                                    res.latency_ms,
+                                    res.usage.as_ref(),
+                                    backend.endpoint_id(),
+                                ),
+                                "complete the AI run",
                             );
                             (Some(n), Some(rid), "complete")
                         }
                         _ => {
-                            let _ = fail_run(
-                                conn,
-                                rid,
-                                "the model returned no usable narrative for the digest",
+                            crate::log_failure(
+                                fail_run(
+                                    conn,
+                                    rid,
+                                    "the model returned no usable narrative for the digest",
+                                ),
+                                "record the failed AI run",
                             );
                             (None, Some(rid), "failed")
                         }
                     }
                 }
                 Err(e) => {
-                    let _ = fail_run(conn, rid, &e.message);
+                    crate::log_failure(fail_run(conn, rid, &e.message), "record the failed AI run");
                     (None, Some(rid), "failed")
                 }
             }

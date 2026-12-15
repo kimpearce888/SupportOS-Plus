@@ -307,9 +307,12 @@ pub async fn chat(
         executed.len() as i64,
         Some(latency_ms),
     );
-    let _ = conn.execute(
-        "UPDATE copilot_sessions SET updated_at = datetime('now') WHERE id = ?1",
-        params![sid],
+    crate::log_failure(
+        conn.execute(
+            "UPDATE copilot_sessions SET updated_at = datetime('now') WHERE id = ?1",
+            params![sid],
+        ),
+        "update copilot_sessions",
     );
 
     let run_id = ai_pipeline::start_run(
@@ -322,34 +325,40 @@ pub async fn chat(
         &serde_json::json!([cap_chars(&question, 500)]),
     );
     if let Ok(run_id) = run_id {
-        let _ = ai_pipeline::complete_run_with_usage(
-            conn,
-            run_id,
-            &json!({
+        crate::log_failure(
+            ai_pipeline::complete_run_with_usage(
+                conn,
+                run_id,
+                &json!({
                 "question": cap_chars(&question, 500),
                 "tool_calls": executed.len(),
                 "tool_rounds": rounds,
                 "model": model,
-            }),
-            latency_ms as u64,
-            usage_total.as_ref(),
-            endpoint_id,
+                }),
+                latency_ms as u64,
+                usage_total.as_ref(),
+                endpoint_id,
+            ),
+            "complete the AI run",
         );
     }
-    let _ = crate::audit::audit(
-        conn,
-        &crate::audit::AuditEntry {
-            actor: "user",
-            action: "copilot_chat".into(),
-            conversation_id: session_conv_id,
-            before_state: None,
-            after_state: None,
-            remote_operation: None,
-            remote_result: None,
-            ai_involvement: true,
-            job_id: None,
-            correlation_id: None,
-        },
+    crate::log_failure(
+        crate::audit::audit(
+            conn,
+            &crate::audit::AuditEntry {
+                actor: "user",
+                action: "copilot_chat".into(),
+                conversation_id: session_conv_id,
+                before_state: None,
+                after_state: None,
+                remote_operation: None,
+                remote_result: None,
+                ai_involvement: true,
+                job_id: None,
+                correlation_id: None,
+            },
+        ),
+        "write the audit entry",
     );
 
     let fresh = get_session(conn, sid).unwrap_or(session);

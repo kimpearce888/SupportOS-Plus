@@ -472,7 +472,10 @@ pub(crate) fn apply_m035(conn: &Connection) -> Result<()> {
         "source",
         "TEXT NOT NULL DEFAULT 'ai'",
     )?;
-    let _ = conn.execute("UPDATE app_state SET schema_version = 35 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 35 WHERE id = 1", []),
+        "record schema version 35",
+    );
     Ok(())
 }
 
@@ -517,7 +520,10 @@ pub(crate) fn apply_m041(conn: &Connection) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_incident_events_incident
             ON incident_events (incident_id, occurred_at);",
     )?;
-    let _ = conn.execute("UPDATE app_state SET schema_version = 41 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 41 WHERE id = 1", []),
+        "record schema version 41",
+    );
     Ok(())
 }
 
@@ -631,13 +637,16 @@ pub fn link_incident_conversation(
             "UPDATE incidents SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?1",
             params![incident_id],
         )?;
-        let _ = record_incident_event(
-            conn,
-            incident_id,
-            "conversation_linked",
-            None,
-            Some(&serde_json::json!({ "conversation_id": conversation_id })),
-            &format!("incident:{incident_id}:conversation_linked:conv:{conversation_id}"),
+        crate::log_failure(
+            record_incident_event(
+                conn,
+                incident_id,
+                "conversation_linked",
+                None,
+                Some(&serde_json::json!({ "conversation_id": conversation_id })),
+                &format!("incident:{incident_id}:conversation_linked:conv:{conversation_id}"),
+            ),
+            "record the incident event",
         );
     }
     Ok(created)
@@ -677,17 +686,23 @@ pub fn add_incident_note(
         params![incident_id, author_user_local_id, body],
     )?;
     let note_id = conn.last_insert_rowid();
-    let _ = conn.execute(
-        "UPDATE incidents SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?1",
-        params![incident_id],
+    crate::log_failure(
+        conn.execute(
+            "UPDATE incidents SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?1",
+            params![incident_id],
+        ),
+        "update incidents",
     );
-    let _ = record_incident_event(
-        conn,
-        incident_id,
-        "note_added",
-        author_user_local_id,
-        Some(&serde_json::json!({ "note_id": note_id })),
-        &format!("incident:{incident_id}:note_added:{note_id}"),
+    crate::log_failure(
+        record_incident_event(
+            conn,
+            incident_id,
+            "note_added",
+            author_user_local_id,
+            Some(&serde_json::json!({ "note_id": note_id })),
+            &format!("incident:{incident_id}:note_added:{note_id}"),
+        ),
+        "record the incident event",
     );
     Ok(note_id)
 }
@@ -719,16 +734,19 @@ pub fn set_incident_status(conn: &Connection, incident_id: i64, status: &str) ->
     if rows == 0 {
         return Ok(false);
     }
-    let _ = record_incident_event(
-        conn,
-        incident_id,
-        "status_changed",
-        None,
-        Some(&serde_json::json!({ "status": status })),
-        &format!(
-            "incident:{incident_id}:status_changed:{status}:{}",
-            incident_event_stamp()
+    crate::log_failure(
+        record_incident_event(
+            conn,
+            incident_id,
+            "status_changed",
+            None,
+            Some(&serde_json::json!({ "status": status })),
+            &format!(
+                "incident:{incident_id}:status_changed:{status}:{}",
+                incident_event_stamp()
+            ),
         ),
+        "record the incident event",
     );
     Ok(true)
 }
@@ -748,16 +766,19 @@ pub fn set_incident_severity(conn: &Connection, incident_id: i64, severity: &str
     if rows == 0 {
         return Ok(false);
     }
-    let _ = record_incident_event(
-        conn,
-        incident_id,
-        "severity_changed",
-        None,
-        Some(&serde_json::json!({ "severity": severity })),
-        &format!(
-            "incident:{incident_id}:severity_changed:{severity}:{}",
-            incident_event_stamp()
+    crate::log_failure(
+        record_incident_event(
+            conn,
+            incident_id,
+            "severity_changed",
+            None,
+            Some(&serde_json::json!({ "severity": severity })),
+            &format!(
+                "incident:{incident_id}:severity_changed:{severity}:{}",
+                incident_event_stamp()
+            ),
         ),
+        "record the incident event",
     );
     Ok(true)
 }
@@ -776,16 +797,19 @@ pub fn set_incident_owner(
     if rows == 0 {
         return Ok(false);
     }
-    let _ = record_incident_event(
-        conn,
-        incident_id,
-        "owner_changed",
-        None,
-        Some(&serde_json::json!({ "owner_user_local_id": owner_user_local_id })),
-        &format!(
-            "incident:{incident_id}:owner_changed:{}",
-            incident_event_stamp()
+    crate::log_failure(
+        record_incident_event(
+            conn,
+            incident_id,
+            "owner_changed",
+            None,
+            Some(&serde_json::json!({ "owner_user_local_id": owner_user_local_id })),
+            &format!(
+                "incident:{incident_id}:owner_changed:{}",
+                incident_event_stamp()
+            ),
         ),
+        "record the incident event",
     );
     Ok(true)
 }
@@ -818,16 +842,19 @@ pub fn set_incident_text(
     if rows == 0 {
         return Ok(false);
     }
-    let _ = record_incident_event(
-        conn,
-        incident_id,
-        "field_updated",
-        None,
-        Some(&serde_json::json!({ "field": column, "set": value.is_some() })),
-        &format!(
-            "incident:{incident_id}:field_updated:{column}:{}",
-            incident_event_stamp()
+    crate::log_failure(
+        record_incident_event(
+            conn,
+            incident_id,
+            "field_updated",
+            None,
+            Some(&serde_json::json!({ "field": column, "set": value.is_some() })),
+            &format!(
+                "incident:{incident_id}:field_updated:{column}:{}",
+                incident_event_stamp()
+            ),
         ),
+        "record the incident event",
     );
     Ok(true)
 }
@@ -847,16 +874,19 @@ pub fn unlink_incident_conversation(
             "UPDATE incidents SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?1",
             params![incident_id],
         )?;
-        let _ = record_incident_event(
-            conn,
-            incident_id,
-            "conversation_unlinked",
-            None,
-            Some(&serde_json::json!({ "conversation_id": conversation_id })),
-            &format!(
-                "incident:{incident_id}:conversation_unlinked:conv:{conversation_id}:{}",
-                incident_event_stamp()
+        crate::log_failure(
+            record_incident_event(
+                conn,
+                incident_id,
+                "conversation_unlinked",
+                None,
+                Some(&serde_json::json!({ "conversation_id": conversation_id })),
+                &format!(
+                    "incident:{incident_id}:conversation_unlinked:conv:{conversation_id}:{}",
+                    incident_event_stamp()
+                ),
             ),
+            "record the incident event",
         );
     }
     Ok(removed)
@@ -888,7 +918,10 @@ fn persist_breach(conn: &Connection, conversation_id: i64, breach_type: &str) ->
     record_sla_breach(conn, conversation_id, breach_type)?;
     if let Some(customer_id) = conversation_customer_id(conn, conversation_id) {
         let data = format!("{{\"breach_type\":\"{breach_type}\"}}");
-        let _ = crate::reports::record_timeline_event(conn, customer_id, "sla_breach", Some(&data));
+        crate::log_failure(
+            crate::reports::record_timeline_event(conn, customer_id, "sla_breach", Some(&data)),
+            "record the timeline event",
+        );
     }
     Ok(true)
 }

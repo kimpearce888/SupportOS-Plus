@@ -302,7 +302,10 @@ pub(crate) fn set_capability(conn: &Connection, capability: ReportsCapability) -
 }
 
 pub(crate) fn reset_capability(conn: &Connection) {
-    let _ = crate::settings::set_string(conn, CAPABILITY_KEY, "unknown");
+    crate::log_failure(
+        crate::settings::set_string(conn, CAPABILITY_KEY, "unknown"),
+        "save the setting",
+    );
 }
 
 #[must_use]

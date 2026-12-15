@@ -186,7 +186,10 @@ pub fn endpoint_has_key(conn: &Connection, id: &str) -> bool {
 }
 
 pub fn remove_endpoint(conn: &Connection, id: &str) -> Result<()> {
-    let _ = settings::delete_secret(conn, &EndpointConfig::secret_key(id));
+    crate::log_failure(
+        settings::delete_secret(conn, &EndpointConfig::secret_key(id)),
+        "delete the secret",
+    );
     let mut list: Vec<EndpointConfig> = load_endpoints(conn)?;
     list.retain(|e| e.id != id);
     save_endpoints(conn, &list)?;

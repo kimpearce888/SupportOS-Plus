@@ -20,7 +20,10 @@ pub(crate) fn apply_m037(conn: &Connection) -> Result<()> {
     add_column_if_missing(conn, "incidents", "product", "TEXT")?;
     add_column_if_missing(conn, "known_issues", "product", "TEXT")?;
     add_column_if_missing(conn, "issue_clusters", "product", "TEXT")?;
-    let _ = conn.execute("UPDATE app_state SET schema_version = 37 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 37 WHERE id = 1", []),
+        "record schema version 37",
+    );
     Ok(())
 }
 

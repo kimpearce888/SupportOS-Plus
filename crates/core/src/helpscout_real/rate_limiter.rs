@@ -44,7 +44,7 @@ impl HsRateLimiter {
     fn load(&self) {
         let Some(db) = &self.db else { return };
         let conn = db.write_guard();
-        let _ = apply_m043(&conn);
+        crate::log_failure(apply_m043(&conn), "apply migration 43");
         let Ok(row) = conn.query_row(
             "SELECT limit_per_minute, remaining, retry_after_sec, updated_at
                FROM hs_rate_limit WHERE id = 1",
@@ -70,20 +70,23 @@ impl HsRateLimiter {
     fn persist(&self, state: &RateLimitState) {
         let Some(db) = &self.db else { return };
         let conn = db.write_guard();
-        let _ = conn.execute(
+        crate::log_failure(
+            conn.execute(
             "INSERT INTO hs_rate_limit (id, limit_per_minute, remaining, retry_after_sec, updated_at)
-             VALUES (1, ?1, ?2, ?3, ?4)
-             ON CONFLICT(id) DO UPDATE SET
-                limit_per_minute = excluded.limit_per_minute,
-                remaining = excluded.remaining,
-                retry_after_sec = excluded.retry_after_sec,
-                updated_at = excluded.updated_at",
+            VALUES (1, ?1, ?2, ?3, ?4)
+            ON CONFLICT(id) DO UPDATE SET
+            limit_per_minute = excluded.limit_per_minute,
+            remaining = excluded.remaining,
+            retry_after_sec = excluded.retry_after_sec,
+            updated_at = excluded.updated_at",
             rusqlite::params![
-                state.limit_per_minute,
-                state.remaining,
-                state.retry_after_sec,
-                state.updated_at
+            state.limit_per_minute,
+            state.remaining,
+            state.retry_after_sec,
+            state.updated_at
             ],
+            ),
+            "upsert hs_rate_limit",
         );
     }
 

@@ -712,15 +712,24 @@ impl SettingsPage {
 
     fn disconnect_helpscout(&mut self, db: &DbHandle) {
         db.with_write(|conn| {
-            let _ = spp_core::settings::delete_secret(
-                conn,
-                spp_core::helpscout_real::SECRET_OAUTH_ACCESS,
+            spp_core::log_failure(
+                spp_core::settings::delete_secret(
+                    conn,
+                    spp_core::helpscout_real::SECRET_OAUTH_ACCESS,
+                ),
+                "delete the secret",
             );
-            let _ = spp_core::settings::delete_secret(
-                conn,
-                spp_core::helpscout_real::SECRET_OAUTH_REFRESH,
+            spp_core::log_failure(
+                spp_core::settings::delete_secret(
+                    conn,
+                    spp_core::helpscout_real::SECRET_OAUTH_REFRESH,
+                ),
+                "delete the secret",
             );
-            let _ = conn.execute("DELETE FROM oauth_tokens", []);
+            spp_core::log_failure(
+                conn.execute("DELETE FROM oauth_tokens", []),
+                "delete from oauth_tokens",
+            );
         });
         if let Some(handle) = self.provider.clone() {
             let previous_kind = handle.deactivate();
@@ -730,14 +739,20 @@ impl SettingsPage {
                     Some(previous_kind.as_str()),
                     "empty",
                 );
-                let _ = spp_core::settings::set_string(conn, "provider_kind", "empty");
-                let _ = spp_core::audit::log_event(
-                    conn,
-                    "info",
-                    "connect",
-                    "Help Scout disconnected: tokens deleted, provider deactivated in-session",
-                    None,
-                    None,
+                spp_core::log_failure(
+                    spp_core::settings::set_string(conn, "provider_kind", "empty"),
+                    "save the setting",
+                );
+                spp_core::log_failure(
+                    spp_core::audit::log_event(
+                        conn,
+                        "info",
+                        "connect",
+                        "Help Scout disconnected: tokens deleted, provider deactivated in-session",
+                        None,
+                        None,
+                    ),
+                    "write the audit event",
                 );
             });
         }
@@ -790,14 +805,20 @@ impl SettingsPage {
                 Some(previous_kind.as_str()),
                 "real",
             );
-            let _ = spp_core::settings::set_string(conn, "provider_kind", "real");
-            let _ = spp_core::audit::log_event(
-                conn,
-                "info",
-                "connect",
-                "Help Scout credentials activated in-session (no restart)",
-                None,
-                None,
+            spp_core::log_failure(
+                spp_core::settings::set_string(conn, "provider_kind", "real"),
+                "save the setting",
+            );
+            spp_core::log_failure(
+                spp_core::audit::log_event(
+                    conn,
+                    "info",
+                    "connect",
+                    "Help Scout credentials activated in-session (no restart)",
+                    None,
+                    None,
+                ),
+                "write the audit event",
             );
         });
         if self.bus.is_some() {
@@ -868,7 +889,10 @@ impl SettingsPage {
                             Some(previous_kind.as_str()),
                             "empty",
                         );
-                        let _ = spp_core::settings::set_string(conn, "provider_kind", "empty");
+                        spp_core::log_failure(
+                            spp_core::settings::set_string(conn, "provider_kind", "empty"),
+                            "save the setting",
+                        );
                     });
                 }
             }

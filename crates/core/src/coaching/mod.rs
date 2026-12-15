@@ -599,10 +599,13 @@ async fn compute_ai_layer(
             match parsed {
                 None => {
                     if let Some(run_id) = run_id {
-                        let _ = crate::ai_pipeline::fail_run(
-                            conn,
-                            run_id,
-                            "unparseable coaching output",
+                        crate::log_failure(
+                            crate::ai_pipeline::fail_run(
+                                conn,
+                                run_id,
+                                "unparseable coaching output",
+                            ),
+                            "record the failed AI run",
                         );
                     }
                     (
@@ -614,8 +617,10 @@ async fn compute_ai_layer(
                 Some(mut layer) => {
                     if let (Some(run_id), Some(obj)) = (run_id, layer.as_object_mut()) {
                         obj.insert("model".into(), json!(model));
-                        let _ =
-                            crate::ai_pipeline::complete_run(conn, run_id, &json!(model), latency);
+                        crate::log_failure(
+                            crate::ai_pipeline::complete_run(conn, run_id, &json!(model), latency),
+                            "complete the AI run",
+                        );
                     }
                     (Some(layer), None, run_id)
                 }
@@ -623,7 +628,10 @@ async fn compute_ai_layer(
         }
         Err(e) => {
             if let Some(run_id) = run_id {
-                let _ = crate::ai_pipeline::fail_run(conn, run_id, &e);
+                crate::log_failure(
+                    crate::ai_pipeline::fail_run(conn, run_id, &e),
+                    "record the failed AI run",
+                );
             }
             (
                 None,

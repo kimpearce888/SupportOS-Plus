@@ -903,11 +903,23 @@ pub(crate) fn record_current_interaction_opts(
             current.customer_goal,
         ],
     )?;
-    let _ = replace_evidence_rows(conn, conversation_id, &current.signals);
-    let _ = crate::interaction_engine::ensure_schema(conn);
-    let _ = crate::interaction_engine::record_observations_for(conn, &current);
+    crate::log_failure(
+        replace_evidence_rows(conn, conversation_id, &current.signals),
+        "replace evidence rows",
+    );
+    crate::log_failure(
+        crate::interaction_engine::ensure_schema(conn),
+        "ensure the interaction schema",
+    );
+    crate::log_failure(
+        crate::interaction_engine::record_observations_for(conn, &current),
+        "record observations for",
+    );
     if rebuild_baseline && let Some(cid) = current.customer_local_id {
-        let _ = crate::interaction_engine::rebuild_baseline(conn, cid);
+        crate::log_failure(
+            crate::interaction_engine::rebuild_baseline(conn, cid),
+            "rebuild the interaction baseline",
+        );
     }
     Ok(Some(current))
 }

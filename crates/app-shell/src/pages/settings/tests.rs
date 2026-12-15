@@ -196,9 +196,9 @@ fn install_master_key() {
         "spp-settings-page-key-{}-{nanos}",
         std::process::id()
     ));
-    let _ = std::fs::remove_file(&path);
+    spp_core::log_failure(std::fs::remove_file(&path), "remove the file");
     spp_core::settings::init_master_key(&path).expect("master key");
-    let _ = std::fs::remove_file(&path);
+    spp_core::log_failure(std::fs::remove_file(&path), "remove the file");
 }
 
 #[test]

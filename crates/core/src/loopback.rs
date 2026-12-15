@@ -329,7 +329,10 @@ pub fn begin_oauth(
     credentials: &HsCredentials,
     redirect_uri: &str,
 ) -> Result<String> {
-    let _ = db.with_write(|conn| crate::oauth_state::sweep_states(conn));
+    crate::log_failure(
+        db.with_write(|conn| crate::oauth_state::sweep_states(conn)),
+        "run the write transaction",
+    );
     let state = db.with_write(|conn| crate::oauth_state::issue_state(conn, redirect_uri, None))?;
     Ok(credentials.authorize_url(&state))
 }
@@ -417,16 +420,19 @@ fn handle_webhook(req: &Request, ctx: &LoopbackCtx) -> Response {
     });
 
     if let WebhookProcessResult::SecretNotConfigured = result {
-        let _ = ctx.db.with_write(|conn| {
-            crate::audit::log_event(
-                conn,
-                "warn",
-                "webhook",
-                "A webhook delivery was rejected: no webhook secret is configured",
-                None,
-                None,
-            )
-        });
+        crate::log_failure(
+            ctx.db.with_write(|conn| {
+                crate::audit::log_event(
+                    conn,
+                    "warn",
+                    "webhook",
+                    "A webhook delivery was rejected: no webhook secret is configured",
+                    None,
+                    None,
+                )
+            }),
+            "run the write transaction",
+        );
     }
 
     match result {
@@ -559,27 +565,33 @@ fn handle_callback(req: &Request, ctx: &LoopbackCtx) -> Response {
         Ok(identity) => {
             ctx.db.with_write(|conn| {
                 store_me_remote_id(conn, identity.remote_id);
-                let _ = crate::jobs::audit(
-                    conn,
-                    "user",
-                    "helpscout_connected",
-                    None,
-                    None,
-                    None,
-                    Some("GET /oauth/callback (code exchange)"),
-                    None,
-                    false,
-                );
-                let _ = crate::audit::log_event(
-                    conn,
-                    "info",
-                    "helpscout",
-                    &format!(
-                        "Connected to Help Scout as {} (OAuth authorization code)",
-                        identity.name
+                crate::log_failure(
+                    crate::jobs::audit(
+                        conn,
+                        "user",
+                        "helpscout_connected",
+                        None,
+                        None,
+                        None,
+                        Some("GET /oauth/callback (code exchange)"),
+                        None,
+                        false,
                     ),
-                    None,
-                    None,
+                    "write the audit entry",
+                );
+                crate::log_failure(
+                    crate::audit::log_event(
+                        conn,
+                        "info",
+                        "helpscout",
+                        &format!(
+                            "Connected to Help Scout as {} (OAuth authorization code)",
+                            identity.name
+                        ),
+                        None,
+                        None,
+                    ),
+                    "write the audit event",
                 );
             });
             let email_part = identity
@@ -604,27 +616,33 @@ fn handle_callback(req: &Request, ctx: &LoopbackCtx) -> Response {
             )
         }
         Err(e) => {
-            let _ = ctx.db.with_write(|conn| {
-                crate::audit::log_event(
-                    conn,
-                    "error",
-                    "helpscout",
-                    "The OAuth connection failed at the code exchange",
-                    None,
-                    Some(&serde_json::json!({ "detail": e.clone() })),
-                )
-            });
+            crate::log_failure(
+                ctx.db.with_write(|conn| {
+                    crate::audit::log_event(
+                        conn,
+                        "error",
+                        "helpscout",
+                        "The OAuth connection failed at the code exchange",
+                        None,
+                        Some(&serde_json::json!({ "detail": e.clone() })),
+                    )
+                }),
+                "run the write transaction",
+            );
             fail_page(&escape_html(&e))
         }
     }
 }
 
 fn store_me_remote_id(conn: &Connection, remote_id: i64) {
-    let _ = conn.execute(
-        "INSERT INTO application_settings (key, value, updated_at)
-         VALUES ('me_remote_id', ?1, datetime('now'))
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-        rusqlite::params![serde_json::to_string(&remote_id).unwrap_or_default()],
+    crate::log_failure(
+        conn.execute(
+            "INSERT INTO application_settings (key, value, updated_at)
+        VALUES ('me_remote_id', ?1, datetime('now'))
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+            rusqlite::params![serde_json::to_string(&remote_id).unwrap_or_default()],
+        ),
+        "upsert application_settings",
     );
 }
 

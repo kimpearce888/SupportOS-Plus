@@ -401,28 +401,49 @@ impl WorkerManager {
             let retryable = crate::ai_pipeline::lm_error(&e)
                 .map(|lm| lm.retryable)
                 .unwrap_or(true);
-            let _ = jobs::fail(&conn, job_id, &msg, retryable);
-            let _ = jobs::log_error(&conn, "workers", &format!("Job {kind} failed: {msg}"));
+            crate::log_failure(
+                jobs::fail(&conn, job_id, &msg, retryable),
+                "mark the job failed",
+            );
+            crate::log_failure(
+                jobs::log_error(&conn, "workers", &format!("Job {kind} failed: {msg}")),
+                "log the job error",
+            );
             tracing::warn!(operation = kind, error = %msg, retryable, "Job failed");
         }
     }
 
     pub(super) fn on_after_initial_sync(&self) {
         let conn = self.lock();
-        let _ = crate::maintenance::refresh_products(&conn);
+        crate::log_failure(
+            crate::maintenance::refresh_products(&conn),
+            "refresh the product list",
+        );
         let auto_download =
             crate::settings::get_i64(&conn, "attachment_auto_download", 1).unwrap_or(1) != 0;
-        let _ = jobs::enqueue_on(&conn, "embeddings", "embed_knowledge_chunks", "{}", 4, 2);
-        let _ = jobs::enqueue_on(&conn, "embeddings", "embed_conversation_chunks", "{}", 4, 2);
-        let _ = jobs::enqueue_on(&conn, "sync", "rebuild_activity", "{}", 3, 2);
+        crate::log_failure(
+            jobs::enqueue_on(&conn, "embeddings", "embed_knowledge_chunks", "{}", 4, 2),
+            "enqueue the job",
+        );
+        crate::log_failure(
+            jobs::enqueue_on(&conn, "embeddings", "embed_conversation_chunks", "{}", 4, 2),
+            "enqueue the job",
+        );
+        crate::log_failure(
+            jobs::enqueue_on(&conn, "sync", "rebuild_activity", "{}", 3, 2),
+            "enqueue the job",
+        );
         if auto_download {
-            let _ = jobs::enqueue_on(
-                &conn,
-                "attachments",
-                "download_recent_attachments",
-                "{}",
-                4,
-                2,
+            crate::log_failure(
+                jobs::enqueue_on(
+                    &conn,
+                    "attachments",
+                    "download_recent_attachments",
+                    "{}",
+                    4,
+                    2,
+                ),
+                "enqueue the job",
             );
         }
         if crate::ai_hub::ai_feature_enabled(&conn, "ticket_analysis")
@@ -449,13 +470,16 @@ impl WorkerManager {
                 ids
             };
             for id in fresh {
-                let _ = jobs::enqueue_on(
-                    &conn,
-                    "ai",
-                    "analyze_ticket",
-                    &format!("{{\"conversationId\":{id}}}"),
-                    3,
-                    2,
+                crate::log_failure(
+                    jobs::enqueue_on(
+                        &conn,
+                        "ai",
+                        "analyze_ticket",
+                        &format!("{{\"conversationId\":{id}}}"),
+                        3,
+                        2,
+                    ),
+                    "enqueue the job",
                 );
             }
         }
@@ -480,13 +504,16 @@ impl WorkerManager {
                 .unwrap_or_default();
             drop(stmt);
             for id in ids {
-                let _ = jobs::enqueue_on(
-                    &conn,
-                    "ai",
-                    "extract_attributes",
-                    &format!("{{\"conversationId\":{id}}}"),
-                    3,
-                    2,
+                crate::log_failure(
+                    jobs::enqueue_on(
+                        &conn,
+                        "ai",
+                        "extract_attributes",
+                        &format!("{{\"conversationId\":{id}}}"),
+                        3,
+                        2,
+                    ),
+                    "enqueue the job",
                 );
             }
         }
@@ -605,51 +632,66 @@ impl WorkerManager {
                     );
                 } else {
                     if crate::ai_hub::ai_feature_enabled(&conn, "ticket_analysis") {
-                        let _ = jobs::enqueue_on(
-                            &conn,
-                            "ai",
-                            "analyze_ticket",
-                            &format!("{{\"conversationId\":{conversation_local_id}}}"),
-                            3,
-                            2,
+                        crate::log_failure(
+                            jobs::enqueue_on(
+                                &conn,
+                                "ai",
+                                "analyze_ticket",
+                                &format!("{{\"conversationId\":{conversation_local_id}}}"),
+                                3,
+                                2,
+                            ),
+                            "enqueue the job",
                         );
                     }
                     if !crate::ai_hub::ai_feature_enabled(&conn, "ticket_analysis")
                         && crate::ai_hub::ai_feature_enabled(&conn, "attributes")
                     {
-                        let _ = jobs::enqueue_on(
-                            &conn,
-                            "ai",
-                            "extract_attributes",
-                            &format!("{{\"conversationId\":{conversation_local_id}}}"),
-                            3,
-                            2,
+                        crate::log_failure(
+                            jobs::enqueue_on(
+                                &conn,
+                                "ai",
+                                "extract_attributes",
+                                &format!("{{\"conversationId\":{conversation_local_id}}}"),
+                                3,
+                                2,
+                            ),
+                            "enqueue the job",
                         );
                     }
                     if crate::ai_hub::ai_feature_enabled(&conn, "memory_extraction") {
-                        let _ = jobs::enqueue_on(
-                            &conn,
-                            "ai",
-                            "extract_memories",
-                            &format!("{{\"conversationId\":{conversation_local_id}}}"),
-                            3,
-                            2,
+                        crate::log_failure(
+                            jobs::enqueue_on(
+                                &conn,
+                                "ai",
+                                "extract_memories",
+                                &format!("{{\"conversationId\":{conversation_local_id}}}"),
+                                3,
+                                2,
+                            ),
+                            "enqueue the job",
                         );
                     }
                     if crate::ai_hub::ai_feature_enabled(&conn, "interaction_intelligence") {
-                        let _ = jobs::enqueue_on(
-                            &conn,
-                            "ai",
-                            "analyze_interaction",
-                            &format!("{{\"conversationId\":{conversation_local_id}}}"),
-                            3,
-                            2,
+                        crate::log_failure(
+                            jobs::enqueue_on(
+                                &conn,
+                                "ai",
+                                "analyze_interaction",
+                                &format!("{{\"conversationId\":{conversation_local_id}}}"),
+                                3,
+                                2,
+                            ),
+                            "enqueue the job",
                         );
                     }
                 }
-                let _ = crate::interaction_signals::record_current_interaction(
-                    &conn,
-                    conversation_local_id,
+                crate::log_failure(
+                    crate::interaction_signals::record_current_interaction(
+                        &conn,
+                        conversation_local_id,
+                    ),
+                    "record the current interaction",
                 );
             }
             Ok(())

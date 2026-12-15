@@ -21,6 +21,9 @@ pub(crate) fn apply_m014(conn: &Connection) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_interaction_signals_customer
             ON interaction_signals (customer_id, signal_key, observed_at);",
     )?;
-    let _ = conn.execute("UPDATE app_state SET schema_version = 14 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 14 WHERE id = 1", []),
+        "record schema version 14",
+    );
     Ok(())
 }

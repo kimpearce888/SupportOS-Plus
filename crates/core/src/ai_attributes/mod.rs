@@ -45,7 +45,10 @@ type LegacyM010Row = (i64, i64, String, String, String, String, f64, String);
 pub(crate) fn apply_m033(conn: &Connection) -> Result<()> {
     if !table_exists(conn, "ai_attributes")? {
         conn.execute_batch(M033_SQL)?;
-        let _ = conn.execute("UPDATE app_state SET schema_version = 33 WHERE id = 1", []);
+        crate::log_failure(
+            conn.execute("UPDATE app_state SET schema_version = 33 WHERE id = 1", []),
+            "record schema version 33",
+        );
         return Ok(());
     }
     if column_exists(conn, "ai_attributes", "attribute")? {
@@ -66,26 +69,41 @@ pub(crate) fn apply_m033(conn: &Connection) -> Result<()> {
                 r.get::<_, i64>(0).map(|v| v != 0)
             })
             .unwrap_or(false);
-        let _ = conn.execute_batch("PRAGMA foreign_keys = OFF");
+        crate::log_failure(
+            conn.execute_batch("PRAGMA foreign_keys = OFF"),
+            "apply the pragma",
+        );
         conn.execute_batch("BEGIN")?;
         match rebuild_m010_to_reference(conn) {
             Ok(()) => conn.execute_batch("COMMIT")?,
             Err(e) => {
-                let _ = conn.execute_batch("ROLLBACK");
+                crate::log_failure(conn.execute_batch("ROLLBACK"), "roll back the transaction");
                 if fk_was_on {
-                    let _ = conn.execute_batch("PRAGMA foreign_keys = ON");
+                    crate::log_failure(
+                        conn.execute_batch("PRAGMA foreign_keys = ON"),
+                        "apply the pragma",
+                    );
                 }
                 return Err(e);
             }
         }
         if fk_was_on {
-            let _ = conn.execute_batch("PRAGMA foreign_keys = ON");
+            crate::log_failure(
+                conn.execute_batch("PRAGMA foreign_keys = ON"),
+                "apply the pragma",
+            );
         }
     } else {
-        let _ = conn.execute_batch("PRAGMA defer_foreign_keys = ON");
+        crate::log_failure(
+            conn.execute_batch("PRAGMA defer_foreign_keys = ON"),
+            "apply the pragma",
+        );
         rebuild_m010_to_reference(conn)?;
     }
-    let _ = conn.execute("UPDATE app_state SET schema_version = 33 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 33 WHERE id = 1", []),
+        "record schema version 33",
+    );
     Ok(())
 }
 

@@ -730,7 +730,7 @@ fn ensure_history_backfill(conn: &Connection, customer_id: Option<i64>) -> Resul
         if crate::interaction_signals::record_current_interaction_opts(conn, c.id, false).is_err() {
             continue;
         }
-        let _ = compute_outcome(conn, c.id);
+        crate::log_failure(compute_outcome(conn, c.id), "compute outcome");
         added = true;
     }
     if added {

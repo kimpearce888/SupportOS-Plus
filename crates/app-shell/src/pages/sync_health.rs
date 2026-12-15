@@ -215,10 +215,13 @@ pub(crate) fn spawn_sync_action(
                 });
             if let Err(e) = result {
                 db.with_write(|conn| {
-                    let _ = spp_core::jobs::log_error(
-                        conn,
-                        "sync",
-                        &format!("{} failed: {e}", action_label_static(action)),
+                    spp_core::log_failure(
+                        spp_core::jobs::log_error(
+                            conn,
+                            "sync",
+                            &format!("{} failed: {e}", action_label_static(action)),
+                        ),
+                        "log the job error",
                     );
                 });
                 if let Some(bus) = &bus {
@@ -234,8 +237,10 @@ pub(crate) fn spawn_sync_action(
         });
     if spawned.is_err() {
         log_db.with_write(|conn| {
-            let _ =
-                spp_core::jobs::log_error(conn, "sync", "failed to spawn the sync action thread");
+            spp_core::log_failure(
+                spp_core::jobs::log_error(conn, "sync", "failed to spawn the sync action thread"),
+                "log the job error",
+            );
         });
         return false;
     }
@@ -300,10 +305,13 @@ pub(crate) fn spawn_docs_sync(db: &DbHandle, engine: &Arc<SyncEngine>) {
                 });
             if let Err(e) = result {
                 db.with_write(|conn| {
-                    let _ = spp_core::jobs::log_error(
-                        conn,
-                        "docs",
-                        &format!("Help Center sync failed: {e}"),
+                    spp_core::log_failure(
+                        spp_core::jobs::log_error(
+                            conn,
+                            "docs",
+                            &format!("Help Center sync failed: {e}"),
+                        ),
+                        "log the job error",
                     );
                 });
                 if let Some(bus) = &bus {
@@ -319,10 +327,13 @@ pub(crate) fn spawn_docs_sync(db: &DbHandle, engine: &Arc<SyncEngine>) {
         });
     if spawned.is_err() {
         log_db.with_write(|conn| {
-            let _ = spp_core::jobs::log_error(
-                conn,
-                "docs",
-                "failed to spawn the Help Center sync thread",
+            spp_core::log_failure(
+                spp_core::jobs::log_error(
+                    conn,
+                    "docs",
+                    "failed to spawn the Help Center sync thread",
+                ),
+                "log the job error",
             );
         });
     }
@@ -354,10 +365,13 @@ pub(crate) fn spawn_docs_reconcile(db: &DbHandle, engine: &Arc<SyncEngine>) {
                 });
             if let Err(e) = result {
                 db.with_write(|conn| {
-                    let _ = spp_core::jobs::log_error(
-                        conn,
-                        "docs",
-                        &format!("Help Center reconcile failed: {e}"),
+                    spp_core::log_failure(
+                        spp_core::jobs::log_error(
+                            conn,
+                            "docs",
+                            &format!("Help Center reconcile failed: {e}"),
+                        ),
+                        "log the job error",
                     );
                 });
                 if let Some(bus) = &bus {
@@ -373,10 +387,13 @@ pub(crate) fn spawn_docs_reconcile(db: &DbHandle, engine: &Arc<SyncEngine>) {
         });
     if spawned.is_err() {
         log_db.with_write(|conn| {
-            let _ = spp_core::jobs::log_error(
-                conn,
-                "docs",
-                "failed to spawn the Help Center reconcile thread",
+            spp_core::log_failure(
+                spp_core::jobs::log_error(
+                    conn,
+                    "docs",
+                    "failed to spawn the Help Center reconcile thread",
+                ),
+                "log the job error",
             );
         });
     }
@@ -399,17 +416,23 @@ pub(crate) fn spawn_provider_ping(db: &DbHandle) {
                 });
             if let Err(e) = result {
                 db.with_write(|conn| {
-                    let _ = spp_core::jobs::log_error(
-                        conn,
-                        "sync",
-                        &format!("provider ping failed: {e}"),
+                    spp_core::log_failure(
+                        spp_core::jobs::log_error(
+                            conn,
+                            "sync",
+                            &format!("provider ping failed: {e}"),
+                        ),
+                        "log the job error",
                     );
                 });
             }
         });
     if spawned.is_err() {
         log_db.with_write(|conn| {
-            let _ = spp_core::jobs::log_error(conn, "sync", "failed to spawn the ping thread");
+            spp_core::log_failure(
+                spp_core::jobs::log_error(conn, "sync", "failed to spawn the ping thread"),
+                "log the job error",
+            );
         });
     }
 }

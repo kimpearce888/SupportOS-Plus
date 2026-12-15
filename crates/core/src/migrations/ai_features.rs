@@ -47,6 +47,9 @@ pub(crate) fn apply_m011_to_m013(conn: &Connection) -> Result<()> {
     conn.execute_batch(M011_SQL)?;
     conn.execute_batch(M012_SQL)?;
     conn.execute_batch(M013_SQL)?;
-    let _ = conn.execute("UPDATE app_state SET schema_version = 13 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 13 WHERE id = 1", []),
+        "record schema version 13",
+    );
     Ok(())
 }

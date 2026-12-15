@@ -413,11 +413,14 @@ impl WorkerManager {
                     "job panicked (contained at the worker boundary): marking failed"
                 );
                 let conn = self.lock();
-                let _ = jobs::fail(
-                    &conn,
-                    job.id,
-                    "job panicked (contained at worker boundary)",
-                    false,
+                crate::log_failure(
+                    jobs::fail(
+                        &conn,
+                        job.id,
+                        "job panicked (contained at worker boundary)",
+                        false,
+                    ),
+                    "mark the job failed",
                 );
                 drop(conn);
                 crate::event_bus::notify_error(
@@ -453,11 +456,14 @@ impl WorkerManager {
                     "outbound job panicked (contained at the worker boundary)"
                 );
                 let conn = self.lock();
-                let _ = outbound::mark_failed(
-                    &conn,
-                    job.id,
-                    "dispatcher panicked (contained at worker boundary)",
-                    true,
+                crate::log_failure(
+                    outbound::mark_failed(
+                        &conn,
+                        job.id,
+                        "dispatcher panicked (contained at worker boundary)",
+                        true,
+                    ),
+                    "mark the outbound job failed",
                 );
                 self.emit_outbound_finished(&job, false, Some("dispatcher panicked"));
                 crate::event_bus::notify_error(
@@ -479,11 +485,14 @@ impl WorkerManager {
         let blocked_by_eval_mode = {
             let conn = self.lock();
             if crate::conversation_ops::eval_mode_on(&conn) {
-                let _ = outbound::mark_failed(
-                    &conn,
-                    job.id,
-                    "AI evaluation mode is ON: no replies, notes or status changes are sent.",
-                    false,
+                crate::log_failure(
+                    outbound::mark_failed(
+                        &conn,
+                        job.id,
+                        "AI evaluation mode is ON: no replies, notes or status changes are sent.",
+                        false,
+                    ),
+                    "mark the outbound job failed",
                 );
                 self.emit_outbound_finished(job, false, Some("blocked by AI evaluation mode"));
                 true
@@ -497,8 +506,10 @@ impl WorkerManager {
 
         if self.provider.kind() != "real" {
             let conn = self.lock();
-            let _ =
-                outbound::mark_failed(&conn, job.id, crate::conversation_ops::NOT_CONNECTED, false);
+            crate::log_failure(
+                outbound::mark_failed(&conn, job.id, crate::conversation_ops::NOT_CONNECTED, false),
+                "mark the outbound job failed",
+            );
             self.emit_outbound_finished(job, false, Some(crate::conversation_ops::NOT_CONNECTED));
             return;
         }
@@ -508,8 +519,10 @@ impl WorkerManager {
             .or_else(|| outbound_num(&payload, "conversationId"));
         let Some(conversation_local) = conversation_local else {
             let conn = self.lock();
-            let _ =
-                outbound::mark_failed(&conn, job.id, "outbound job has no conversation id", false);
+            crate::log_failure(
+                outbound::mark_failed(&conn, job.id, "outbound job has no conversation id", false),
+                "mark the outbound job failed",
+            );
             self.emit_outbound_finished(job, false, Some("missing conversation id"));
             return;
         };
@@ -526,11 +539,14 @@ impl WorkerManager {
         };
         let Some((remote_id, customer_remote)) = ctx else {
             let conn = self.lock();
-            let _ = outbound::mark_failed(
-                &conn,
-                job.id,
-                "conversation no longer exists locally",
-                false,
+            crate::log_failure(
+                outbound::mark_failed(
+                    &conn,
+                    job.id,
+                    "conversation no longer exists locally",
+                    false,
+                ),
+                "mark the outbound job failed",
             );
             self.emit_outbound_finished(job, false, Some("conversation not found locally"));
             return;
@@ -572,16 +588,22 @@ impl WorkerManager {
             Ok(remote_result) => {
                 {
                     let conn = self.lock();
-                    let _ = jobs::record_outbound_attempt(
-                        &conn,
-                        job.id,
-                        job.attempts + 1,
-                        &summary,
-                        None,
-                        Some(&remote_result),
-                        Some(latency_ms),
+                    crate::log_failure(
+                        jobs::record_outbound_attempt(
+                            &conn,
+                            job.id,
+                            job.attempts + 1,
+                            &summary,
+                            None,
+                            Some(&remote_result),
+                            Some(latency_ms),
+                        ),
+                        "record the outbound attempt",
                     );
-                    let _ = outbound::mark_confirmed(&conn, job.id, &remote_result);
+                    crate::log_failure(
+                        outbound::mark_confirmed(&conn, job.id, &remote_result),
+                        "mark the outbound job confirmed",
+                    );
                     let action = match job.kind.as_str() {
                         "create_reply" => "reply_sent",
                         "create_note" => "note_sent",
@@ -595,16 +617,19 @@ impl WorkerManager {
                         "unsnooze" => "unsnoozed",
                         _ => "conversation_assigned",
                     };
-                    let _ = crate::jobs::audit(
-                        &conn,
-                        "user",
-                        action,
-                        Some(conversation_local),
-                        None,
-                        None,
-                        Some(&summary),
-                        Some(&remote_result),
-                        false,
+                    crate::log_failure(
+                        crate::jobs::audit(
+                            &conn,
+                            "user",
+                            action,
+                            Some(conversation_local),
+                            None,
+                            None,
+                            Some(&summary),
+                            Some(&remote_result),
+                            false,
+                        ),
+                        "write the audit entry",
                     );
                     self.emit_outbound_finished(job, true, None);
                 }
@@ -634,28 +659,34 @@ impl WorkerManager {
                     .map(|hs| hs.friendly.clone())
                     .unwrap_or_else(|| e.to_string());
                 let conn = self.lock();
-                let _ = jobs::record_outbound_attempt(
-                    &conn,
-                    job.id,
-                    job.attempts + 1,
-                    &summary,
-                    crate::helpscout_real::hs_status(&e).map(i64::from),
-                    Some(&msg),
-                    Some(latency_ms),
+                crate::log_failure(
+                    jobs::record_outbound_attempt(
+                        &conn,
+                        job.id,
+                        job.attempts + 1,
+                        &summary,
+                        crate::helpscout_real::hs_status(&e).map(i64::from),
+                        Some(&msg),
+                        Some(latency_ms),
+                    ),
+                    "record the outbound attempt",
                 );
                 let will_retry =
                     outbound::mark_failed(&conn, job.id, &msg, retryable).unwrap_or(false);
-                let _ = crate::audit::log_event(
-                    &conn,
-                    if will_retry { "warn" } else { "error" },
-                    "outbound",
-                    &format!(
-                        "{} failed{}: {msg}",
-                        job.kind,
-                        if will_retry { " (will retry)" } else { "" }
+                crate::log_failure(
+                    crate::audit::log_event(
+                        &conn,
+                        if will_retry { "warn" } else { "error" },
+                        "outbound",
+                        &format!(
+                            "{} failed{}: {msg}",
+                            job.kind,
+                            if will_retry { " (will retry)" } else { "" }
+                        ),
+                        None,
+                        Some(&serde_json::json!({ "conversation_id": conversation_local })),
                     ),
-                    None,
-                    Some(&serde_json::json!({ "conversation_id": conversation_local })),
+                    "write the audit event",
                 );
                 tracing::warn!(
                     job_id = job.id,
@@ -718,10 +749,13 @@ impl WorkerManager {
                             if let Some(customer_local) =
                                 crate::sync_engine::local_id(&conn, "customers", cust_remote)
                             {
-                                let _ = conn.execute(
-                                    "UPDATE conversations SET customer_local_id = ?1
-                                       WHERE id = ?2 AND customer_local_id IS NULL",
-                                    rusqlite::params![customer_local, conversation_local],
+                                crate::log_failure(
+                                    conn.execute(
+                                        "UPDATE conversations SET customer_local_id = ?1
+                                    WHERE id = ?2 AND customer_local_id IS NULL",
+                                        rusqlite::params![customer_local, conversation_local],
+                                    ),
+                                    "update conversations",
                                 );
                             }
                         }
@@ -1082,16 +1116,19 @@ impl WorkerManager {
                     "Scheduled reconcile finished"
                 );
                 let conn = self.lock();
-                let _ = crate::audit::log_event(
-                    &conn,
-                    "info",
-                    "sync",
-                    &format!(
-                        "Scheduled reconcile: {} checked, {} added, {} updated, {} deleted",
-                        result.checked, result.added, result.updated, result.deleted
+                crate::log_failure(
+                    crate::audit::log_event(
+                        &conn,
+                        "info",
+                        "sync",
+                        &format!(
+                            "Scheduled reconcile: {} checked, {} added, {} updated, {} deleted",
+                            result.checked, result.added, result.updated, result.deleted
+                        ),
+                        None,
+                        None,
                     ),
-                    None,
-                    None,
+                    "write the audit event",
                 );
             }
             Err(e) => {
@@ -1101,10 +1138,13 @@ impl WorkerManager {
                     "Scheduled reconcile failed"
                 );
                 let conn = self.lock();
-                let _ = crate::jobs::log_error(
-                    &conn,
-                    "sync",
-                    &format!("Scheduled reconcile failed: {e}"),
+                crate::log_failure(
+                    crate::jobs::log_error(
+                        &conn,
+                        "sync",
+                        &format!("Scheduled reconcile failed: {e}"),
+                    ),
+                    "log the job error",
                 );
             }
         }
@@ -1151,13 +1191,16 @@ impl WorkerManager {
                 if !msg.contains("already running") {
                     tracing::warn!(error = %e, operation = "auto_sync", "Automatic sync failed");
                     let conn = self.lock();
-                    let _ = crate::audit::log_event(
-                        &conn,
-                        "error",
-                        "sync",
-                        &format!("Automatic sync failed: {msg}"),
-                        None,
-                        None,
+                    crate::log_failure(
+                        crate::audit::log_event(
+                            &conn,
+                            "error",
+                            "sync",
+                            &format!("Automatic sync failed: {msg}"),
+                            None,
+                            None,
+                        ),
+                        "write the audit event",
                     );
                     drop(conn);
                     crate::event_bus::notify_error(
@@ -1222,7 +1265,10 @@ impl WorkerManager {
             if let Err(e) = crate::maintenance::compute_trends(&conn) {
                 tracing::warn!(error = %e, operation = "maintenance", "compute_trends failed");
             }
-            let _ = crate::maintenance::refresh_products(&conn);
+            crate::log_failure(
+                crate::maintenance::refresh_products(&conn),
+                "refresh the product list",
+            );
             enqueue_activity_rebuild_repair_once(&conn);
             if crate::ai_hub::ai_feature_enabled(&conn, "issue_clustering")
                 && provider_kind != "empty"
@@ -1231,8 +1277,14 @@ impl WorkerManager {
                     crate::settings::get_i64(&conn, "ai_clustering_last_run", 0).unwrap_or(0);
                 let now_unix = jiff::Timestamp::now().as_second();
                 if now_unix - last_run_unix >= 20 * 3600 {
-                    let _ = crate::jobs::enqueue_on(&conn, "ai", "cluster_issues", "{}", 3, 2);
-                    let _ = crate::settings::set_i64(&conn, "ai_clustering_last_run", now_unix);
+                    crate::log_failure(
+                        crate::jobs::enqueue_on(&conn, "ai", "cluster_issues", "{}", 3, 2),
+                        "enqueue the job",
+                    );
+                    crate::log_failure(
+                        crate::settings::set_i64(&conn, "ai_clustering_last_run", now_unix),
+                        "save the setting",
+                    );
                 }
             }
             if crate::ai_hub::ai_feature_enabled(&conn, "gap_detection") && provider_kind != "empty"
@@ -1241,8 +1293,14 @@ impl WorkerManager {
                     crate::settings::get_i64(&conn, "ai_gaps_last_run", 0).unwrap_or(0);
                 let now_unix = jiff::Timestamp::now().as_second();
                 if now_unix - last_run_unix >= 20 * 3600 {
-                    let _ = crate::jobs::enqueue_on(&conn, "ai", "rebuild_gaps", "{}", 3, 2);
-                    let _ = crate::settings::set_i64(&conn, "ai_gaps_last_run", now_unix);
+                    crate::log_failure(
+                        crate::jobs::enqueue_on(&conn, "ai", "rebuild_gaps", "{}", 3, 2),
+                        "enqueue the job",
+                    );
+                    crate::log_failure(
+                        crate::settings::set_i64(&conn, "ai_gaps_last_run", now_unix),
+                        "save the setting",
+                    );
                 }
             }
             if crate::ai_hub::ai_feature_enabled(&conn, "weekly_digest") && provider_kind != "empty"
@@ -1259,15 +1317,21 @@ impl WorkerManager {
                                 .flatten()
                                 .is_some_and(|s| !s.is_empty());
                     if model_configured {
-                        let _ = crate::jobs::enqueue_on(
-                            &conn,
-                            "ai",
-                            "weekly_digest",
-                            "{\"triggerKind\":\"scheduled\",\"days\":7}",
-                            3,
-                            2,
+                        crate::log_failure(
+                            crate::jobs::enqueue_on(
+                                &conn,
+                                "ai",
+                                "weekly_digest",
+                                "{\"triggerKind\":\"scheduled\",\"days\":7}",
+                                3,
+                                2,
+                            ),
+                            "enqueue the job",
                         );
-                        let _ = crate::settings::set_i64(&conn, "ai_digest_last_run", now_unix);
+                        crate::log_failure(
+                            crate::settings::set_i64(&conn, "ai_digest_last_run", now_unix),
+                            "save the setting",
+                        );
                     }
                 }
             }
@@ -1275,7 +1339,10 @@ impl WorkerManager {
                 && provider_kind != "empty"
                 && crate::ai_eval::golden_fingerprint_stale(&conn)
             {
-                let _ = crate::jobs::enqueue_on(&conn, "ai", "golden_eval", "{}", 3, 2);
+                crate::log_failure(
+                    crate::jobs::enqueue_on(&conn, "ai", "golden_eval", "{}", 3, 2),
+                    "enqueue the job",
+                );
             }
             if crate::ai_hub::ai_feature_enabled(&conn, "post_resolution_qa")
                 && provider_kind != "empty"
@@ -1285,7 +1352,10 @@ impl WorkerManager {
                 let now_unix = jiff::Timestamp::now().as_second();
                 if now_unix - last_run_unix >= 20 * 3600 {
                     let rebuilt = crate::quality::rebuild_qa(&conn).unwrap_or(0);
-                    let _ = crate::settings::set_i64(&conn, "ai_qa_rebuild_last_run", now_unix);
+                    crate::log_failure(
+                        crate::settings::set_i64(&conn, "ai_qa_rebuild_last_run", now_unix),
+                        "save the setting",
+                    );
                     if rebuilt > 0 {
                         tracing::info!(
                             operation = "maintenance",
@@ -1298,9 +1368,15 @@ impl WorkerManager {
             if provider_kind != "empty"
                 && crate::webhook_health::cadence_due(&conn).unwrap_or(false)
             {
-                let _ = crate::jobs::enqueue_on(&conn, "sync", "webhook_health_check", "{}", 3, 2);
+                crate::log_failure(
+                    crate::jobs::enqueue_on(&conn, "sync", "webhook_health_check", "{}", 3, 2),
+                    "enqueue the job",
+                );
             }
-            let _ = crate::notification_sweep::sweep(&conn, Some(&bus));
+            crate::log_failure(
+                crate::notification_sweep::sweep(&conn, Some(&bus)),
+                "sweep the notifications",
+            );
             let retention_days = crate::settings::get_i64(&conn, "retention_days", 0).unwrap_or(0);
             let removed = crate::maintenance::enforce_retention(&conn, retention_days)?;
             if removed > 0 {
@@ -1435,8 +1511,14 @@ fn enqueue_activity_rebuild_repair_once(conn: &Connection) {
         .unwrap_or(0);
     let repaired = crate::settings::get_i64(conn, "activity_rebuild_repaired", 0).unwrap_or(0);
     if conversations > 0 && repaired == 0 {
-        let _ = jobs::enqueue_on(conn, "sync", "rebuild_activity", "{}", 3, 2);
-        let _ = crate::settings::set_i64(conn, "activity_rebuild_repaired", 1);
+        crate::log_failure(
+            jobs::enqueue_on(conn, "sync", "rebuild_activity", "{}", 3, 2),
+            "enqueue the job",
+        );
+        crate::log_failure(
+            crate::settings::set_i64(conn, "activity_rebuild_repaired", 1),
+            "save the setting",
+        );
         tracing::info!(
             operation = "maintenance",
             "one-time activity rebuild enqueued for the pre-fix mirror (audit item 22)"

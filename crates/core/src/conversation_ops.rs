@@ -58,7 +58,10 @@ pub(crate) fn apply_m030(conn: &Connection) -> Result<()> {
         "scheduled_for",
         "ALTER TABLE conversation_threads ADD COLUMN scheduled_for TEXT",
     )?;
-    let _ = conn.execute("UPDATE app_state SET schema_version = 30 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 30 WHERE id = 1", []),
+        "record schema version 30",
+    );
     Ok(())
 }
 
@@ -78,12 +81,15 @@ pub fn set_outbound_status(conn: &Connection, id: i64, status: &str, error: Opti
     if id == 0 {
         return;
     }
-    let _ = conn.execute(
-        "UPDATE outbound_jobs
-            SET status = ?1, error = ?2, attempts = attempts + 1,
-                updated_at = datetime('now')
-          WHERE id = ?3",
-        params![status, error, id],
+    crate::log_failure(
+        conn.execute(
+            "UPDATE outbound_jobs
+        SET status = ?1, error = ?2, attempts = attempts + 1,
+        updated_at = datetime('now')
+        WHERE id = ?3",
+            params![status, error, id],
+        ),
+        "update outbound_jobs",
     );
 }
 
@@ -110,9 +116,12 @@ pub fn read_conversation_tags(conn: &Connection, conversation_id: i64) -> Vec<St
 }
 
 pub fn write_conversation_tags(conn: &Connection, conversation_id: i64, tags: &[String]) {
-    let _ = conn.execute(
-        "DELETE FROM conversation_tags WHERE conversation_id = ?1",
-        params![conversation_id],
+    crate::log_failure(
+        conn.execute(
+            "DELETE FROM conversation_tags WHERE conversation_id = ?1",
+            params![conversation_id],
+        ),
+        "delete from conversation_tags",
     );
     for name in tags {
         let existing: Option<i64> = conn
@@ -128,17 +137,23 @@ pub fn write_conversation_tags(conn: &Connection, conversation_id: i64, tags: &[
                     r.get(0)
                 })
                 .unwrap_or(1);
-            let _ = conn.execute(
-                "INSERT INTO tags (remote_id, name, slug, ticket_count)
-                 VALUES (?1, ?2, ?3, 0)",
-                params![-next_local, name, slugify(name)],
+            crate::log_failure(
+                conn.execute(
+                    "INSERT INTO tags (remote_id, name, slug, ticket_count)
+                VALUES (?1, ?2, ?3, 0)",
+                    params![-next_local, name, slugify(name)],
+                ),
+                "insert into tags",
             );
             conn.last_insert_rowid()
         });
-        let _ = conn.execute(
-            "INSERT OR IGNORE INTO conversation_tags (conversation_id, tag_id)
-             VALUES (?1, ?2)",
-            params![conversation_id, tag_id],
+        crate::log_failure(
+            conn.execute(
+                "INSERT OR IGNORE INTO conversation_tags (conversation_id, tag_id)
+            VALUES (?1, ?2)",
+                params![conversation_id, tag_id],
+            ),
+            "insert into OR",
         );
     }
 }
@@ -198,7 +213,10 @@ pub(crate) fn persist_attachment_bytes(
         .as_deref()
         .unwrap_or("attachment")
         .replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "_");
-    let _ = std::fs::create_dir_all(attachments_dir);
+    crate::log_failure(
+        std::fs::create_dir_all(attachments_dir),
+        "create the directory",
+    );
     let target = attachments_dir.join(format!(
         "{}-{}-{}",
         att.conversation_id, attachment_id, safe_name
@@ -227,11 +245,14 @@ pub(crate) fn set_attachment_state(
     path: Option<&str>,
     hash: Option<&str>,
 ) {
-    let _ = conn.execute(
-        "UPDATE attachments SET state = ?1, local_path = COALESCE(?2, local_path),
-             hash = COALESCE(?3, hash), downloaded_at = datetime('now')
-           WHERE id = ?4",
-        params![state, path, hash, id],
+    crate::log_failure(
+        conn.execute(
+            "UPDATE attachments SET state = ?1, local_path = COALESCE(?2, local_path),
+        hash = COALESCE(?3, hash), downloaded_at = datetime('now')
+        WHERE id = ?4",
+            params![state, path, hash, id],
+        ),
+        "update attachments",
     );
 }
 

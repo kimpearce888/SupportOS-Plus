@@ -68,60 +68,66 @@ fn record_outcome(
     error_or_remote: Option<&str>,
 ) {
     let now = datetime_now();
-    let _ = conn.execute(
-        "INSERT INTO outreach_attempts
-             (recipient_id, attempt_no, started_at, finished_at, result, error)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        params![
-            row.recipient_id,
-            attempt_no,
-            now,
-            datetime_now(),
-            outcome.label(),
-            match outcome {
-                SendOutcome::Sent { .. } => None,
-                SendOutcome::FailedPermanent(m)
-                | SendOutcome::FailedRetryable(m)
-                | SendOutcome::Unknown(m) => Some(m.as_str()),
-            }
-        ],
+    crate::log_failure(
+        conn.execute(
+            "INSERT INTO outreach_attempts
+        (recipient_id, attempt_no, started_at, finished_at, result, error)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                row.recipient_id,
+                attempt_no,
+                now,
+                datetime_now(),
+                outcome.label(),
+                match outcome {
+                    SendOutcome::Sent { .. } => None,
+                    SendOutcome::FailedPermanent(m)
+                    | SendOutcome::FailedRetryable(m)
+                    | SendOutcome::Unknown(m) => Some(m.as_str()),
+                }
+            ],
+        ),
+        "insert into outreach_attempts",
     );
 
-    let _ = match outcome {
-        SendOutcome::Sent { remote_id, number } => conn.execute(
-            "UPDATE outreach_recipients
-                SET state = 'sent',
-                    attempts = attempts + 1,
-                    hs_conversation_remote_id = ?1,
-                    hs_conversation_number = ?2,
-                    sent_at = datetime('now'),
-                    last_error = NULL,
-                    updated_at = datetime('now')
-              WHERE id = ?3",
-            params![remote_id, number, row.recipient_id],
-        ),
-        SendOutcome::FailedPermanent(msg) => conn.execute(
-            "UPDATE outreach_recipients
-                SET state = 'failed', attempts = attempts + 1, last_error = ?1,
-                    updated_at = datetime('now')
-              WHERE id = ?2",
-            params![msg, row.recipient_id],
-        ),
-        SendOutcome::FailedRetryable(msg) => conn.execute(
-            "UPDATE outreach_recipients
-                SET state = 'queued', attempts = attempts + 1, last_error = ?1,
-                    updated_at = datetime('now')
-              WHERE id = ?2",
-            params![msg, row.recipient_id],
-        ),
-        SendOutcome::Unknown(msg) => conn.execute(
-            "UPDATE outreach_recipients
-                SET state = 'unknown', attempts = attempts + 1, last_error = ?1,
-                    updated_at = datetime('now')
-              WHERE id = ?2",
-            params![msg, row.recipient_id],
-        ),
-    };
+    crate::log_failure(
+        match outcome {
+            SendOutcome::Sent { remote_id, number } => conn.execute(
+                "UPDATE outreach_recipients
+        SET state = 'sent',
+        attempts = attempts + 1,
+        hs_conversation_remote_id = ?1,
+        hs_conversation_number = ?2,
+        sent_at = datetime('now'),
+        last_error = NULL,
+        updated_at = datetime('now')
+        WHERE id = ?3",
+                params![remote_id, number, row.recipient_id],
+            ),
+            SendOutcome::FailedPermanent(msg) => conn.execute(
+                "UPDATE outreach_recipients
+        SET state = 'failed', attempts = attempts + 1, last_error = ?1,
+        updated_at = datetime('now')
+        WHERE id = ?2",
+                params![msg, row.recipient_id],
+            ),
+            SendOutcome::FailedRetryable(msg) => conn.execute(
+                "UPDATE outreach_recipients
+        SET state = 'queued', attempts = attempts + 1, last_error = ?1,
+        updated_at = datetime('now')
+        WHERE id = ?2",
+                params![msg, row.recipient_id],
+            ),
+            SendOutcome::Unknown(msg) => conn.execute(
+                "UPDATE outreach_recipients
+        SET state = 'unknown', attempts = attempts + 1, last_error = ?1,
+        updated_at = datetime('now')
+        WHERE id = ?2",
+                params![msg, row.recipient_id],
+            ),
+        },
+        "update outreach_recipients",
+    );
 
     let event = match outcome {
         SendOutcome::Sent { .. } => "recipient_sent",
@@ -372,13 +378,16 @@ pub(crate) async fn send_batch(
     if !sent_remote_ids.is_empty() {
         let c = conn.write_guard();
         for rid in &sent_remote_ids {
-            let _ = crate::jobs::enqueue_on(
-                &c,
-                "sync",
-                "sync_conversation",
-                &serde_json::json!({ "remoteId": rid }).to_string(),
-                2,
-                2,
+            crate::log_failure(
+                crate::jobs::enqueue_on(
+                    &c,
+                    "sync",
+                    "sync_conversation",
+                    &serde_json::json!({ "remoteId": rid }).to_string(),
+                    2,
+                    2,
+                ),
+                "enqueue the job",
             );
         }
         log_event(
@@ -447,13 +456,16 @@ fn finalize_if_drained(conn: &crate::db::DbHandle, campaign_id: i64) -> serde_js
 
     if remaining > 0 {
         let c = conn.write_guard();
-        let _ = crate::jobs::enqueue_on(
-            &c,
-            "outreach",
-            "outreach_send_batch",
-            &serde_json::json!({ "campaignId": campaign_id }).to_string(),
-            1,
-            3,
+        crate::log_failure(
+            crate::jobs::enqueue_on(
+                &c,
+                "outreach",
+                "outreach_send_batch",
+                &serde_json::json!({ "campaignId": campaign_id }).to_string(),
+                1,
+                3,
+            ),
+            "enqueue the job",
         );
         return serde_json::json!({
             "ok": true,
@@ -467,9 +479,12 @@ fn finalize_if_drained(conn: &crate::db::DbHandle, campaign_id: i64) -> serde_js
         let c = conn.write_guard();
         if status != "completed" && status != "cancelled" && status != "paused" {
             update_status(&c, campaign_id, "completed");
-            let _ = c.execute(
-                "UPDATE outreach_campaigns SET completed_at = datetime('now') WHERE id = ?1",
-                [campaign_id],
+            crate::log_failure(
+                c.execute(
+                    "UPDATE outreach_campaigns SET completed_at = datetime('now') WHERE id = ?1",
+                    [campaign_id],
+                ),
+                "update outreach_campaigns",
             );
             log_event(
                 &c,

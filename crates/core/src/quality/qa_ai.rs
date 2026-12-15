@@ -170,7 +170,10 @@ pub(crate) async fn compute_qa_ai_layer(
 
     match chat_result {
         Err(e) => {
-            crate::ai_pipeline::fail_run(conn, run_id, &e.message).ok();
+            crate::log_failure(
+                crate::ai_pipeline::fail_run(conn, run_id, &e.message),
+                "record the failed AI run",
+            );
             let _ = get_qa(conn, conversation_id, true);
             QaAiOutcome {
                 error: Some(e.message),
@@ -207,7 +210,10 @@ fn finish_qa_ai_layer(
     });
     match parsed {
         None => {
-            crate::ai_pipeline::fail_run(conn, run_id, "unparseable model output").ok();
+            crate::log_failure(
+                crate::ai_pipeline::fail_run(conn, run_id, "unparseable model output"),
+                "record the failed AI run",
+            );
             let _ = get_qa(conn, conversation_id, true);
             QaAiOutcome {
                 error: Some(
@@ -219,12 +225,18 @@ fn finish_qa_ai_layer(
         Some(raw) => {
             let mut with_model = coerce_ai_json(&raw);
             with_model["model"] = json!(model);
-            crate::ai_pipeline::complete_run(conn, run_id, &with_model, latency_ms).ok();
-            let _ = conn.execute(
-                "UPDATE post_resolution_qa SET ai = ?2, ai_run_id = ?3,
-                    recomputed_at = datetime('now')
-                 WHERE conversation_id = ?1",
-                params![conversation_id, with_model.to_string(), run_id],
+            crate::log_failure(
+                crate::ai_pipeline::complete_run(conn, run_id, &with_model, latency_ms),
+                "complete the AI run",
+            );
+            crate::log_failure(
+                conn.execute(
+                    "UPDATE post_resolution_qa SET ai = ?2, ai_run_id = ?3,
+                recomputed_at = datetime('now')
+                WHERE conversation_id = ?1",
+                    params![conversation_id, with_model.to_string(), run_id],
+                ),
+                "update post_resolution_qa",
             );
             let _ = get_qa(conn, conversation_id, true);
             QaAiOutcome { error: None }

@@ -13,9 +13,9 @@ fn install_key() {
         std::process::id(),
         jiff::Timestamp::now().as_nanosecond()
     ));
-    let _ = std::fs::remove_file(&path);
+    crate::log_failure(std::fs::remove_file(&path), "remove the file");
     crate::settings::init_master_key(&path).expect("master key");
-    let _ = std::fs::remove_file(&path);
+    crate::log_failure(std::fs::remove_file(&path), "remove the file");
 }
 
 #[test]

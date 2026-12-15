@@ -163,9 +163,12 @@ pub(crate) fn prune_backups(backups_dir: &Path, keep: usize) -> usize {
     files.sort_by_key(|(t, _, _)| std::cmp::Reverse(*t));
     let mut removed = 0;
     for (_, path, name) in files.iter().skip(keep.max(1)) {
-        let _ = fs::remove_file(path);
+        crate::log_failure(fs::remove_file(path), "remove the file");
         let sidecar = name.strip_suffix(".db").unwrap_or(name).to_string() + ".settings.json";
-        let _ = fs::remove_file(backups_dir.join(sidecar));
+        crate::log_failure(
+            fs::remove_file(backups_dir.join(sidecar)),
+            "remove the file",
+        );
         removed += 1;
     }
     removed
@@ -203,7 +206,7 @@ pub fn restore(db_path: &Path, backup_path: &Path) -> Value {
         });
     }
     if let Some(parent) = db_path.parent() {
-        let _ = fs::create_dir_all(parent);
+        crate::log_failure(fs::create_dir_all(parent), "create the directory");
     }
     let db_str = db_path.to_string_lossy();
     let restore_tmp = format!("{db_str}.restore-tmp");
@@ -215,14 +218,14 @@ pub fn restore(db_path: &Path, backup_path: &Path) -> Value {
         .and_then(|f| f.sync_all())
         .is_err()
     {
-        let _ = fs::remove_file(&restore_tmp);
+        crate::log_failure(fs::remove_file(&restore_tmp), "remove the file");
         return json!({ "ok": false, "message": "Restore failed: could not flush the staged backup." });
     }
-    let _ = fs::remove_file(&prev);
-    let _ = fs::remove_file(format!("{prev}-wal"));
-    let _ = fs::remove_file(format!("{prev}-shm"));
+    crate::log_failure(fs::remove_file(&prev), "remove the file");
+    crate::log_failure(fs::remove_file(format!("{prev}-wal")), "remove the file");
+    crate::log_failure(fs::remove_file(format!("{prev}-shm")), "remove the file");
     if db_path.exists() && fs::rename(db_path, &prev).is_err() {
-        let _ = fs::remove_file(&restore_tmp);
+        crate::log_failure(fs::remove_file(&restore_tmp), "remove the file");
         return json!({
             "ok": false,
             "message": "Restore failed: could not set the live database aside."
@@ -231,28 +234,37 @@ pub fn restore(db_path: &Path, backup_path: &Path) -> Value {
     for ext in ["-wal", "-shm"] {
         let live = format!("{db_str}{ext}");
         if Path::new(&live).exists() {
-            let _ = fs::rename(&live, format!("{prev}{ext}"));
+            crate::log_failure(fs::rename(&live, format!("{prev}{ext}")), "rename the file");
         }
     }
     if fs::rename(&restore_tmp, db_path).is_err() {
         if Path::new(&prev).exists() {
-            let _ = fs::rename(&prev, db_path);
+            crate::log_failure(fs::rename(&prev, db_path), "rename the file");
         }
         for ext in ["-wal", "-shm"] {
             let side = format!("{prev}{ext}");
             if Path::new(&side).exists() {
-                let _ = fs::rename(&side, format!("{db_str}{ext}"));
+                crate::log_failure(
+                    fs::rename(&side, format!("{db_str}{ext}")),
+                    "rename the file",
+                );
             }
         }
         return json!({ "ok": false, "message": "Restore failed: could not swap the database into place." });
     }
-    let _ = fs::File::open(db_path).and_then(|f| f.sync_all());
+    crate::log_failure(
+        fs::File::open(db_path).and_then(|f| f.sync_all()),
+        "flush the database file to disk",
+    );
     if let Some(parent) = db_path.parent() {
-        let _ = fs::File::open(parent).and_then(|d| d.sync_all());
+        crate::log_failure(
+            fs::File::open(parent).and_then(|d| d.sync_all()),
+            "flush the data directory to disk",
+        );
     }
-    let _ = fs::remove_file(&prev);
-    let _ = fs::remove_file(format!("{prev}-wal"));
-    let _ = fs::remove_file(format!("{prev}-shm"));
+    crate::log_failure(fs::remove_file(&prev), "remove the file");
+    crate::log_failure(fs::remove_file(format!("{prev}-wal")), "remove the file");
+    crate::log_failure(fs::remove_file(format!("{prev}-shm")), "remove the file");
     json!({ "ok": true, "message": "Database restored. Restart SupportOS to use the restored data." })
 }
 

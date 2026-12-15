@@ -27,6 +27,9 @@ pub(crate) fn apply_m063_drop_orphan_tables(conn: &Connection) -> Result<()> {
     for table in ORPHAN_TABLES {
         conn.execute(&format!("DROP TABLE IF EXISTS \"{table}\""), [])?;
     }
-    let _ = conn.execute("UPDATE app_state SET schema_version = 54 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 54 WHERE id = 1", []),
+        "record schema version 54",
+    );
     Ok(())
 }

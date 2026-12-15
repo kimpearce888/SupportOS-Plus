@@ -18,7 +18,10 @@ pub(crate) fn apply_m008(conn: &Connection) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_ai_runs_created_at
             ON ai_runs (created_at);",
     )?;
-    let _ = conn.execute("UPDATE app_state SET schema_version = 8 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 8 WHERE id = 1", []),
+        "record schema version 8",
+    );
     Ok(())
 }
 
@@ -257,7 +260,7 @@ pub(crate) fn chunk_conversation(conn: &Connection, conversation_id: i64) -> Res
         match tx {
             Ok(()) => conn.execute_batch("COMMIT")?,
             Err(e) => {
-                let _ = conn.execute_batch("ROLLBACK");
+                crate::log_failure(conn.execute_batch("ROLLBACK"), "roll back the transaction");
                 return Err(e);
             }
         }
@@ -781,7 +784,10 @@ fn ensure_vector_id_schema_v2(
         "embed_docs_chunks",
         "embed_conversation_chunks",
     ] {
-        let _ = crate::jobs::enqueue_on(conn, "embeddings", kind, "{}", 4, 2);
+        crate::log_failure(
+            crate::jobs::enqueue_on(conn, "embeddings", kind, "{}", 4, 2),
+            "enqueue the job",
+        );
     }
     tracing::info!(
         operation = "vector_id_schema_v2",
@@ -891,7 +897,10 @@ pub fn reindex_all(
         "embed_docs_chunks",
         "embed_conversation_chunks",
     ] {
-        let _ = crate::jobs::enqueue_on(conn, "embeddings", kind, "{}", 4, 2);
+        crate::log_failure(
+            crate::jobs::enqueue_on(conn, "embeddings", kind, "{}", 4, 2),
+            "enqueue the job",
+        );
     }
     tracing::info!(
         operation = "reindex_all",

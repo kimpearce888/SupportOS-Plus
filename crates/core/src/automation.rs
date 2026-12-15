@@ -28,7 +28,10 @@ pub(crate) fn apply_m007(conn: &Connection) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_automation_approvals_status
             ON automation_approvals (status, created_at);",
     )?;
-    let _ = conn.execute("UPDATE app_state SET schema_version = 7 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 7 WHERE id = 1", []),
+        "record schema version 7",
+    );
     Ok(())
 }
 
@@ -1062,13 +1065,16 @@ pub(crate) fn fire_trigger_for_conversation(
             match tier {
                 "read" => {
                     if ai_enabled {
-                        let _ = crate::jobs::enqueue_on(
-                            conn,
-                            "ai",
-                            "analyze_ticket",
-                            &format!("{{\"conversationId\":{conversation_id}}}"),
-                            3,
-                            2,
+                        crate::log_failure(
+                            crate::jobs::enqueue_on(
+                                conn,
+                                "ai",
+                                "analyze_ticket",
+                                &format!("{{\"conversationId\":{conversation_id}}}"),
+                                3,
+                                2,
+                            ),
+                            "enqueue the job",
                         );
                         record_run(
                             conn,

@@ -16,7 +16,10 @@ pub(crate) fn apply_m009(conn: &Connection) -> Result<()> {
         );
         INSERT OR IGNORE INTO ai_settings (id, provider_kind) VALUES (1, 'none');",
     )?;
-    let _ = conn.execute("UPDATE app_state SET schema_version = 9 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 9 WHERE id = 1", []),
+        "record schema version 9",
+    );
     Ok(())
 }
 

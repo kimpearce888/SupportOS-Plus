@@ -203,7 +203,10 @@ pub(crate) fn apply_m044(conn: &Connection) -> Result<()> {
         }
     }
 
-    let _ = conn.execute("UPDATE app_state SET schema_version = 44 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 44 WHERE id = 1", []),
+        "record schema version 44",
+    );
     Ok(())
 }
 
@@ -295,7 +298,10 @@ pub(crate) fn apply_m045(conn: &Connection) -> Result<()> {
             },
         )?;
     }
-    let _ = conn.execute("UPDATE app_state SET schema_version = 45 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 45 WHERE id = 1", []),
+        "record schema version 45",
+    );
     Ok(())
 }
 
@@ -692,7 +698,10 @@ pub(crate) fn apply_m046(conn: &Connection) -> Result<()> {
         "conversation_remote_id",
         &M046_TICKET_STATE_TRANSITIONS,
     )?;
-    let _ = conn.execute("UPDATE app_state SET schema_version = 46 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 46 WHERE id = 1", []),
+        "record schema version 46",
+    );
     Ok(())
 }
 
@@ -836,7 +845,10 @@ pub(crate) fn apply_m047(conn: &Connection) -> Result<()> {
             },
         )?;
     }
-    let _ = conn.execute("UPDATE app_state SET schema_version = 47 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 47 WHERE id = 1", []),
+        "record schema version 47",
+    );
     Ok(())
 }
 

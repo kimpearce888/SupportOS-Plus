@@ -1172,56 +1172,68 @@ fn seed_fixture_for_screenshots(conn: &mut rusqlite::Connection) -> spp_core::er
                  strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
         [],
     )?;
-    let _ = spp_core::notifications::record_notification(
-        conn,
-        None,
-        &spp_core::notifications::NotificationInput {
-            notification_type: spp_core::catalog::NotificationType::Mentioned,
-            title: "Ada mentioned you on #501".into(),
-            body: Some("@ada triaged: the streaming writer buffers the whole file.".into()),
-            dedup_key: "shot:n1".into(),
-            ..Default::default()
-        },
+    spp_core::log_failure(
+        spp_core::notifications::record_notification(
+            conn,
+            None,
+            &spp_core::notifications::NotificationInput {
+                notification_type: spp_core::catalog::NotificationType::Mentioned,
+                title: "Ada mentioned you on #501".into(),
+                body: Some("@ada triaged: the streaming writer buffers the whole file.".into()),
+                dedup_key: "shot:n1".into(),
+                ..Default::default()
+            },
+        ),
+        "record the notification",
     );
-    let _ = spp_core::notifications::record_notification(
-        conn,
-        None,
-        &spp_core::notifications::NotificationInput {
-            notification_type: spp_core::catalog::NotificationType::Mentioned,
-            title: "Sync completed".into(),
-            body: Some("Incremental sync finished: 5 conversations, 0 errors.".into()),
-            dedup_key: "shot:n2".into(),
-            ..Default::default()
-        },
+    spp_core::log_failure(
+        spp_core::notifications::record_notification(
+            conn,
+            None,
+            &spp_core::notifications::NotificationInput {
+                notification_type: spp_core::catalog::NotificationType::Mentioned,
+                title: "Sync completed".into(),
+                body: Some("Incremental sync finished: 5 conversations, 0 errors.".into()),
+                dedup_key: "shot:n2".into(),
+                ..Default::default()
+            },
+        ),
+        "record the notification",
     );
-    let _ = spp_core::notifications::record_notification(
-        conn,
-        None,
-        &spp_core::notifications::NotificationInput {
-            notification_type: spp_core::catalog::NotificationType::JobFailure,
-            severity: Some("warning"),
-            title: "Background job failed: AI task".into(),
-            body: Some(
-                "A background task could not reach the service it needs at \
-                 localhost:1234 — the connection was refused, timed out, or the \
-                 address does not resolve. If this is the AI assistant, check that \
-                 LM Studio (or your OpenAI-compatible server) is running and that \
-                 its address in Settings is correct. (Hover for the technical \
-                 detail.)"
-                    .into(),
-            ),
-            payload: Some(
-                "{\"code\":\"unreachable\",\"raw\":\"LM Studio chat failed: error \
-                 sending request for url \
-                 (http://localhost:1234/v1/chat/completions)\",\"queue\":\"ai\",\
-                 \"job_type\":\"ai\"}"
-                    .into(),
-            ),
-            dedup_key: "shot:n3".into(),
-            ..Default::default()
-        },
+    spp_core::log_failure(
+        spp_core::notifications::record_notification(
+            conn,
+            None,
+            &spp_core::notifications::NotificationInput {
+                notification_type: spp_core::catalog::NotificationType::JobFailure,
+                severity: Some("warning"),
+                title: "Background job failed: AI task".into(),
+                body: Some(
+                    "A background task could not reach the service it needs at \
+        localhost:1234 — the connection was refused, timed out, or the \
+        address does not resolve. If this is the AI assistant, check that \
+        LM Studio (or your OpenAI-compatible server) is running and that \
+        its address in Settings is correct. (Hover for the technical \
+        detail.)"
+                        .into(),
+                ),
+                payload: Some(
+                    "{\"code\":\"unreachable\",\"raw\":\"LM Studio chat failed: error \
+        sending request for url \
+        (http://localhost:1234/v1/chat/completions)\",\"queue\":\"ai\",\
+        \"job_type\":\"ai\"}"
+                        .into(),
+                ),
+                dedup_key: "shot:n3".into(),
+                ..Default::default()
+            },
+        ),
+        "record the notification",
     );
-    let _ = spp_core::search::rebuild_indexes(conn);
+    spp_core::log_failure(
+        spp_core::search::rebuild_indexes(conn),
+        "rebuild the search indexes",
+    );
     Ok(())
 }
 

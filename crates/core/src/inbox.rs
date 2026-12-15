@@ -19,7 +19,10 @@ pub(crate) fn apply_m028(conn: &Connection) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_conv_threads_type
             ON conversation_threads (thread_type);",
     )?;
-    let _ = conn.execute("UPDATE app_state SET schema_version = 28 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 28 WHERE id = 1", []),
+        "record schema version 28",
+    );
     Ok(())
 }
 

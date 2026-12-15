@@ -27,6 +27,9 @@ pub(crate) fn apply_m010(conn: &Connection) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_ai_attributes_conv
             ON ai_attributes (conversation_id, attribute_key);",
     )?;
-    let _ = conn.execute("UPDATE app_state SET schema_version = 10 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 10 WHERE id = 1", []),
+        "record schema version 10",
+    );
     Ok(())
 }

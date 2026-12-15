@@ -719,7 +719,7 @@ pub fn rebuild_indexes(conn: &Connection) -> Result<usize> {
             Ok(n)
         }
         Err(e) => {
-            let _ = conn.execute_batch("ROLLBACK");
+            crate::log_failure(conn.execute_batch("ROLLBACK"), "roll back the transaction");
             Err(e)
         }
     }

@@ -370,40 +370,44 @@ fn insert_gap_candidate(
         .ok();
     match existing {
         None => {
-            conn.execute(
-                "INSERT INTO knowledge_gap_candidates (dedup_key, kind, query_text,
-                     occurrence_count, evidence_conversation_ids, related_document_ids,
-                     detail, status, provenance, created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'open', 'deterministic_local',
-                     datetime('now'), datetime('now'))",
-                params![
-                    dedup_key,
-                    kind,
-                    normalized,
-                    count as i64,
-                    serde_json::to_string(&evidence).unwrap_or_default(),
-                    serde_json::to_string(&docs).unwrap_or_default(),
-                    detail.to_string()
-                ],
-            )
-            .ok();
+            crate::log_failure(
+                conn.execute(
+                    "INSERT INTO knowledge_gap_candidates (dedup_key, kind, query_text,
+                occurrence_count, evidence_conversation_ids, related_document_ids,
+                detail, status, provenance, created_at, updated_at)
+                VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'open', 'deterministic_local',
+                datetime('now'), datetime('now'))",
+                    params![
+                        dedup_key,
+                        kind,
+                        normalized,
+                        count as i64,
+                        serde_json::to_string(&evidence).unwrap_or_default(),
+                        serde_json::to_string(&docs).unwrap_or_default(),
+                        detail.to_string()
+                    ],
+                ),
+                "insert into knowledge_gap_candidates",
+            );
             true
         }
         Some(id) => {
-            conn.execute(
-                "UPDATE knowledge_gap_candidates SET occurrence_count = ?1,
-                     evidence_conversation_ids = ?2, related_document_ids = ?3,
-                     detail = ?4, updated_at = datetime('now')
-                 WHERE id = ?5",
-                params![
-                    count as i64,
-                    serde_json::to_string(&evidence).unwrap_or_default(),
-                    serde_json::to_string(&docs).unwrap_or_default(),
-                    detail.to_string(),
-                    id
-                ],
-            )
-            .ok();
+            crate::log_failure(
+                conn.execute(
+                    "UPDATE knowledge_gap_candidates SET occurrence_count = ?1,
+                evidence_conversation_ids = ?2, related_document_ids = ?3,
+                detail = ?4, updated_at = datetime('now')
+                WHERE id = ?5",
+                    params![
+                        count as i64,
+                        serde_json::to_string(&evidence).unwrap_or_default(),
+                        serde_json::to_string(&docs).unwrap_or_default(),
+                        detail.to_string(),
+                        id
+                    ],
+                ),
+                "update knowledge_gap_candidates",
+            );
             false
         }
     }
@@ -824,29 +828,35 @@ pub(crate) fn analyze_friction(conn: &Connection, conversation_id: i64) -> Resul
     findings.extend(duplicated_request_findings(&threads, &customer)?);
 
     for (kind, severity, evidence, detail) in &findings {
-        let _ = conn.execute(
+        crate::log_failure(
+            conn.execute(
             "INSERT INTO friction_findings (conversation_id, customer_local_id, kind, severity, evidence, detail, computed_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, datetime('now'))
-             ON CONFLICT (conversation_id, kind) DO UPDATE SET
-                 customer_local_id = excluded.customer_local_id,
-                 severity = excluded.severity,
-                 evidence = excluded.evidence,
-                 detail = excluded.detail,
-                 computed_at = datetime('now')",
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, datetime('now'))
+            ON CONFLICT (conversation_id, kind) DO UPDATE SET
+            customer_local_id = excluded.customer_local_id,
+            severity = excluded.severity,
+            evidence = excluded.evidence,
+            detail = excluded.detail,
+            computed_at = datetime('now')",
             params![
-                conversation_id,
-                customer_local_id,
-                kind,
-                severity,
-                serde_json::to_string(evidence).unwrap_or_else(|_| "[]".into()),
-                detail
+            conversation_id,
+            customer_local_id,
+            kind,
+            severity,
+            serde_json::to_string(evidence).unwrap_or_else(|_| "[]".into()),
+            detail
             ],
+            ),
+            "upsert friction_findings",
         );
     }
     if findings.is_empty() {
-        let _ = conn.execute(
-            "DELETE FROM friction_findings WHERE conversation_id = ?1",
-            params![conversation_id],
+        crate::log_failure(
+            conn.execute(
+                "DELETE FROM friction_findings WHERE conversation_id = ?1",
+                params![conversation_id],
+            ),
+            "delete from friction_findings",
         );
     } else {
         let kinds: Vec<&str> = findings.iter().map(|(k, _, _, _)| k.as_str()).collect();
@@ -858,7 +868,10 @@ pub(crate) fn analyze_friction(conn: &Connection, conversation_id: i64) -> Resul
         for k in &kinds {
             params_vec.push(k);
         }
-        let _ = conn.execute(&sql, params_vec.as_slice());
+        crate::log_failure(
+            conn.execute(&sql, params_vec.as_slice()),
+            "run the SQL statement",
+        );
     }
 
     Ok(findings
@@ -1408,10 +1421,13 @@ pub(crate) fn compute_qa_deterministic(
         params![conversation_id, deterministic.to_string()],
     );
     if updated.unwrap_or(0) == 0 {
-        let _ = conn.execute(
-            "INSERT INTO post_resolution_qa (conversation_id, deterministic, computed_at)
-             VALUES (?1, ?2, datetime('now'))",
-            params![conversation_id, deterministic.to_string()],
+        crate::log_failure(
+            conn.execute(
+                "INSERT INTO post_resolution_qa (conversation_id, deterministic, computed_at)
+            VALUES (?1, ?2, datetime('now'))",
+                params![conversation_id, deterministic.to_string()],
+            ),
+            "insert into post_resolution_qa",
         );
     }
     Ok(Some(deterministic))

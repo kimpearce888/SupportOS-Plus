@@ -692,10 +692,13 @@ impl InboxPage {
         if value.is_empty() {
             let Some(id) = self.selected else { return };
             db.with_write(|conn| {
-                let _ = conn.execute(
-                    "UPDATE ai_attributes SET superseded_at = datetime('now')
-                      WHERE conversation_id = ?1 AND attribute = ?2 AND superseded_at IS NULL",
-                    rusqlite::params![id, chip.key.as_str()],
+                spp_core::log_failure(
+                    conn.execute(
+                        "UPDATE ai_attributes SET superseded_at = datetime('now')
+                    WHERE conversation_id = ?1 AND attribute = ?2 AND superseded_at IS NULL",
+                        rusqlite::params![id, chip.key.as_str()],
+                    ),
+                    "update ai_attributes",
                 );
             });
             self.reload_triage(db);
@@ -709,17 +712,20 @@ impl InboxPage {
             return;
         };
         db.with_write(|conn| {
-            let _ = spp_core::ai_attributes::upsert_single(
-                conn,
-                id,
-                spp_core::ai_attributes::AttributeRecord {
-                    key: chip.key,
-                    value: value.to_string(),
-                    confidence: "high",
-                    source: "human",
-                    evidence: Vec::new(),
-                    run_id: None,
-                },
+            spp_core::log_failure(
+                spp_core::ai_attributes::upsert_single(
+                    conn,
+                    id,
+                    spp_core::ai_attributes::AttributeRecord {
+                        key: chip.key,
+                        value: value.to_string(),
+                        confidence: "high",
+                        source: "human",
+                        evidence: Vec::new(),
+                        run_id: None,
+                    },
+                ),
+                "upsert the attribute",
             );
         });
         self.reload_triage(db);
@@ -2014,18 +2020,21 @@ pub(crate) fn submit_reply(
             Some(detail.id),
             Some(&key),
         )?;
-        let _ = spp_core::jobs::audit_entry(
-            conn,
-            "user",
-            "reply_queued",
-            Some(detail.id),
-            Some(&json!({ "status": detail.status }).to_string()),
-            None,
-            None,
-            None,
-            false,
-            Some(job_id),
-            None,
+        spp_core::log_failure(
+            spp_core::jobs::audit_entry(
+                conn,
+                "user",
+                "reply_queued",
+                Some(detail.id),
+                Some(&json!({ "status": detail.status }).to_string()),
+                None,
+                None,
+                None,
+                false,
+                Some(job_id),
+                None,
+            ),
+            "write the audit entry",
         );
         Ok(job_id)
     });
@@ -2060,20 +2069,23 @@ pub(crate) fn submit_note(
                 let Some(user) = m.user_local_id else {
                     continue;
                 };
-                let _ = spp_core::notifications::record_notification(
-                    conn,
-                    Some(bus),
-                    &spp_core::notifications::NotificationInput {
-                        notification_type: spp_core::catalog::NotificationType::Mentioned,
-                        title: format!("mentioned you on #{}", detail.number),
-                        body: Some(cap_chars(body, 200)),
-                        target_user_local_id: Some(user),
-                        actor_user_local_id: None,
-                        conversation_id: Some(detail.id),
-                        conversation_number: Some(detail.number),
-                        dedup_key: format!("n:mention:{thread_id}:{user}"),
-                        ..Default::default()
-                    },
+                spp_core::log_failure(
+                    spp_core::notifications::record_notification(
+                        conn,
+                        Some(bus),
+                        &spp_core::notifications::NotificationInput {
+                            notification_type: spp_core::catalog::NotificationType::Mentioned,
+                            title: format!("mentioned you on #{}", detail.number),
+                            body: Some(cap_chars(body, 200)),
+                            target_user_local_id: Some(user),
+                            actor_user_local_id: None,
+                            conversation_id: Some(detail.id),
+                            conversation_number: Some(detail.number),
+                            dedup_key: format!("n:mention:{thread_id}:{user}"),
+                            ..Default::default()
+                        },
+                    ),
+                    "record the notification",
                 );
             }
         }
@@ -2088,18 +2100,21 @@ pub(crate) fn submit_note(
             Some(detail.id),
             None,
         )?;
-        let _ = spp_core::jobs::audit_entry(
-            conn,
-            "user",
-            "note_added",
-            Some(detail.id),
-            None,
-            None,
-            None,
-            None,
-            false,
-            Some(job_id),
-            None,
+        spp_core::log_failure(
+            spp_core::jobs::audit_entry(
+                conn,
+                "user",
+                "note_added",
+                Some(detail.id),
+                None,
+                None,
+                None,
+                None,
+                false,
+                Some(job_id),
+                None,
+            ),
+            "write the audit entry",
         );
         Ok(job_id)
     });

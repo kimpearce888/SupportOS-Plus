@@ -493,10 +493,13 @@ impl InboxPage {
                 .clicked()
                 {
                     db.with_write(|conn| {
-                        let _ = spp_core::jobs::enqueue(
-                            conn,
-                            "sync_conversation",
-                            &json!({ "remoteId": detail.remote_id }).to_string(),
+                        spp_core::log_failure(
+                            spp_core::jobs::enqueue(
+                                conn,
+                                "sync_conversation",
+                                &json!({ "remoteId": detail.remote_id }).to_string(),
+                            ),
+                            "enqueue the job",
                         );
                     });
                     self.set_status_message("Refreshing from Help Scout…", false);

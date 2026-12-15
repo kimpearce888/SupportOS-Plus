@@ -69,23 +69,29 @@ pub(crate) fn run_manual_import(
 }
 
 fn post_import_side_effects(conn: &Connection, results: &[Value], mode: &str) {
-    let _ = spp_core::jobs::enqueue_on(conn, "embeddings", "embed_knowledge_chunks", "{}", 4, 2);
+    spp_core::log_failure(
+        spp_core::jobs::enqueue_on(conn, "embeddings", "embed_knowledge_chunks", "{}", 4, 2),
+        "enqueue the job",
+    );
     let after = serde_json::json!({
         "imported": results.len(),
         "mode": mode,
     });
-    let _ = spp_core::jobs::audit_entry(
-        conn,
-        "user",
-        "knowledge_imported",
-        None,
-        None,
-        Some(&after.to_string()),
-        None,
-        None,
-        false,
-        None,
-        None,
+    spp_core::log_failure(
+        spp_core::jobs::audit_entry(
+            conn,
+            "user",
+            "knowledge_imported",
+            None,
+            None,
+            Some(&after.to_string()),
+            None,
+            None,
+            false,
+            None,
+            None,
+        ),
+        "write the audit entry",
     );
 }
 
@@ -507,13 +513,16 @@ impl KnowledgePage {
         db.with_write(|conn| {
             let removed = spp_core::knowledge_store::delete_document(conn, id)?;
             if removed {
-                let _ = spp_core::jobs::enqueue_on(
-                    conn,
-                    "embeddings",
-                    "embed_knowledge_chunks",
-                    "{}",
-                    4,
-                    2,
+                spp_core::log_failure(
+                    spp_core::jobs::enqueue_on(
+                        conn,
+                        "embeddings",
+                        "embed_knowledge_chunks",
+                        "{}",
+                        4,
+                        2,
+                    ),
+                    "enqueue the job",
                 );
             }
             Ok::<_, spp_core::error::Error>(removed)

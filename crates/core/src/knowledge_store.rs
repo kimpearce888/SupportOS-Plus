@@ -248,7 +248,10 @@ pub fn update_document(
                 document_id
             ],
         )?;
-        let _ = crate::jobs::enqueue_on(&tx, "embeddings", "embed_knowledge_chunks", "{}", 4, 2);
+        crate::log_failure(
+            crate::jobs::enqueue_on(&tx, "embeddings", "embed_knowledge_chunks", "{}", 4, 2),
+            "enqueue the job",
+        );
     } else {
         tx.execute(
             "UPDATE knowledge_documents
@@ -293,7 +296,10 @@ pub fn reindex_document(conn: &Connection, document_id: i64) -> Result<usize> {
         params![document_id],
     )?;
     if reset > 0 {
-        let _ = crate::jobs::enqueue_on(conn, "embeddings", "embed_knowledge_chunks", "{}", 4, 2);
+        crate::log_failure(
+            crate::jobs::enqueue_on(conn, "embeddings", "embed_knowledge_chunks", "{}", 4, 2),
+            "enqueue the job",
+        );
     }
     tracing::info!(
         operation = "reindex_document",
@@ -338,8 +344,10 @@ pub fn upsert_document(
     if let Some((id, existing_checksum)) = &existing
         && existing_checksum.as_deref() == Some(checksum.as_str())
     {
-        let _ =
-            crate::intelligence_features::update_doc_freshness(conn, *id, Some(&checksum), false);
+        crate::log_failure(
+            crate::intelligence_features::update_doc_freshness(conn, *id, Some(&checksum), false),
+            "update doc freshness",
+        );
         return Ok((*id, false));
     }
 
@@ -396,16 +404,19 @@ pub fn upsert_document(
     match outcome {
         Ok(id) => {
             conn.execute_batch("COMMIT")?;
-            let _ = crate::intelligence_features::update_doc_freshness(
-                conn,
-                id,
-                Some(&checksum),
-                false,
+            crate::log_failure(
+                crate::intelligence_features::update_doc_freshness(
+                    conn,
+                    id,
+                    Some(&checksum),
+                    false,
+                ),
+                "update doc freshness",
             );
             Ok((id, true))
         }
         Err(e) => {
-            let _ = conn.execute_batch("ROLLBACK");
+            crate::log_failure(conn.execute_batch("ROLLBACK"), "roll back the transaction");
             Err(e)
         }
     }
@@ -431,7 +442,7 @@ pub fn delete_document(conn: &Connection, id: i64) -> Result<bool> {
             Ok(removed)
         }
         Err(e) => {
-            let _ = conn.execute_batch("ROLLBACK");
+            crate::log_failure(conn.execute_batch("ROLLBACK"), "roll back the transaction");
             Err(e)
         }
     }
