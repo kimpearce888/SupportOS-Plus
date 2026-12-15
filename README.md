@@ -228,6 +228,11 @@ Operations, AI Center, Automation, Connectors, Custom Objects, Incidents,
 Issue Radar, Notifications, Onboarding, Organizations, Outreach, Search,
 Settings, Support Graph, Sync Health, Diagnostics, Live Chats.
 
+The superseded design material — the HTML mockups of the reskin (Design Lab
+v1–v3), the UX audit reports and the pre-1.11 manuals — is kept in the
+private [SupportOS-Plus-archive](https://github.com/kimpearce888/SupportOS-Plus-archive)
+repository, so this repository carries only production files.
+
 ## Key design decisions
 
 - **Native egui shell.** The Phase 4 cutover replaced the Leptos/WASM frontend
