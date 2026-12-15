@@ -74,9 +74,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **A scheduled maintenance workflow** (Mondays 03:17 UTC) measures
   test coverage with `cargo llvm-cov` and runs the ignored benchmark
   tests, uploading both reports as workflow artifacts.
-- **A Windows CI job** runs `cargo check --workspace --all-targets` on
-  every push, so a Unix-only call in the Windows build path is caught
-  when it is introduced.
+- **A Windows CI job** runs `cargo check --workspace --all-targets
+  --no-default-features` on every push, so a Unix-only call in the Windows
+  build path is caught when it is introduced. The default `sandbox` feature
+  needs Linux, so the Windows build is the documented configuration
+  without it.
 - **Repository policy files.** `SECURITY.md` (how to report a
   vulnerability privately and which versions are supported),
   `CONTRIBUTING.md` (the xtask commands, the unwrap, comment and budget

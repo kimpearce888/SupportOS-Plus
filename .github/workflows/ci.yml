@@ -99,8 +99,8 @@ jobs:
       - name: Cache cargo state
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
 
-      - name: cargo check (workspace, every target)
-        run: cargo check --locked --workspace --all-targets
+      - name: cargo check (workspace, every target, without the Linux-only sandbox feature)
+        run: cargo check --locked --workspace --all-targets --no-default-features
 
   packages:
     name: AppImage + .deb build, smoke

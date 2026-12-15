@@ -316,7 +316,8 @@ targets are gone; the two Linux packages are the complete packaging surface.
   targets, and the kittest snapshot locks (the reskin drift gate — the
   205 golden snapshot images under `crates/app-shell/tests/snapshots`,
   diff-locked on lavapipe). A second job runs `cargo check` for every
-  workspace target on Windows. A third job adds an AppImage build, a
+  workspace target on Windows (built without the Linux-only `sandbox`
+  feature). A third job adds an AppImage build, a
   `.deb` build, and boot-chain smoke runs of both packages (`SPP_SMOKE=1`
   verifies logging, single-instance lock, migrations, boot services,
   background workers and the loopback listener), on x86_64 and arm64.
