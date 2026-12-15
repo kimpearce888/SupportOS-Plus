@@ -28,12 +28,12 @@ jiff = { version = "1.1", features = ["tzdb-bundle-always"] }
 
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "time", "sync", "fs"] }
 
-rusqlite = { version = "0.41", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 
 aes-gcm = "0.11"
 rand = "0.10"
 
-eframe = { version = "=0.37", features = ["glow"] }
+eframe = { version = "=0.38.1", features = ["glow"] }
 
 
 regex = "1"

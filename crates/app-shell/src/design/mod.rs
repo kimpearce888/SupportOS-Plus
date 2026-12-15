@@ -280,7 +280,7 @@ pub(crate) fn light_visuals() -> egui::Visuals {
     v.extreme_bg_color = t.input;
     v.text_edit_bg_color = Some(t.input);
     v.faint_bg_color = t.faint;
-    v.code_bg_color = t.muted;
+    v.code.bg_color = t.muted;
     v.hyperlink_color = t.hyperlink;
     v.warn_fg_color = t.warning_foreground;
     v.error_fg_color = t.destructive;
@@ -319,7 +319,7 @@ pub(crate) fn dark_visuals() -> egui::Visuals {
     v.extreme_bg_color = t.input;
     v.text_edit_bg_color = Some(t.input);
     v.faint_bg_color = t.faint;
-    v.code_bg_color = t.muted;
+    v.code.bg_color = t.muted;
     v.hyperlink_color = t.hyperlink;
     v.warn_fg_color = t.warning_foreground;
     v.error_fg_color = rgb(248, 113, 113);
