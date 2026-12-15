@@ -6,10 +6,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Added — the provider surface, wired to real features
-
-The ten provider methods without a production caller (removed in an
-earlier pass) are back, each behind a real feature instead of deletion:
+### Added
 
 - **Scheduled replies.** The inbox composer has a Send-later row
   (in 2h, tomorrow, in 3d). Sending schedules a Help Scout draft and
@@ -17,7 +14,7 @@ earlier pass) are back, each behind a real feature instead of deletion:
   cancels it automatically. Scheduled threads show a badge in the
   reader with **Send now** (publish immediately) and **Cancel**
   (back to draft). Thread schedules are mirrored
-  (`conversation_threads.scheduled_for` is finally written by sync).
+  (`conversation_threads.scheduled_for` is written by sync).
 - **Custom fields you can edit.** Conversation custom field values are
   mirrored into a new `conversation_field_values` table, shown and
   editable in the reader's action bar (dropdown for list fields, text
@@ -50,12 +47,100 @@ earlier pass) are back, each behind a real feature instead of deletion:
 - **Reset clears provider state.** Settings → Data reset now also
   resets the provider (rate-limit window and counters), so a wiped
   workspace starts with clean local request bookkeeping.
+- **A switch for the AI evaluation mode** (Settings → Sync & AI, card
+  "AI behaviour"). The application read the `ai_evaluation_mode`
+  setting but offered no way to change it, so the kill switch could
+  only be turned on by editing the settings table by hand. While the
+  switch is on, notes, replies, status changes and assignments are
+  not sent to Help Scout, and queued outbound work is marked failed
+  instead of being delivered. A warning on the page shows the state;
+  saving applies it at once, without a restart.
+- **arm64 release assets.** The release workflow builds an aarch64
+  AppImage and .deb beside the x86_64 ones, and one `SHA256SUMS.txt`
+  covers both. CI builds and smoke-tests both architectures on every
+  change. The first release to carry them is the one tagged after
+  this entry.
+- **Complexity budgets** (`xtask budgets`). A new CI gate fails when a
+  function in the core or app-shell crate grows past 100 lines, when a
+  production statement discards a result without being listed in the
+  baseline, and when a baseline entry no longer matches the code. The
+  baseline lives in `crates/xtask/src/budgets_baseline.rs` and can
+  only shrink by editing it deliberately.
+- **Safety comments on every `unsafe` block.** Each of the eight `unsafe`
+  blocks (four in the single-instance lock, one in the sqlite-vec loader,
+  three in the sandbox tests) states the invariant that makes it sound, and
+  `clippy::undocumented_unsafe_blocks` fails the build for a new one.
+  The zero-comment policy keeps these `// SAFETY:` lines.
+- **A scheduled maintenance workflow** (Mondays 03:17 UTC) measures
+  test coverage with `cargo llvm-cov` and runs the ignored benchmark
+  tests, uploading both reports as workflow artifacts.
+- **A Windows CI job** runs `cargo check --workspace --all-targets` on
+  every push, so a Unix-only call in the Windows build path is caught
+  when it is introduced.
+- **Repository policy files.** `SECURITY.md` (how to report a
+  vulnerability privately and which versions are supported),
+  `CONTRIBUTING.md` (the xtask commands, the unwrap, comment and budget
+  policies, the commit convention), `CODE_OF_CONDUCT.md`, a
+  `CODEOWNERS` file, a pull request template and issue templates.
+- **The user manual is part of the repository again**, at
+  `docs/USER_MANUAL.md`, and is linked from the README.
 
+### Changed
 
-### Fixed — the dead-code audit
+- **The ten provider methods are part of the `HelpScoutProvider` trait
+  again.** An earlier unreleased pass removed `list_docs`,
+  `submit_rating`, `customer_replies`, `reset`,
+  `update_custom_fields`, `schedule_thread`,
+  `publish_scheduled_thread`, `delete_thread_schedule`,
+  `get_routing_configuration` and `ping` because nothing called them.
+  They are back, and each one now has a production caller (the
+  features listed under Added).
+- **The single-instance lock works on Windows.** It used `flock`, a
+  Unix-only call, so the application could not be built for Windows.
+  It uses `flock` on Unix and `LockFileEx` on Windows; `libc` is now a
+  Unix-only dependency and `windows-sys` a Windows-only one.
+- **Time handling moved from chrono to jiff.** Stored timestamps keep
+  their exact shape. Time zone rules come from the operating system
+  when it has them, and otherwise from a copy embedded in the
+  executable (no more than about 280 KB), so business hours still work
+  on a machine without time zone data. When the operating system
+  updates its time zone data, the application follows it.
+- **The legacy "qdrant" names are gone.** The settings keys are
+  `vector_index` and `vector_index_enabled`; existing values are
+  migrated once at startup.
+- **A failed best-effort operation is logged, not swallowed.** 335
+  production statements used to discard a `Result` with `let _ = …;`
+  (schema-version bookkeeping, audit and notification writes, vector
+  index upserts, file clean-up, job bookkeeping). They now call
+  `log_failure(result, "what was being done")`, which emits a warning
+  on the `spp_core::best_effort` log target when the operation fails.
+  The behaviour of the application is unchanged: nothing is retried
+  and no user action is blocked.
+- **CI checks every policy it documents.** Workflow actions are pinned
+  to commit hashes, the runners are `ubuntu-24.04`, `ubuntu-24.04-arm`
+  and `windows-2025`, and the workflow runs the no-simulation gate, the
+  unwrap policy, the complexity budgets, the format check, the icon
+  check, the zero-comment check (`strip-comments --check`), clippy and
+  the tests with `-D warnings`.
+- **The dependency audit is stricter.** cargo-deny is pinned to 0.22.3
+  and runs with all features for three targets (x86_64 Linux, aarch64
+  Linux, x86_64 Windows). Unmaintained and unsound advisories are
+  errors. The advisory ignore list holds four entries, each an
+  unmaintained crate pulled in through the PDF parser or the Linux
+  accessibility bus, each with a written reason and a review date.
+  Duplicate crate versions are denied except for listed transitive
+  crates whose generations different upstreams require.
+- **`xtask healthcheck` reports an unmigrated database** ("not
+  migrated") instead of stopping at the first missing table.
+- **Dependencies.** `url` 2.5.9 and `serde_json` 1.0.157 close four
+  published advisories. 163 crates in `Cargo.lock` were updated to the
+  newest release their version requirements allow (among them `aws-lc-
+  rs` 1.20.0, `rustls` 0.23.49, `tokio` 1.54.2 and `zip` 9.9.0), which
+  replaces the yanked `clipboard-win` 5.4.1 with 5.5.0. 6 crates left
+  the lock (combine, fs_extra, same-file, walkdir, wasip2, wit-bindgen)
+  and 3 entered it (constant_time_eq, utf_types, zeroize_derive).
 
-Two passes over the independent audit's findings. Changes the user can
-see are listed under Added and Changed below.
+### Fixed
 
 - **Live Chats can show a transcript and send a reply again.** The
   app-shell's provider handle forwarded neither `get_chat` nor
@@ -85,58 +170,22 @@ see are listed under Added and Changed below.
   replaced by jiff (details under Changed).
 - Test helpers that only the interface tests use are compiled only
   with the `kittest-ui` feature, or are hidden from the documentation.
-
-### Added
-
-- **A switch for the AI evaluation mode** (Settings → Sync & AI, card
-  "AI behaviour"). The application read the `ai_evaluation_mode`
-  setting but offered no way to change it, so the kill switch could
-  only be turned on by editing the settings table by hand. While the
-  switch is on, notes, replies, status changes and assignments are
-  not sent to Help Scout, and queued outbound work is marked failed
-  instead of being delivered. A warning on the page shows the state;
-  saving applies it at once, without a restart.
-- **arm64 release assets.** Every release publishes an aarch64 AppImage
-  and .deb beside the x86_64 ones, and one `SHA256SUMS.txt` covers
-  both. CI builds and smoke-tests both architectures on every change;
-  the release workflow installs the .deb on Ubuntu 22.04, Ubuntu 24.04
-  and Debian 12 containers of both architectures.
-
-### Changed
-
-- **Ten provider methods with no caller are removed** from the
-  `HelpScoutProvider` trait and every implementation:
-  `list_docs`, `submit_rating`, `customer_replies`, `reset`,
-  `update_custom_fields`, `schedule_thread`,
-  `publish_scheduled_thread`, `delete_thread_schedule`,
-  `get_routing_configuration` and `ping`. Documents are still
-  synchronized through `list_doc_collections`, `list_doc_categories`
-  and `list_doc_articles`, and the connection is checked with `get_me`.
-- **The single-instance lock works on Windows.** It used `flock`, a
-  Unix-only call, so the application could not be built for Windows.
-  It uses `flock` on Unix and `LockFileEx` on Windows; `libc` is now a
-  Unix-only dependency and `windows-sys` a Windows-only one.
-- **Time handling moved from chrono to jiff.** Stored timestamps keep
-  their exact shape. Time zone rules come from the operating system
-  when it has them, and otherwise from a copy embedded in the
-  executable (no more than about 280 KB), so business hours still work
-  on a machine without time zone data. When the operating system
-  updates its time zone data, the application follows it.
-- **The legacy "qdrant" names are gone.** The settings keys are
-  `vector_index` and `vector_index_enabled`; existing values are
-  migrated once at startup.
-- **CI runs the zero-comment check.** The `strip-comments --check`
-  step is part of the workflow, so the comment policy is enforced
-  rather than only documented.
-- **CI builds and smoke-tests arm64** (see Added).
-- **The dependency audit is stricter.** cargo-deny is pinned to 0.22.3
-  and runs with all features for both release targets (x86_64 and
-  aarch64 Linux).
-- **`xtask healthcheck` reports an unmigrated database** ("not
-  migrated") instead of stopping at the first missing table.
-- **Dependencies.** `url` 2.5.9 and `serde_json` 1.0.157 close four
-  published advisories, and the yanked releases in `Cargo.lock` are
-  replaced.
+- **The inbox copilot sidebar follows the sidebar design language.**
+  The copilot panel no longer draws a separator line against the
+  reader, its labels wrap and clip inside the panel margin, and the
+  similar-issue rows pin their score badge to the right edge with a
+  truncating subject. A golden test locks the layout at 2560 px.
+- **A quote in a filter value or a path no longer breaks the
+  statement.** The notification list passed the type filter and the
+  backup service passed the destination path into SQL as quoted text,
+  so a value such as `it's` — or a backup folder named `agent's
+  backups` — produced a syntax error. Both are bound parameters now,
+  and a test covers each case, including a quote meant to end the
+  string and start a new clause.
+- **The snapshot locks match the interface again.** The reader, the
+  knowledge page and the sync-health page changed without their
+  golden images being regenerated; the locks were refreshed so the
+  drift gate compares the current layout.
 
 ## [1.10.2] — 2026-11-16
 

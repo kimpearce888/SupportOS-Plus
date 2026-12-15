@@ -34,6 +34,10 @@ release binary, including the Landlock + seccomp parse sandbox.
 | `.deb` | `supportos-plus_<version>_amd64.deb`, `supportos-plus_<version>_arm64.deb` | Ubuntu 22.04 LTS / 24.04 LTS, Debian 12+ (x86_64 and arm64) |
 | `.AppImage` | `SupportOS-Plus-<version>-x86_64.AppImage`, `SupportOS-Plus-<version>-aarch64.AppImage` | any modern x86_64 or arm64 desktop (glibc >= 2.35) |
 
+The arm64 files are built by the release workflow for every release tagged
+after v1.10.2; the releases up to and including v1.10.2 carry x86_64 files
+only.
+
 **System requirements:** x86_64 (amd64) or arm64 (aarch64) Linux with glibc
 2.35 or newer, a desktop session (X11 or Wayland) and a GL or Vulkan driver
 (Mesa software rendering works on GPU-less machines). ~200 MB free disk
@@ -135,7 +139,7 @@ reload buttons that re-pull real data rather than repaint a stale
 cache. (True push via webhooks cannot reach a loopback-only desktop app
 directly — Help Scout delivers to publicly reachable URLs only. The
 optional user-run relay closes that gap: a tunnel (cloudflared, ngrok —
-see USER_MANUAL §6.6) forwards a public https URL to the loopback
+see [docs/USER_MANUAL.md](docs/USER_MANUAL.md), section 6.6) forwards a public https URL to the loopback
 listener, which the webhook health system then registers; without one,
 fast polling plus everywhere-refresh is the honest real-time design —
 polling-only, and beacon chats/satisfaction ratings, which have no list
@@ -181,8 +185,9 @@ confirmation, and arms a fresh first sync for the next start. Credentials,
 application settings, business hours, automation rules, saved views/replies
 and custom object types are kept.
 
-**The provider surface** (new in 1.11.0): the parts of Help Scout the app
-never exercised before are wired to real features now. The inbox composer
+**The provider surface** (added after the 1.10.2 release; see the
+*Unreleased* section of the [changelog](CHANGELOG.md)): the parts of Help
+Scout the app never exercised before are wired to real features now. The inbox composer
 has a **Send later** row — the reply is created as a Help Scout draft and
 scheduled (unschedule-on-customer-reply is on, so a customer reply cancels
 it); scheduled threads show a badge in the reader with **Send now** and
@@ -216,7 +221,7 @@ A single Cargo workspace, split by concern:
 | `crates/catalog` | Shared type catalog re-exported by every other crate |
 | `crates/core` | Pure-Rust business core — SQLite persistence, sync engine, Help Scout provider (real), AI providers, sqlite-vec vector store, loopback listener, diagnostics event log. No UI deps. |
 | `crates/app-shell` | Native desktop shell (eframe/egui) — 23 pages render in-process against `core`, no HTTP hop |
-| `crates/xtask` | Developer entry point — `dev` / `lint` / `verify-icons` / `package` / `deb` / db ops (`migrate`/`backup`/`restore`/`healthcheck`/`vector-count`) |
+| `crates/xtask` | Developer entry point, fourteen subcommands — build and run: `dev`, `lint`, `verify-icons`, `package`, `deb`; database: `migrate`, `backup`, `restore`, `healthcheck`, `vector-count`; policy gates: `gate` (the app builds empty), `unwrap-policy` (no production unwrap or panic), `budgets` (function length and discarded results against a baseline), `strip-comments --check` (the zero-comment policy). Run them as `cargo xtask <command>`; see [CONTRIBUTING.md](CONTRIBUTING.md). |
 
 The 23 shell pages: Shell, Dashboard, Inbox, Customers, Knowledge, Reports,
 Operations, AI Center, Automation, Connectors, Custom Objects, Incidents,
@@ -279,8 +284,7 @@ explicit decision — `cargo run -p supportos-plus-app-shell --no-default-featur
 — and such a build logs one warning when it first parses a document.
 
 `cargo xtask` works because `.cargo/config.toml` aliases it to
-`cargo run --locked -p supportos-plus-xtask --` (audit §4: the README
-cited the alias long before it existed).
+`cargo run --locked -p supportos-plus-xtask --`.
 
 `xtask package` stages the AppDir (release binary, `.desktop` entry, hicolor
 icons, `AppRun`) and runs `appimagetool` — located via `APPIMAGETOOL`, cached
@@ -301,17 +305,24 @@ targets are gone; the two Linux packages are the complete packaging surface.
 - **CI (every push to main):** the no-simulation gate (the xtask `gate`
   subcommand — the app builds empty), the unwrap/panic policy gate (xtask
   `unwrap-policy`: zero production unwraps, one allowlisted
-  constant-regex expect), fmt, icon verification, the zero-comment check
+  constant-regex expect), the complexity budgets (xtask `budgets`: no
+  function over 100 lines and no discarded result outside the baseline),
+  fmt, icon verification, the zero-comment check
   (xtask `strip-comments --check`), clippy (`-D warnings`,
   including a 20-lint zero-fire pedantic set) across the workspace and the
   `sandbox` feature, the full workspace test suite plus the sandbox-feature
   tests, `cargo-deny` advisories/licenses/bans/sources with every feature
-  enabled and for both release targets, and the kittest snapshot
-  locks (the reskin drift gate — 203 golden snapshots diff-locked on
-  lavapipe). A second job adds an AppImage build, a `.deb` build, and
-  boot-chain smoke runs of both packages (`SPP_SMOKE=1` verifies logging,
-  single-instance lock, migrations, boot services, background workers and
-  the loopback listener), on x86_64 and arm64.
+  enabled and for the x86_64 Linux, aarch64 Linux and x86_64 Windows
+  targets, and the kittest snapshot locks (the reskin drift gate — the
+  205 golden snapshot images under `crates/app-shell/tests/snapshots`,
+  diff-locked on lavapipe). A second job runs `cargo check` for every
+  workspace target on Windows. A third job adds an AppImage build, a
+  `.deb` build, and boot-chain smoke runs of both packages (`SPP_SMOKE=1`
+  verifies logging, single-instance lock, migrations, boot services,
+  background workers and the loopback listener), on x86_64 and arm64.
+  Workflow actions are pinned to commit hashes. A weekly maintenance
+  workflow measures test coverage (`cargo llvm-cov`) and runs the ignored
+  benchmark tests.
 - **Release pipeline (every tag):** builds both packages for x86_64 and for
   arm64 on the ubuntu:22.04 glibc 2.35 baseline, installs each `.deb`
   through APT on clean ubuntu:22.04 / ubuntu:24.04 / debian:12 containers
@@ -321,6 +332,14 @@ targets are gone; the two Linux packages are the complete packaging surface.
   purge), launches both AppImages under Xvfb, then publishes the release
   with SHA-256 checksums and live-verified download links. Nothing is
   published unless every step passes.
+
+## Contributing and reporting a problem
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request: it
+lists the local checks that CI runs (the xtask gates, clippy, the tests,
+cargo-deny) and the policies they enforce. Please report security problems
+privately as described in [SECURITY.md](SECURITY.md), not in a public issue.
+The end-user manual is [docs/USER_MANUAL.md](docs/USER_MANUAL.md).
 
 ## License
 
