@@ -82,7 +82,10 @@ pub(crate) fn apply_m036(conn: &Connection) -> Result<()> {
         ) WHERE organization_id IS NULL AND organization IS NOT NULL AND organization != ''",
         [],
     )?;
-    let _ = conn.execute("UPDATE app_state SET schema_version = 36 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 36 WHERE id = 1", []),
+        "record schema version 36",
+    );
     Ok(())
 }
 

@@ -194,25 +194,31 @@ impl RealHelpScoutProvider {
         match self.client_credentials_login().await {
             Ok(token) => {
                 let conn = self.conn_lock();
-                let _ = crate::audit::log_event(
-                    &conn,
-                    "info",
-                    "helpscout",
-                    "Signed in to Help Scout with the stored client credentials",
-                    None,
-                    None,
+                crate::log_failure(
+                    crate::audit::log_event(
+                        &conn,
+                        "info",
+                        "helpscout",
+                        "Signed in to Help Scout with the stored client credentials",
+                        None,
+                        None,
+                    ),
+                    "write the audit event",
                 );
                 Ok(token)
             }
             Err(e) => {
                 let conn = self.conn_lock();
-                let _ = crate::audit::log_event(
-                    &conn,
-                    "error",
-                    "helpscout",
-                    "Signing in with the stored credentials failed (check the Client ID/Secret)",
-                    None,
-                    Some(&serde_json::json!({ "detail": e.to_string() })),
+                crate::log_failure(
+                    crate::audit::log_event(
+                        &conn,
+                        "error",
+                        "helpscout",
+                        "Signing in with the stored credentials failed (check the Client ID/Secret)",
+                        None,
+                        Some(&serde_json::json!({ "detail": e.to_string() })),
+                    ),
+                    "write the audit event",
                 );
                 Err(e)
             }

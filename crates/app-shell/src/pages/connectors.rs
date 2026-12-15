@@ -401,19 +401,24 @@ impl ConnectorsPage {
         let db = db.clone();
         let bus = bus.clone();
         let data_dir = self.data_dir.clone().unwrap_or_else(std::env::temp_dir);
-        std::thread::Builder::new()
-            .name("spp-connector-refresh".to_string())
-            .spawn(move || {
-                let runtime = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build();
-                if let Ok(rt) = runtime {
-                    rt.block_on(async move {
-                        let _ = spp_core::connectors::refresh(&db, Some(&bus), id, &data_dir).await;
-                    });
-                }
-            })
-            .ok();
+        spp_core::log_failure(
+            std::thread::Builder::new()
+                .name("spp-connector-refresh".to_string())
+                .spawn(move || {
+                    let runtime = tokio::runtime::Builder::new_current_thread()
+                        .enable_all()
+                        .build();
+                    if let Ok(rt) = runtime {
+                        rt.block_on(async move {
+                            spp_core::log_failure(
+                                spp_core::connectors::refresh(&db, Some(&bus), id, &data_dir).await,
+                                "refresh the connector",
+                            );
+                        });
+                    }
+                }),
+            "spawn the background thread",
+        );
         self.message = Some("refresh started".into());
     }
 

@@ -256,12 +256,18 @@ pub(crate) fn apply_m032(conn: &Connection) -> Result<()> {
         })
         .unwrap_or_default();
     if !cols.iter().any(|c| c == "supportos_state_id") {
-        let _ = conn.execute(
-            "ALTER TABLE conversations ADD COLUMN supportos_state_id INTEGER",
-            [],
+        crate::log_failure(
+            conn.execute(
+                "ALTER TABLE conversations ADD COLUMN supportos_state_id INTEGER",
+                [],
+            ),
+            "add the supportos_state_id column to conversations",
         );
     }
-    let _ = conn.execute("UPDATE app_state SET schema_version = 32 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 32 WHERE id = 1", []),
+        "record schema version 32",
+    );
     Ok(())
 }
 

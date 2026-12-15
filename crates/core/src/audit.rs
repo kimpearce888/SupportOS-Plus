@@ -231,10 +231,13 @@ pub fn log_event(
         );
         return Err(e.into());
     }
-    let _ = conn.execute(
-        "DELETE FROM application_errors WHERE id <= \
-         (SELECT COALESCE(MAX(id), 0) FROM application_errors) - ?1",
-        [EVENT_LOG_CAP],
+    crate::log_failure(
+        conn.execute(
+            "DELETE FROM application_errors WHERE id <= \
+        (SELECT COALESCE(MAX(id), 0) FROM application_errors) - ?1",
+            [EVENT_LOG_CAP],
+        ),
+        "delete from application_errors",
     );
     Ok(())
 }

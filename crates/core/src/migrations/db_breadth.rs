@@ -8,7 +8,10 @@ pub(crate) fn apply_m040(conn: &Connection) -> Result<()> {
     add_missing_reference_columns(conn)?;
     create_missing_reference_indexes(conn)?;
     seed_metric_definitions(conn)?;
-    let _ = conn.execute("UPDATE app_state SET schema_version = 40 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 40 WHERE id = 1", []),
+        "record schema version 40",
+    );
     Ok(())
 }
 

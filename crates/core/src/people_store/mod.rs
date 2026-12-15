@@ -565,14 +565,17 @@ pub fn create_organization(conn: &Connection, name: &str, domains: &[String]) ->
         params![remote_id, name, domains_json],
     )?;
     let id = conn.last_insert_rowid();
-    let _ = crate::audit::audit(
-        conn,
-        &crate::audit::AuditEntry::user("organization_created").with_after_state(json!({
+    crate::log_failure(
+        crate::audit::audit(
+            conn,
+            &crate::audit::AuditEntry::user("organization_created").with_after_state(json!({
             "organization_id": id,
             "remote_id": remote_id,
             "name": name,
             "domains": domains,
-        })),
+            })),
+        ),
+        "write the audit entry",
     );
     Ok(id)
 }
@@ -597,13 +600,16 @@ pub fn update_organization(
         params![trimmed, domains_json, org_id],
     )?;
     if changed > 0 {
-        let _ = crate::audit::audit(
-            conn,
-            &crate::audit::AuditEntry::user("organization_updated").with_after_state(json!({
+        crate::log_failure(
+            crate::audit::audit(
+                conn,
+                &crate::audit::AuditEntry::user("organization_updated").with_after_state(json!({
                 "organization_id": org_id,
                 "name": trimmed,
                 "domains": domains,
-            })),
+                })),
+            ),
+            "write the audit entry",
         );
     }
     Ok(changed > 0)
@@ -616,10 +622,13 @@ pub fn delete_organization(conn: &Connection, org_id: i64) -> Result<bool> {
         params![org_id],
     )?;
     if changed > 0 {
-        let _ = crate::audit::audit(
-            conn,
-            &crate::audit::AuditEntry::user("organization_deleted")
-                .with_after_state(json!({ "organization_id": org_id })),
+        crate::log_failure(
+            crate::audit::audit(
+                conn,
+                &crate::audit::AuditEntry::user("organization_deleted")
+                    .with_after_state(json!({ "organization_id": org_id })),
+            ),
+            "write the audit entry",
         );
     }
     Ok(changed > 0)

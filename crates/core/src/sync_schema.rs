@@ -4,7 +4,10 @@ use crate::error::Result;
 
 pub(crate) fn apply_m029(conn: &Connection) -> Result<()> {
     apply_inner(conn)?;
-    let _ = conn.execute("UPDATE app_state SET schema_version = 29 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 29 WHERE id = 1", []),
+        "record schema version 29",
+    );
     Ok(())
 }
 

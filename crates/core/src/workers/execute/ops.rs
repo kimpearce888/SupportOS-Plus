@@ -163,23 +163,26 @@ impl WorkerManager {
             );
         }
         let conn = self.lock();
-        let _ = crate::jobs::audit(
-            &conn,
-            "user",
-            "rating_recorded",
-            Some(conversation_local),
-            None,
-            None,
-            Some(&format!(
-                "rating \"{rating}\" recorded for conversation {}",
-                conv_number.map_or_else(|| conv_remote.to_string(), |n| n.to_string())
-            )),
-            Some(if accepted_by_provider {
-                "accepted by the provider"
-            } else {
-                "kept in the local mirror; Help Scout documents no rating-creation endpoint"
-            }),
-            false,
+        crate::log_failure(
+            crate::jobs::audit(
+                &conn,
+                "user",
+                "rating_recorded",
+                Some(conversation_local),
+                None,
+                None,
+                Some(&format!(
+                    "rating \"{rating}\" recorded for conversation {}",
+                    conv_number.map_or_else(|| conv_remote.to_string(), |n| n.to_string())
+                )),
+                Some(if accepted_by_provider {
+                    "accepted by the provider"
+                } else {
+                    "kept in the local mirror; Help Scout documents no rating-creation endpoint"
+                }),
+                false,
+            ),
+            "write the audit entry",
         );
         Ok(())
     }
@@ -188,16 +191,19 @@ impl WorkerManager {
         self.provider.customer_replies(remote, text);
         let local = self.conversation_local_id_for_remote(remote);
         let conn = self.lock();
-        let _ = crate::jobs::audit(
-            &conn,
-            "system",
-            "customer_replied",
-            local,
-            None,
-            None,
-            Some(&format!("customer replied on conversation {remote}")),
-            Some("scheduled replies with unschedule-on-customer-reply are dropped"),
-            false,
+        crate::log_failure(
+            crate::jobs::audit(
+                &conn,
+                "system",
+                "customer_replied",
+                local,
+                None,
+                None,
+                Some(&format!("customer replied on conversation {remote}")),
+                Some("scheduled replies with unschedule-on-customer-reply are dropped"),
+                false,
+            ),
+            "write the audit entry",
         );
         Ok(())
     }
@@ -215,7 +221,10 @@ impl WorkerManager {
         if crate::embeddings::pass_hit_cap(n)
             && !crate::jobs::has_pending(&conn, "embeddings", kind).unwrap_or(false)
         {
-            let _ = crate::jobs::enqueue_on(&conn, "embeddings", kind, "{}", 4, 2);
+            crate::log_failure(
+                crate::jobs::enqueue_on(&conn, "embeddings", kind, "{}", 4, 2),
+                "enqueue the job",
+            );
         }
     }
     pub(super) fn automation_approval_job(
@@ -287,7 +296,10 @@ impl WorkerManager {
         let summary = outcome?;
         {
             let conn = self.lock();
-            let _ = crate::ai_eval::store_golden_fingerprint(&conn);
+            crate::log_failure(
+                crate::ai_eval::store_golden_fingerprint(&conn),
+                "store the golden fingerprint",
+            );
         }
         tracing::info!(
             operation = "golden_eval",
@@ -471,13 +483,16 @@ impl WorkerManager {
         };
         let Some(collection_remote) = collection_remote else {
             let conn = self.lock();
-            let _ = crate::knowledge_store::set_article_draft_publish_state(
-                &conn,
-                draft_id,
-                "publish_failed",
-                None,
-                None,
-                Some("No Help Center collection selected for the article."),
+            crate::log_failure(
+                crate::knowledge_store::set_article_draft_publish_state(
+                    &conn,
+                    draft_id,
+                    "publish_failed",
+                    None,
+                    None,
+                    Some("No Help Center collection selected for the article."),
+                ),
+                "set the article publish state",
             );
             jobs::fail(
                 &conn,
@@ -500,13 +515,16 @@ impl WorkerManager {
             Err(e) => {
                 let msg = e.to_string();
                 let conn = self.lock();
-                let _ = crate::knowledge_store::set_article_draft_publish_state(
-                    &conn,
-                    draft_id,
-                    "publish_failed",
-                    None,
-                    None,
-                    Some(&msg),
+                crate::log_failure(
+                    crate::knowledge_store::set_article_draft_publish_state(
+                        &conn,
+                        draft_id,
+                        "publish_failed",
+                        None,
+                        None,
+                        Some(&msg),
+                    ),
+                    "set the article publish state",
                 );
                 return Err(e);
             }
@@ -530,13 +548,16 @@ impl WorkerManager {
         {
             let msg = e.to_string();
             let conn = self.lock();
-            let _ = crate::knowledge_store::set_article_draft_publish_state(
-                &conn,
-                draft_id,
-                "publish_failed",
-                Some(remote_id),
-                None,
-                Some(&msg),
+            crate::log_failure(
+                crate::knowledge_store::set_article_draft_publish_state(
+                    &conn,
+                    draft_id,
+                    "publish_failed",
+                    Some(remote_id),
+                    None,
+                    Some(&msg),
+                ),
+                "set the article publish state",
             );
             return Err(e);
         }
@@ -1125,23 +1146,29 @@ impl WorkerManager {
                 );
                 if outcome.verdict == "failed" {
                     let conn = self.lock();
-                    let _ = crate::audit::log_event(
-                        &conn,
-                        "error",
-                        "webhook",
-                        &format!("Webhook health check failed — {}", outcome.detail),
-                        None,
-                        None,
+                    crate::log_failure(
+                        crate::audit::log_event(
+                            &conn,
+                            "error",
+                            "webhook",
+                            &format!("Webhook health check failed — {}", outcome.detail),
+                            None,
+                            None,
+                        ),
+                        "write the audit event",
                     );
                 } else if healed {
                     let conn = self.lock();
-                    let _ = crate::audit::log_event(
-                        &conn,
-                        "info",
-                        "webhook",
-                        &format!("Webhook healed — {}", outcome.detail),
-                        None,
-                        None,
+                    crate::log_failure(
+                        crate::audit::log_event(
+                            &conn,
+                            "info",
+                            "webhook",
+                            &format!("Webhook healed — {}", outcome.detail),
+                            None,
+                            None,
+                        ),
+                        "write the audit event",
                     );
                 }
                 use crate::events::ServerEvent;
@@ -1168,13 +1195,16 @@ impl WorkerManager {
                 ));
                 let conn = self.lock();
                 crate::webhook_health::store_outcome(&conn, &outcome)?;
-                let _ = crate::audit::log_event(
-                    &conn,
-                    "error",
-                    "webhook",
-                    &format!("Webhook health check failed — {}", outcome.detail),
-                    None,
-                    None,
+                crate::log_failure(
+                    crate::audit::log_event(
+                        &conn,
+                        "error",
+                        "webhook",
+                        &format!("Webhook health check failed — {}", outcome.detail),
+                        None,
+                        None,
+                    ),
+                    "write the audit event",
                 );
                 drop(conn);
                 use crate::events::ServerEvent;

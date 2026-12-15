@@ -626,15 +626,18 @@ pub async fn measure_provider_ping(db: &crate::db::DbHandle) -> std::result::Res
         Ok(true) => {
             let elapsed_ms = i64::try_from(started.elapsed().as_millis()).unwrap_or(i64::MAX);
             db.with_write(|conn| {
-                let _ = crate::settings::set_string(
-                    conn,
-                    PROVIDER_PING_SETTING,
-                    &serde_json::json!({
+                crate::log_failure(
+                    crate::settings::set_string(
+                        conn,
+                        PROVIDER_PING_SETTING,
+                        &serde_json::json!({
                         "ok": true,
                         "ms": elapsed_ms,
                         "at": crate::timefmt::iso_millis(jiff::Timestamp::now()),
-                    })
-                    .to_string(),
+                        })
+                        .to_string(),
+                    ),
+                    "save the setting",
                 );
             });
             Ok(elapsed_ms)
@@ -643,15 +646,18 @@ pub async fn measure_provider_ping(db: &crate::db::DbHandle) -> std::result::Res
         Err(e) => {
             let message = e.to_string();
             db.with_write(|conn| {
-                let _ = crate::settings::set_string(
-                    conn,
-                    PROVIDER_PING_SETTING,
-                    &serde_json::json!({
+                crate::log_failure(
+                    crate::settings::set_string(
+                        conn,
+                        PROVIDER_PING_SETTING,
+                        &serde_json::json!({
                         "ok": false,
                         "error": message,
                         "at": crate::timefmt::iso_millis(jiff::Timestamp::now()),
-                    })
-                    .to_string(),
+                        })
+                        .to_string(),
+                    ),
+                    "save the setting",
                 );
             });
             Err(message)

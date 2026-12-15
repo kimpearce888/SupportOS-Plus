@@ -124,6 +124,34 @@ mod testkit;
 
 pub use error::{Error, Result};
 
+pub fn log_failure<T, E: std::fmt::Display>(result: std::result::Result<T, E>, operation: &str) {
+    if let Err(error) = result {
+        tracing::warn!(target: "spp_core::best_effort", "{operation} failed: {error}");
+    }
+}
+
+#[cfg(test)]
+mod log_failure_tests {
+    use super::log_failure;
+
+    #[test]
+    fn ok_results_are_silent_and_err_results_are_logged() {
+        log_failure(Ok::<usize, rusqlite::Error>(3), "unit test probe");
+        log_failure(
+            Err::<(), _>(rusqlite::Error::InvalidQuery),
+            "unit test probe",
+        );
+        log_failure(
+            Err::<(), _>(std::io::Error::other("probe")),
+            "unit test probe",
+        );
+        log_failure(
+            Err::<(), _>(crate::error::Error::Config("probe".into())),
+            "unit test probe",
+        );
+    }
+}
+
 pub mod catalog {
     pub use spp_catalog::*;
 }

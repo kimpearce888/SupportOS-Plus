@@ -69,11 +69,14 @@ pub(crate) fn process_event(conn: &Connection, row_id: i64, event_type: &str, ra
     let payload: serde_json::Value = match serde_json::from_str(raw) {
         Ok(v) => v,
         Err(_) => {
-            let _ = webhook::set_webhook_event_state(
-                conn,
-                row_id,
-                "failed",
-                Some("Unparseable payload"),
+            crate::log_failure(
+                webhook::set_webhook_event_state(
+                    conn,
+                    row_id,
+                    "failed",
+                    Some("Unparseable payload"),
+                ),
+                "update the webhook event state",
             );
             return;
         }
@@ -174,7 +177,10 @@ pub(crate) fn process_event(conn: &Connection, row_id: i64, event_type: &str, ra
                 _ => {
                     let note =
                         "survey response carried no rating value or no conversation — ignored";
-                    let _ = webhook::set_webhook_event_state(conn, row_id, "ignored", Some(note));
+                    crate::log_failure(
+                        webhook::set_webhook_event_state(conn, row_id, "ignored", Some(note)),
+                        "update the webhook event state",
+                    );
                     return;
                 }
             }
@@ -197,11 +203,14 @@ pub(crate) fn process_event(conn: &Connection, row_id: i64, event_type: &str, ra
                 Ok(()) => tracing::info!(event_type, chat_id, "beacon chat ingested"),
                 Err(e) => {
                     tracing::error!(error = %e, event_type, "failed to ingest beacon chat");
-                    let _ = webhook::set_webhook_event_state(
-                        conn,
-                        row_id,
-                        "failed",
-                        Some(&e.to_string()),
+                    crate::log_failure(
+                        webhook::set_webhook_event_state(
+                            conn,
+                            row_id,
+                            "failed",
+                            Some(&e.to_string()),
+                        ),
+                        "update the webhook event state",
                     );
                     return;
                 }
@@ -210,7 +219,10 @@ pub(crate) fn process_event(conn: &Connection, row_id: i64, event_type: &str, ra
         _ => {
             let note = format!("unknown event type {event_type:?} — stored, not processed");
             tracing::info!(event_type, "webhook event type is unknown; marking ignored");
-            let _ = webhook::set_webhook_event_state(conn, row_id, "ignored", Some(&note));
+            crate::log_failure(
+                webhook::set_webhook_event_state(conn, row_id, "ignored", Some(&note)),
+                "update the webhook event state",
+            );
             return;
         }
     }
@@ -233,19 +245,28 @@ pub(crate) fn process_event(conn: &Connection, row_id: i64, event_type: &str, ra
         && let Err(e) = jobs::enqueue(conn, kind, &payload.to_string())
     {
         tracing::error!(error = %e, kind, "failed to enqueue webhook job");
-        let _ = webhook::set_webhook_event_state(conn, row_id, "failed", Some(&e.to_string()));
+        crate::log_failure(
+            webhook::set_webhook_event_state(conn, row_id, "failed", Some(&e.to_string())),
+            "update the webhook event state",
+        );
         return;
     }
 
     for (kind, payload) in extra_jobs {
         if let Err(e) = jobs::enqueue(conn, kind, &payload.to_string()) {
             tracing::error!(error = %e, kind, "failed to enqueue webhook job");
-            let _ = webhook::set_webhook_event_state(conn, row_id, "failed", Some(&e.to_string()));
+            crate::log_failure(
+                webhook::set_webhook_event_state(conn, row_id, "failed", Some(&e.to_string())),
+                "update the webhook event state",
+            );
             return;
         }
     }
 
-    let _ = webhook::set_webhook_event_state(conn, row_id, "processed", None);
+    crate::log_failure(
+        webhook::set_webhook_event_state(conn, row_id, "processed", None),
+        "update the webhook event state",
+    );
 }
 
 pub(crate) fn drain_pending(conn: &Connection) -> usize {

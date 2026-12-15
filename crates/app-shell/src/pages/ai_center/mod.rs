@@ -359,15 +359,21 @@ impl AiCenterPage {
         if *roles == self.hub_roles_saved {
             return;
         }
-        let _ = db.with_write(|conn| spp_core::ai_hub::save_roles(conn, roles));
+        spp_core::log_failure(
+            db.with_write(|conn| spp_core::ai_hub::save_roles(conn, roles)),
+            "run the write transaction",
+        );
         self.hub_roles_saved = roles.clone();
         let pending = db
             .with_read(|conn| spp_core::jobs::has_pending(conn, "ai", "golden_eval"))
             .unwrap_or(true);
         if !pending {
-            let _ = db.with_write(|conn| {
-                spp_core::jobs::enqueue_on(conn, "ai", "golden_eval", "{}", 3, 2)
-            });
+            spp_core::log_failure(
+                db.with_write(|conn| {
+                    spp_core::jobs::enqueue_on(conn, "ai", "golden_eval", "{}", 3, 2)
+                }),
+                "run the write transaction",
+            );
         }
     }
 
@@ -407,32 +413,36 @@ impl AiCenterPage {
         if let Ok(mut guard) = status.lock() {
             *guard = Some("testing…".into());
         }
-        std::thread::Builder::new()
-            .name("spp-ai-test".to_string())
-            .spawn(move || {
-                let result = (|| -> Result<usize, String> {
-                    let runtime = tokio::runtime::Builder::new_current_thread()
-                        .enable_all()
-                        .build()
-                        .map_err(|e| e.to_string())?;
-                    runtime.block_on(async {
-                        let client =
-                            spp_core::ai_lm_studio::OpenAiCompatibleClient::new_with_timeout(
-                                &base_url, timeout,
-                            );
-                        let models = client.list_models().await.map_err(|e| e.to_string())?;
-                        Ok(models.len())
-                    })
-                })();
-                if let Ok(mut guard) = status.lock() {
-                    *guard = Some(match result {
-                        Ok(0) => "connected · no models loaded".into(),
-                        Ok(n) => format!("connected · {n} model{}", if n == 1 { "" } else { "s" }),
-                        Err(e) => format!("offline · {e}"),
-                    });
-                }
-            })
-            .ok();
+        spp_core::log_failure(
+            std::thread::Builder::new()
+                .name("spp-ai-test".to_string())
+                .spawn(move || {
+                    let result = (|| -> Result<usize, String> {
+                        let runtime = tokio::runtime::Builder::new_current_thread()
+                            .enable_all()
+                            .build()
+                            .map_err(|e| e.to_string())?;
+                        runtime.block_on(async {
+                            let client =
+                                spp_core::ai_lm_studio::OpenAiCompatibleClient::new_with_timeout(
+                                    &base_url, timeout,
+                                );
+                            let models = client.list_models().await.map_err(|e| e.to_string())?;
+                            Ok(models.len())
+                        })
+                    })();
+                    if let Ok(mut guard) = status.lock() {
+                        *guard = Some(match result {
+                            Ok(0) => "connected · no models loaded".into(),
+                            Ok(n) => {
+                                format!("connected · {n} model{}", if n == 1 { "" } else { "s" })
+                            }
+                            Err(e) => format!("offline · {e}"),
+                        });
+                    }
+                }),
+            "spawn the background thread",
+        );
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) -> Option<NavRequest> {
@@ -861,9 +871,12 @@ impl AiCenterPage {
                     )
                     .clicked()
                 {
-                    let _ = db.with_write(|conn| {
+                    spp_core::log_failure(
+                        db.with_write(|conn| {
                         spp_core::jobs::enqueue_on(conn, "ai", "golden_eval", "{}", 3, 2)
-                    });
+                        }),
+                        "run the write transaction",
+                    );
                 }
                 if self.golden_runs.is_empty() {
                     design::empty_state_slim(
@@ -1209,8 +1222,10 @@ impl AiCenterPage {
                         )
                         .clicked()
                 {
-                    let _ =
-                        db.with_write(|conn| spp_core::ai_hub::remove_endpoint(conn, &endpoint.id));
+                    spp_core::log_failure(
+                        db.with_write(|conn| spp_core::ai_hub::remove_endpoint(conn, &endpoint.id)),
+                        "run the write transaction",
+                    );
                     self.reload_hub(db);
                 }
                 if design::button(ui, "Set Key", ButtonVariant::Outline).clicked() {
@@ -1259,12 +1274,18 @@ impl AiCenterPage {
                 let value = self.key_edit_value.trim().to_string();
                 db.with_write(|conn| {
                     if value.is_empty() {
-                        let _ = spp_core::settings::delete_secret(
-                            conn,
-                            &spp_core::ai_hub::EndpointConfig::secret_key(&id),
+                        spp_core::log_failure(
+                            spp_core::settings::delete_secret(
+                                conn,
+                                &spp_core::ai_hub::EndpointConfig::secret_key(&id),
+                            ),
+                            "delete the secret",
                         );
                     } else {
-                        let _ = spp_core::ai_hub::set_endpoint_api_key(conn, &id, &value);
+                        spp_core::log_failure(
+                            spp_core::ai_hub::set_endpoint_api_key(conn, &id, &value),
+                            "save the endpoint API key",
+                        );
                     }
                 });
                 self.key_edit_for = None;
@@ -1544,9 +1565,12 @@ impl AiCenterPage {
                             let mut value = enabled;
                             ui.checkbox(&mut value, name);
                             if value != enabled {
-                                let _ = db.with_write(|conn| {
-                                    spp_core::ai_hub::set_ai_feature_enabled(conn, name, value)
-                                });
+                                spp_core::log_failure(
+                                    db.with_write(|conn| {
+                                        spp_core::ai_hub::set_ai_feature_enabled(conn, name, value)
+                                    }),
+                                    "run the write transaction",
+                                );
                                 self.reload_hub(db);
                             }
                             ui.end_row();
@@ -1574,8 +1598,12 @@ impl AiCenterPage {
                 )
                 .clicked()
                 {
-                    let _ = db
-                        .with_write(|conn| spp_core::settings::set_bool(conn, "ai_enabled", true));
+                    spp_core::log_failure(
+                        db.with_write(|conn| {
+                            spp_core::settings::set_bool(conn, "ai_enabled", true)
+                        }),
+                        "run the write transaction",
+                    );
                     self.reload_hub(db);
                 }
             },
@@ -1672,39 +1700,41 @@ impl AiCenterPage {
         let slot = Arc::clone(&self.probe_slot);
         let id = endpoint.id.clone();
         let url = endpoint.base_url.clone();
-        std::thread::Builder::new()
-            .name("spp-hub-probe".to_string())
-            .spawn(move || {
-                let text = match tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                {
-                    Ok(runtime) => {
-                        let probe = runtime.block_on(spp_core::ai_hub::probe_endpoint(
-                            &url,
-                            timeout,
-                            api_key.as_deref(),
-                        ));
-                        if probe.ok {
-                            format!(
-                                "reachable — {} model{} · {} ms",
-                                probe.model_count,
-                                if probe.model_count == 1 { "" } else { "s" },
-                                probe.latency_ms
-                            )
-                        } else {
-                            format!("offline — {} ({} ms)", probe.message, probe.latency_ms)
+        spp_core::log_failure(
+            std::thread::Builder::new()
+                .name("spp-hub-probe".to_string())
+                .spawn(move || {
+                    let text = match tokio::runtime::Builder::new_current_thread()
+                        .enable_all()
+                        .build()
+                    {
+                        Ok(runtime) => {
+                            let probe = runtime.block_on(spp_core::ai_hub::probe_endpoint(
+                                &url,
+                                timeout,
+                                api_key.as_deref(),
+                            ));
+                            if probe.ok {
+                                format!(
+                                    "reachable — {} model{} · {} ms",
+                                    probe.model_count,
+                                    if probe.model_count == 1 { "" } else { "s" },
+                                    probe.latency_ms
+                                )
+                            } else {
+                                format!("offline — {} ({} ms)", probe.message, probe.latency_ms)
+                            }
                         }
-                    }
-                    Err(error) => format!("probe failed — runtime unavailable ({error})"),
-                };
-                let mut guard = match slot.lock() {
-                    Ok(guard) => guard,
-                    Err(poisoned) => poisoned.into_inner(),
-                };
-                *guard = Some((id, text));
-            })
-            .ok();
+                        Err(error) => format!("probe failed — runtime unavailable ({error})"),
+                    };
+                    let mut guard = match slot.lock() {
+                        Ok(guard) => guard,
+                        Err(poisoned) => poisoned.into_inner(),
+                    };
+                    *guard = Some((id, text));
+                }),
+            "spawn the background thread",
+        );
     }
 
     fn add_endpoint(&mut self, db: &DbHandle) {
@@ -1739,14 +1769,17 @@ impl AiCenterPage {
             price_completion_per_mtok: price_completion,
             builtin: false,
         };
-        let _ = db.with_write(|conn| {
-            list.push(endpoint);
-            spp_core::ai_hub::save_endpoints(conn, &list)?;
-            if !key.is_empty() {
-                spp_core::ai_hub::set_endpoint_api_key(conn, &id, &key)?;
-            }
-            Ok::<(), spp_core::Error>(())
-        });
+        spp_core::log_failure(
+            db.with_write(|conn| {
+                list.push(endpoint);
+                spp_core::ai_hub::save_endpoints(conn, &list)?;
+                if !key.is_empty() {
+                    spp_core::ai_hub::set_endpoint_api_key(conn, &id, &key)?;
+                }
+                Ok::<(), spp_core::Error>(())
+            }),
+            "run the write transaction",
+        );
         self.add_name.clear();
         self.add_url.clear();
         self.add_key.clear();

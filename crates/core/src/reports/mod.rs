@@ -1001,7 +1001,10 @@ pub fn run_builder_report(
             return Err(format!("State key '{key}' does not exist."));
         }
     }
-    let _ = ensure_mailbox_business_hours(conn);
+    crate::log_failure(
+        ensure_mailbox_business_hours(conn),
+        "ensure the mailbox business hours",
+    );
 
     let rows = execute_builder_query(conn, config, &spec, &config.date_from, &config.date_to)?;
 
@@ -1240,10 +1243,13 @@ pub(crate) fn compute_friction(conn: &Connection, conversation_id: i64) -> Resul
     let effort_score = score.min(1.0);
 
     let factors_json = serde_json::to_string(&factors).unwrap_or_default();
-    let _ = conn.execute(
-        "INSERT OR REPLACE INTO friction_scores (conversation_id, effort_score, factors_json)
-         VALUES (?1, ?2, ?3)",
-        params![conversation_id, effort_score, factors_json],
+    crate::log_failure(
+        conn.execute(
+            "INSERT OR REPLACE INTO friction_scores (conversation_id, effort_score, factors_json)
+        VALUES (?1, ?2, ?3)",
+            params![conversation_id, effort_score, factors_json],
+        ),
+        "upsert friction_scores",
     );
 
     Ok(FrictionScore {
@@ -1686,7 +1692,10 @@ pub fn recompute_recent_friction(conn: &Connection, limit: u32) -> Result<(u32, 
                         "{{\"conversation_id\":{id},\"effort_score\":{:.2}}}",
                         score.effort_score
                     );
-                    let _ = record_timeline_event(conn, customer_id, "high_friction", Some(&data));
+                    crate::log_failure(
+                        record_timeline_event(conn, customer_id, "high_friction", Some(&data)),
+                        "record the timeline event",
+                    );
                 }
             }
             high += 1;

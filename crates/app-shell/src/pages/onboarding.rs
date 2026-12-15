@@ -79,7 +79,10 @@ impl OnboardingPage {
 
     pub fn complete(&mut self, db: &DbHandle) {
         db.with_write(|conn| {
-            let _ = spp_core::settings::mark_first_run_done(conn);
+            spp_core::log_failure(
+                spp_core::settings::mark_first_run_done(conn),
+                "mark the first run as done",
+            );
         });
         self.message = Some("Onboarding complete.".into());
         self.reload(db);

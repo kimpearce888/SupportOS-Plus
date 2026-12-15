@@ -105,21 +105,27 @@ pub(crate) fn apply_m043(conn: &Connection) -> Result<()> {
             .ok();
         if let Some(raw) = legacy {
             if let Ok(v) = serde_json::from_str::<Value>(&raw) {
-                let _ = conn.execute(
-                    "INSERT OR IGNORE INTO hs_rate_limit
-                        (id, limit_per_minute, remaining, retry_after_sec, updated_at)
-                     VALUES (1, ?1, ?2, ?3, COALESCE(?4, datetime('now')))",
-                    rusqlite::params![
-                        v["limitPerMinute"].as_i64().unwrap_or(150),
-                        v["remaining"].as_i64(),
-                        v["retryAfterSec"].as_i64(),
-                        v["updatedAt"].as_str(),
-                    ],
+                crate::log_failure(
+                    conn.execute(
+                        "INSERT OR IGNORE INTO hs_rate_limit
+                    (id, limit_per_minute, remaining, retry_after_sec, updated_at)
+                    VALUES (1, ?1, ?2, ?3, COALESCE(?4, datetime('now')))",
+                        rusqlite::params![
+                            v["limitPerMinute"].as_i64().unwrap_or(150),
+                            v["remaining"].as_i64(),
+                            v["retryAfterSec"].as_i64(),
+                            v["updatedAt"].as_str(),
+                        ],
+                    ),
+                    "insert into OR",
                 );
             }
-            let _ = conn.execute(
-                "DELETE FROM application_settings WHERE key = 'hs_rate_limit'",
-                [],
+            crate::log_failure(
+                conn.execute(
+                    "DELETE FROM application_settings WHERE key = 'hs_rate_limit'",
+                    [],
+                ),
+                "delete from application_settings",
             );
         }
     }
@@ -193,13 +199,16 @@ impl RealHelpScoutProvider {
             .swap(true, std::sync::atomic::Ordering::Relaxed)
         {
             let conn = self.conn_lock();
-            let _ = crate::audit::log_event(
-                &conn,
-                "warn",
-                "docs",
-                "Help Center sync is idle: no Docs API key configured. Add one in Settings (Help Scout Profile -> Security & Access -> Docs API).",
-                None,
-                None,
+            crate::log_failure(
+                crate::audit::log_event(
+                    &conn,
+                    "warn",
+                    "docs",
+                    "Help Center sync is idle: no Docs API key configured. Add one in Settings (Help Scout Profile -> Security & Access -> Docs API).",
+                    None,
+                    None,
+                ),
+                "write the audit event",
             );
             tracing::warn!(
                 operation = "docs",
@@ -1831,14 +1840,20 @@ fn ensure_account_row(conn: &Connection) {
         .map(|n| n > 0)
         .unwrap_or(false);
     if !has_account_col {
-        let _ = conn.execute_batch(
-            "ALTER TABLE oauth_tokens ADD COLUMN account TEXT;
-             ALTER TABLE oauth_tokens ADD COLUMN revoked INTEGER DEFAULT 0;
-             UPDATE oauth_tokens SET account = 'default' WHERE account IS NULL;",
+        crate::log_failure(
+            conn.execute_batch(
+                "ALTER TABLE oauth_tokens ADD COLUMN account TEXT;
+            ALTER TABLE oauth_tokens ADD COLUMN revoked INTEGER DEFAULT 0;
+            UPDATE oauth_tokens SET account = 'default' WHERE account IS NULL;",
+            ),
+            "add the account column to oauth_tokens",
         );
     }
-    let _ = conn.execute_batch(
-        "CREATE UNIQUE INDEX IF NOT EXISTS idx_oauth_tokens_account ON oauth_tokens(account);",
+    crate::log_failure(
+        conn.execute_batch(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_oauth_tokens_account ON oauth_tokens(account);",
+        ),
+        "create the idx_oauth_tokens_account index",
     );
 }
 

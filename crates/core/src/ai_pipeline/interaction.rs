@@ -336,7 +336,10 @@ pub(crate) async fn analyze_interaction(
     if exists == 0 {
         return Err(LmStudioError::new("Conversation not found", false));
     }
-    let _ = crate::interaction_signals::record_current_interaction(conn, conversation_local_id);
+    crate::log_failure(
+        crate::interaction_signals::record_current_interaction(conn, conversation_local_id),
+        "record the current interaction",
+    );
     if backend.kind() == "disabled" {
         return Ok(AnalyzeInteractionOutcome { ai_enriched: false });
     }
@@ -489,7 +492,10 @@ pub(crate) async fn analyze_interaction(
             r.usage,
         ),
         Err(e) => {
-            let _ = fail_run(conn, run_id1, &e.message);
+            crate::log_failure(
+                fail_run(conn, run_id1, &e.message),
+                "record the failed AI run",
+            );
             return Ok(AnalyzeInteractionOutcome { ai_enriched: false });
         }
     };
@@ -517,20 +523,23 @@ pub(crate) async fn analyze_interaction(
             None => obs.signals.clone(),
         };
         let merged = crate::interaction_signals::sanitize_signals(merged).signals;
-        let _ = engine::save_current_interaction(
-            conn,
-            conversation_local_id,
-            Some(customer_id),
-            &merged,
-            heuristic
-                .as_ref()
-                .map(|h| &h.message_stats)
-                .unwrap_or(&crate::interaction_signals::MessageStats::default()),
-            obs.customer_goal
-                .as_deref()
-                .or(heuristic.as_ref().and_then(|h| h.customer_goal.as_deref())),
-            "heuristic+ai",
-            Some(PROMPT_VERSIONS_INTERACTION_OBSERVATION),
+        crate::log_failure(
+            engine::save_current_interaction(
+                conn,
+                conversation_local_id,
+                Some(customer_id),
+                &merged,
+                heuristic
+                    .as_ref()
+                    .map(|h| &h.message_stats)
+                    .unwrap_or(&crate::interaction_signals::MessageStats::default()),
+                obs.customer_goal
+                    .as_deref()
+                    .or(heuristic.as_ref().and_then(|h| h.customer_goal.as_deref())),
+                "heuristic+ai",
+                Some(PROMPT_VERSIONS_INTERACTION_OBSERVATION),
+            ),
+            "save current interaction",
         );
         let now = jiff::Timestamp::now()
             .strftime("%Y-%m-%d %H:%M:%S")
@@ -550,8 +559,14 @@ pub(crate) async fn analyze_interaction(
                 observed_at: now.clone(),
             })
             .collect();
-        let _ = engine::insert_observations(conn, &ai_observations);
-        let _ = engine::rebuild_baseline(conn, customer_id);
+        crate::log_failure(
+            engine::insert_observations(conn, &ai_observations),
+            "insert observations",
+        );
+        crate::log_failure(
+            engine::rebuild_baseline(conn, customer_id),
+            "rebuild the interaction baseline",
+        );
     }
 
     let stored = engine::get_latest_current_interaction(conn, conversation_local_id)
@@ -658,7 +673,10 @@ pub(crate) async fn analyze_interaction(
             r.model,
         ),
         Err(e) => {
-            let _ = fail_run(conn, run_id2, &e.message);
+            crate::log_failure(
+                fail_run(conn, run_id2, &e.message),
+                "record the failed AI run",
+            );
             return Ok(AnalyzeInteractionOutcome { ai_enriched: false });
         }
     };
@@ -674,20 +692,26 @@ pub(crate) async fn analyze_interaction(
             )
             .map_err(|e| LmStudioError::new(e.to_string(), true))?;
             let model_arg = (!stage2_model.is_empty()).then_some(stage2_model.as_str());
-            let _ = engine::save_recommendation(
-                conn,
-                conversation_local_id,
-                &rec,
-                Some(PROMPT_VERSIONS_INTERACTION_RECOMMENDATION),
-                model_arg,
+            crate::log_failure(
+                engine::save_recommendation(
+                    conn,
+                    conversation_local_id,
+                    &rec,
+                    Some(PROMPT_VERSIONS_INTERACTION_RECOMMENDATION),
+                    model_arg,
+                ),
+                "save recommendation",
             );
             Ok(AnalyzeInteractionOutcome { ai_enriched: true })
         }
         None => {
-            let _ = fail_run(
-                conn,
-                run_id2,
-                "Interaction recommendation returned an unparseable structure",
+            crate::log_failure(
+                fail_run(
+                    conn,
+                    run_id2,
+                    "Interaction recommendation returned an unparseable structure",
+                ),
+                "record the failed AI run",
             );
             Ok(AnalyzeInteractionOutcome { ai_enriched: false })
         }

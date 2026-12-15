@@ -1439,20 +1439,26 @@ fn spawn_routing_refresh(db: &DbHandle) {
                 });
             if let Err(e) = result {
                 db.with_write(|conn| {
-                    let _ = spp_core::jobs::log_error(
-                        conn,
-                        "operations",
-                        &format!("routing fetch failed: {e}"),
+                    spp_core::log_failure(
+                        spp_core::jobs::log_error(
+                            conn,
+                            "operations",
+                            &format!("routing fetch failed: {e}"),
+                        ),
+                        "log the job error",
                     );
                 });
             }
         });
     if spawned.is_err() {
         log_db.with_write(|conn| {
-            let _ = spp_core::jobs::log_error(
-                conn,
-                "operations",
-                "failed to spawn the routing fetch thread",
+            spp_core::log_failure(
+                spp_core::jobs::log_error(
+                    conn,
+                    "operations",
+                    "failed to spawn the routing fetch thread",
+                ),
+                "log the job error",
             );
         });
     }

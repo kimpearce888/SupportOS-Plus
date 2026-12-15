@@ -227,18 +227,21 @@ impl SyncEngine {
 
             let conn = self.lock();
             set_state(&conn, "LIVE");
-            let _ = update_run(
+            crate::log_failure(
+                update_run(
                 &conn,
                 run_id,
                 RunUpdate {
-                    state: Some("LIVE"),
-                    resources_done: None,
-                    resources_total: None,
-                    records_processed: None,
-                    errors: None,
-                    detail: Some(serde_json::to_value(&result).unwrap_or(Value::Null)),
-                    finished: true,
+                state: Some("LIVE"),
+                resources_done: None,
+                resources_total: None,
+                records_processed: None,
+                errors: None,
+                detail: Some(serde_json::to_value(&result).unwrap_or(Value::Null)),
+                finished: true,
                 },
+                ),
+                "update the sync run",
             );
             Ok(())
         }
@@ -246,20 +249,26 @@ impl SyncEngine {
         if let Err(e) = outcome {
             let conn = self.lock();
             set_state(&conn, "ERROR");
-            let _ = update_run(
-                &conn,
-                run_id,
-                RunUpdate {
-                    state: Some("ERROR"),
-                    resources_done: None,
-                    resources_total: None,
-                    records_processed: None,
-                    errors: None,
-                    detail: Some(json!({ "error": e.to_string() })),
-                    finished: true,
-                },
+            crate::log_failure(
+                update_run(
+                    &conn,
+                    run_id,
+                    RunUpdate {
+                        state: Some("ERROR"),
+                        resources_done: None,
+                        resources_total: None,
+                        records_processed: None,
+                        errors: None,
+                        detail: Some(json!({ "error": e.to_string() })),
+                        finished: true,
+                    },
+                ),
+                "update the sync run",
             );
-            let _ = crate::jobs::log_error(&conn, "sync", &format!("Reconciliation failed: {e}"));
+            crate::log_failure(
+                crate::jobs::log_error(&conn, "sync", &format!("Reconciliation failed: {e}")),
+                "log the job error",
+            );
             result.failed += 1;
         }
         Ok(result)
@@ -617,14 +626,20 @@ impl SyncEngine {
         }
         if processed > 0 {
             let conn = self.lock();
-            let _ = crate::jobs::enqueue_on(&conn, "embeddings", "embed_docs_chunks", "{}", 4, 2);
-            let _ = crate::jobs::enqueue_on(
-                &conn,
-                "embeddings",
-                "embed_conversation_chunks",
-                "{}",
-                4,
-                2,
+            crate::log_failure(
+                crate::jobs::enqueue_on(&conn, "embeddings", "embed_docs_chunks", "{}", 4, 2),
+                "enqueue the job",
+            );
+            crate::log_failure(
+                crate::jobs::enqueue_on(
+                    &conn,
+                    "embeddings",
+                    "embed_conversation_chunks",
+                    "{}",
+                    4,
+                    2,
+                ),
+                "enqueue the job",
             );
         }
         Ok(ResourceSyncResult {
@@ -760,10 +775,13 @@ impl SyncEngine {
                         Ok(()) => processed += 1,
                         Err(e) => {
                             failed += 1;
-                            let _ = crate::jobs::log_error(
-                                &conn,
-                                "sync",
-                                &format!("customer {} failed to upsert: {e}", c.remote_id),
+                            crate::log_failure(
+                                crate::jobs::log_error(
+                                    &conn,
+                                    "sync",
+                                    &format!("customer {} failed to upsert: {e}", c.remote_id),
+                                ),
+                                "log the job error",
                             );
                         }
                     }
@@ -874,10 +892,13 @@ impl SyncEngine {
                         "conversation ingest failed — isolated"
                     );
                     let conn = self.lock();
-                    let _ = crate::jobs::log_error(
-                        &conn,
-                        "sync",
-                        &format!("conversation {} failed to ingest: {e}", c.remote_id),
+                    crate::log_failure(
+                        crate::jobs::log_error(
+                            &conn,
+                            "sync",
+                            &format!("conversation {} failed to ingest: {e}", c.remote_id),
+                        ),
+                        "log the job error",
                     );
                     continue;
                 }
@@ -1006,10 +1027,13 @@ impl SyncEngine {
                 Ok(fetched) => list = fetched,
                 Err(e) => {
                     let conn = self.lock();
-                    let _ = crate::jobs::log_error(
-                        &conn,
-                        "sync",
-                        &format!("Thread fetch failed for conversation {}: {e}", c.remote_id),
+                    crate::log_failure(
+                        crate::jobs::log_error(
+                            &conn,
+                            "sync",
+                            &format!("Thread fetch failed for conversation {}: {e}", c.remote_id),
+                        ),
+                        "log the job error",
                     );
                     list = Vec::new();
                 }
@@ -1064,17 +1088,23 @@ impl SyncEngine {
                 }
             }
             if let Err(e) = crate::search::index_conversation_fts(&conn, local_id) {
-                let _ = crate::jobs::log_error(
-                    &conn,
-                    "sync",
-                    &format!("FTS index failed for conversation {}: {e}", c.remote_id),
+                crate::log_failure(
+                    crate::jobs::log_error(
+                        &conn,
+                        "sync",
+                        &format!("FTS index failed for conversation {}: {e}", c.remote_id),
+                    ),
+                    "log the job error",
                 );
             } else {
-                let _ = conn.execute(
-                    "UPDATE conversation_threads SET fts_indexed = 1
-                      WHERE conversation_id = ?1 AND deleted_at IS NULL
-                        AND body_text IS NOT NULL AND LENGTH(body_text) > 0",
-                    params![local_id],
+                crate::log_failure(
+                    conn.execute(
+                        "UPDATE conversation_threads SET fts_indexed = 1
+                    WHERE conversation_id = ?1 AND deleted_at IS NULL
+                    AND body_text IS NOT NULL AND LENGTH(body_text) > 0",
+                        params![local_id],
+                    ),
+                    "update conversation_threads",
                 );
             }
         }
@@ -1094,21 +1124,27 @@ impl SyncEngine {
                         )
                         .unwrap_or(false);
                     if feature_on && !already_queued {
-                        let _ = crate::jobs::enqueue_on(
-                            &conn,
-                            "embeddings",
-                            "embed_conversation_chunks",
-                            "{}",
-                            4,
-                            2,
+                        crate::log_failure(
+                            crate::jobs::enqueue_on(
+                                &conn,
+                                "embeddings",
+                                "embed_conversation_chunks",
+                                "{}",
+                                4,
+                                2,
+                            ),
+                            "enqueue the job",
                         );
                     }
                 }
                 Err(e) => {
-                    let _ = crate::jobs::log_error(
-                        &conn,
-                        "sync",
-                        &format!("Chunking failed for conversation {}: {e}", c.remote_id),
+                    crate::log_failure(
+                        crate::jobs::log_error(
+                            &conn,
+                            "sync",
+                            &format!("Chunking failed for conversation {}: {e}", c.remote_id),
+                        ),
+                        "log the job error",
                     );
                 }
             }

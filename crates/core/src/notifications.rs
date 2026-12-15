@@ -56,7 +56,10 @@ pub(crate) fn apply_m005(conn: &Connection) -> Result<()> {
             }
         }
     }
-    let _ = conn.execute("UPDATE app_state SET schema_version = 5 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 5 WHERE id = 1", []),
+        "record schema version 5",
+    );
     Ok(())
 }
 

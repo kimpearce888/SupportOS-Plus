@@ -103,15 +103,18 @@ pub(crate) fn recover_interrupted_state(conn: &Connection) -> bool {
         .unwrap_or(false);
     let recovered = if has_runs { "CATCHING_UP" } else { "NEW" };
     set_state(conn, recovered);
-    let _ = crate::audit::log_event(
-        conn,
-        "warn",
-        "sync",
-        &format!(
-            "Recovered interrupted sync state ({state} -> {recovered}) after an unclean shutdown"
+    crate::log_failure(
+        crate::audit::log_event(
+            conn,
+            "warn",
+            "sync",
+            &format!(
+                "Recovered interrupted sync state ({state} -> {recovered}) after an unclean shutdown"
+            ),
+            None,
+            None,
         ),
-        None,
-        None,
+        "write the audit event",
     );
     true
 }
@@ -123,13 +126,16 @@ pub(crate) fn cancel_orphaned_runs(conn: &Connection) -> Result<usize> {
         [],
     )?;
     if n > 0 {
-        let _ = crate::audit::log_event(
-            conn,
-            "info",
-            "sync",
-            &format!("{n} interrupted sync run(s) marked cancelled after an unclean shutdown"),
-            None,
-            None,
+        crate::log_failure(
+            crate::audit::log_event(
+                conn,
+                "info",
+                "sync",
+                &format!("{n} interrupted sync run(s) marked cancelled after an unclean shutdown"),
+                None,
+                None,
+            ),
+            "write the audit event",
         );
     }
     Ok(n)
@@ -148,17 +154,20 @@ pub fn on_provider_kind_transition(
         ("empty", "real") | ("", "real") => {
             let before = get_state(conn);
             set_state(conn, "NEW");
-            let _ = crate::audit::log_event(
-                conn,
-                "warn",
-                "sync",
-                &format!(
-                    "Help Scout credentials activated: sync state reset ({before} → NEW) so the \
-                     full account history is pulled from scratch — an earlier session with no \
-                     credentials may have stamped empty watermarks"
+            crate::log_failure(
+                crate::audit::log_event(
+                    conn,
+                    "warn",
+                    "sync",
+                    &format!(
+                        "Help Scout credentials activated: sync state reset ({before} → NEW) so the \
+                full account history is pulled from scratch — an earlier session with no \
+                credentials may have stamped empty watermarks"
+                    ),
+                    None,
+                    None,
                 ),
-                None,
-                None,
+                "write the audit event",
             );
             tracing::info!(
                 before = %before,
@@ -167,13 +176,16 @@ pub fn on_provider_kind_transition(
             "NEW".to_string()
         }
         (previous, current) => {
-            let _ = crate::audit::log_event(
-                conn,
-                "info",
-                "sync",
-                &format!("provider transition {previous}→{current}"),
-                None,
-                None,
+            crate::log_failure(
+                crate::audit::log_event(
+                    conn,
+                    "info",
+                    "sync",
+                    &format!("provider transition {previous}→{current}"),
+                    None,
+                    None,
+                ),
+                "write the audit event",
             );
             get_state(conn)
         }
@@ -192,11 +204,14 @@ pub fn get_state(conn: &Connection) -> String {
 }
 
 pub fn set_state(conn: &Connection, state: &str) {
-    let _ = conn.execute(
-        "INSERT INTO application_settings (key, value, updated_at)
-         VALUES ('sync_state', ?1, datetime('now'))
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-        params![format!("\"{state}\"")],
+    crate::log_failure(
+        conn.execute(
+            "INSERT INTO application_settings (key, value, updated_at)
+        VALUES ('sync_state', ?1, datetime('now'))
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+            params![format!("\"{state}\"")],
+        ),
+        "upsert application_settings",
     );
 }
 
@@ -259,40 +274,52 @@ pub(crate) fn update_run(conn: &Connection, id: i64, fields: RunUpdate<'_>) -> R
 }
 
 pub fn record_success(conn: &Connection, resource: &str, records_processed: i64) {
-    let _ = conn.execute(
+    crate::log_failure(
+        conn.execute(
         "INSERT INTO sync_checkpoints (resource, last_success_at, records_processed, records_failed, last_error, retry_count, status)
-         VALUES (?1, ?2, ?3, 0, NULL, 0, 'ok')
-         ON CONFLICT(resource) DO UPDATE SET last_success_at = excluded.last_success_at,
-           records_processed = records_processed + excluded.records_processed,
-           last_error = NULL, retry_count = 0, status = 'ok'",
+        VALUES (?1, ?2, ?3, 0, NULL, 0, 'ok')
+        ON CONFLICT(resource) DO UPDATE SET last_success_at = excluded.last_success_at,
+        records_processed = records_processed + excluded.records_processed,
+        last_error = NULL, retry_count = 0, status = 'ok'",
         params![resource, now_iso(), records_processed],
+        ),
+        "upsert sync_checkpoints",
     );
 }
 
 pub(crate) fn record_failure(conn: &Connection, resource: &str, error: &str, records_failed: i64) {
     let clipped: String = cap_chars(error, 500);
-    let _ = conn.execute(
+    crate::log_failure(
+        conn.execute(
         "INSERT INTO sync_checkpoints (resource, records_processed, records_failed, last_error, retry_count, status)
-         VALUES (?1, 0, ?2, ?3, 1, 'error')
-         ON CONFLICT(resource) DO UPDATE SET records_failed = records_failed + excluded.records_failed,
-           last_error = excluded.last_error, retry_count = retry_count + 1, status = 'error'",
+        VALUES (?1, 0, ?2, ?3, 1, 'error')
+        ON CONFLICT(resource) DO UPDATE SET records_failed = records_failed + excluded.records_failed,
+        last_error = excluded.last_error, retry_count = retry_count + 1, status = 'error'",
         params![resource, records_failed, clipped],
+        ),
+        "upsert sync_checkpoints",
     );
-    let _ = crate::audit::log_event(
-        conn,
-        "error",
-        "sync",
-        &format!("Sync resource {resource} failed"),
-        None,
-        Some(&serde_json::json!({ "resource": resource, "error": clipped })),
+    crate::log_failure(
+        crate::audit::log_event(
+            conn,
+            "error",
+            "sync",
+            &format!("Sync resource {resource} failed"),
+            None,
+            Some(&serde_json::json!({ "resource": resource, "error": clipped })),
+        ),
+        "write the audit event",
     );
 }
 
 pub(crate) fn set_checkpoint_running(conn: &Connection, resource: &str, running: bool) {
-    let _ = conn.execute(
-        "INSERT INTO sync_checkpoints (resource, status) VALUES (?1, ?2)
-         ON CONFLICT(resource) DO UPDATE SET status = excluded.status",
-        params![resource, if running { "running" } else { "idle" }],
+    crate::log_failure(
+        conn.execute(
+            "INSERT INTO sync_checkpoints (resource, status) VALUES (?1, ?2)
+        ON CONFLICT(resource) DO UPDATE SET status = excluded.status",
+            params![resource, if running { "running" } else { "idle" }],
+        ),
+        "upsert sync_checkpoints",
     );
 }
 
@@ -343,10 +370,13 @@ pub(crate) fn get_cursor(conn: &Connection, resource: &str) -> Option<String> {
 }
 
 pub(crate) fn set_cursor(conn: &Connection, resource: &str, cursor: Option<&str>) {
-    let _ = conn.execute(
+    crate::log_failure(
+        conn.execute(
         "INSERT INTO sync_cursors (resource, cursor, updated_at) VALUES (?1, ?2, ?3)
-         ON CONFLICT(resource) DO UPDATE SET cursor = excluded.cursor, updated_at = excluded.updated_at",
+        ON CONFLICT(resource) DO UPDATE SET cursor = excluded.cursor, updated_at = excluded.updated_at",
         params![resource, cursor, now_iso()],
+        ),
+        "upsert sync_cursors",
     );
 }
 
@@ -745,7 +775,10 @@ fn upsert_thread(conn: &Connection, conversation_local: i64, t: &HsThread) -> Re
     )?;
     persist_thread_details(conn, t)?;
     if t.kind == "customer" {
-        let _ = crate::interaction_signals::record_current_interaction(conn, conversation_local);
+        crate::log_failure(
+            crate::interaction_signals::record_current_interaction(conn, conversation_local),
+            "record the current interaction",
+        );
     }
     Ok(())
 }
@@ -1107,28 +1140,34 @@ impl SyncEngine {
         let failed = results.iter().filter(|r| r.error.is_some()).count() as i64;
         {
             let conn = self.lock();
-            let _ = update_run(
-                &conn,
-                run_id,
-                RunUpdate {
-                    state: Some(if failed == 0 { "LIVE" } else { "ERROR" }),
-                    resources_done: None,
-                    resources_total: None,
-                    records_processed: Some(processed),
-                    errors: Some(failed),
-                    detail: None,
-                    finished: true,
-                },
-            );
-            let _ = crate::audit::log_event(
-                &conn,
-                if failed == 0 { "info" } else { "warn" },
-                "docs",
-                &format!(
-                    "Help Center sync finished: {processed} articles/collections, {failed} failed"
+            crate::log_failure(
+                update_run(
+                    &conn,
+                    run_id,
+                    RunUpdate {
+                        state: Some(if failed == 0 { "LIVE" } else { "ERROR" }),
+                        resources_done: None,
+                        resources_total: None,
+                        records_processed: Some(processed),
+                        errors: Some(failed),
+                        detail: None,
+                        finished: true,
+                    },
                 ),
-                None,
-                None,
+                "update the sync run",
+            );
+            crate::log_failure(
+                crate::audit::log_event(
+                    &conn,
+                    if failed == 0 { "info" } else { "warn" },
+                    "docs",
+                    &format!(
+                        "Help Center sync finished: {processed} articles/collections, {failed} failed"
+                    ),
+                    None,
+                    None,
+                ),
+                "write the audit event",
             );
         }
         self.emit_sync_completed("docs", processed, failed, trigger);
@@ -1157,18 +1196,21 @@ impl SyncEngine {
             Err(e) => {
                 let conn = self.lock();
                 record_failure(&conn, "docs_reconcile", &e.to_string(), 1);
-                let _ = update_run(
-                    &conn,
-                    run_id,
-                    RunUpdate {
-                        state: Some("ERROR"),
-                        resources_done: None,
-                        resources_total: None,
-                        records_processed: Some(0),
-                        errors: Some(1),
-                        detail: Some(serde_json::Value::String(e.to_string())),
-                        finished: true,
-                    },
+                crate::log_failure(
+                    update_run(
+                        &conn,
+                        run_id,
+                        RunUpdate {
+                            state: Some("ERROR"),
+                            resources_done: None,
+                            resources_total: None,
+                            records_processed: Some(0),
+                            errors: Some(1),
+                            detail: Some(serde_json::Value::String(e.to_string())),
+                            finished: true,
+                        },
+                    ),
+                    "update the sync run",
                 );
                 return Err(e);
             }
@@ -1204,39 +1246,48 @@ impl SyncEngine {
         }
         if processed > 0 {
             let conn = self.lock();
-            let _ = crate::jobs::enqueue_on(&conn, "embeddings", "embed_docs_chunks", "{}", 4, 2);
+            crate::log_failure(
+                crate::jobs::enqueue_on(&conn, "embeddings", "embed_docs_chunks", "{}", 4, 2),
+                "enqueue the job",
+            );
         }
         {
             let conn = self.lock();
             record_success(&conn, "docs_reconcile", processed);
-            let _ = update_run(
+            crate::log_failure(
+                update_run(
                 &conn,
                 run_id,
                 RunUpdate {
-                    state: Some("LIVE"),
-                    resources_done: None,
-                    resources_total: None,
-                    records_processed: Some(processed + removed),
-                    errors: Some(0),
-                    detail: Some(
-                        format!(
-                            "{processed} articles reconciled, {removed} stale article(s) removed"
-                        )
-                        .into(),
-                    ),
-                    finished: true,
-                },
-            );
-            let _ = crate::audit::log_event(
-                &conn,
-                "info",
-                "docs",
-                &format!(
-                    "Help Center reconcile finished: {processed} articles confirmed, \
-                     {removed} stale article(s) removed"
+                state: Some("LIVE"),
+                resources_done: None,
+                resources_total: None,
+                records_processed: Some(processed + removed),
+                errors: Some(0),
+                detail: Some(
+                format!(
+                "{processed} articles reconciled, {removed} stale article(s) removed"
+                )
+                .into(),
                 ),
-                None,
-                None,
+                finished: true,
+                },
+                ),
+                "update the sync run",
+            );
+            crate::log_failure(
+                crate::audit::log_event(
+                    &conn,
+                    "info",
+                    "docs",
+                    &format!(
+                        "Help Center reconcile finished: {processed} articles confirmed, \
+                {removed} stale article(s) removed"
+                    ),
+                    None,
+                    None,
+                ),
+                "write the audit event",
             );
         }
         self.emit_sync_completed("docs", processed + removed, 0, trigger);
@@ -1346,18 +1397,21 @@ impl SyncEngine {
                 {
                     let conn = self.lock();
                     set_checkpoint_running(&conn, resource, true);
-                    let _ = update_run(
+                    crate::log_failure(
+                        update_run(
                         &conn,
                         run_id,
                         RunUpdate {
-                            state: None,
-                            resources_done: Some(results.len() as i64),
-                            resources_total: Some(INITIAL_SYNC_ORDER.len() as i64),
-                            records_processed: None,
-                            errors: None,
-                            detail: None,
-                            finished: false,
+                        state: None,
+                        resources_done: Some(results.len() as i64),
+                        resources_total: Some(INITIAL_SYNC_ORDER.len() as i64),
+                        records_processed: None,
+                        errors: None,
+                        detail: None,
+                        finished: false,
                         },
+                        ),
+                        "update the sync run",
                     );
                 }
                 let r = self.sync_resource(resource, true).await;
@@ -1423,18 +1477,21 @@ impl SyncEngine {
                 results.push(r);
                 {
                     let conn = self.lock();
-                    let _ = update_run(
+                    crate::log_failure(
+                        update_run(
                         &conn,
                         run_id,
                         RunUpdate {
-                            state: None,
-                            resources_done: Some(results.len() as i64),
-                            resources_total: None,
-                            records_processed: Some(processed),
-                            errors: Some(errors),
-                            detail: None,
-                            finished: false,
+                        state: None,
+                        resources_done: Some(results.len() as i64),
+                        resources_total: None,
+                        records_processed: Some(processed),
+                        errors: Some(errors),
+                        detail: None,
+                        finished: false,
                         },
+                        ),
+                        "update the sync run",
                     );
                 }
                 self.emit_progress(
@@ -1459,24 +1516,27 @@ impl SyncEngine {
                     "ERROR"
                 };
                 set_state(&conn, new_state);
-                let _ = update_run(
+                crate::log_failure(
+                    update_run(
                     &conn,
                     run_id,
                     RunUpdate {
-                        state: Some(if cancelled {
-                            "CANCELLED"
-                        } else if failed == 0 {
-                            "LIVE"
-                        } else {
-                            "ERROR"
-                        }),
-                        resources_done: None,
-                        resources_total: None,
-                        records_processed: None,
-                        errors: None,
-                        detail: None,
-                        finished: true,
+                    state: Some(if cancelled {
+                    "CANCELLED"
+                    } else if failed == 0 {
+                    "LIVE"
+                    } else {
+                    "ERROR"
+                    }),
+                    resources_done: None,
+                    resources_total: None,
+                    records_processed: None,
+                    errors: None,
+                    detail: None,
+                    finished: true,
                     },
+                    ),
+                    "update the sync run",
                 );
             }
             let processed: i64 = results.iter().map(|r| r.processed).sum();
@@ -1496,26 +1556,32 @@ impl SyncEngine {
                         )
                         .unwrap_or(false);
                     if !already_queued {
-                        let _ = crate::jobs::enqueue_on(
+                        crate::log_failure(
+                            crate::jobs::enqueue_on(
                             &conn,
                             "sync",
                             "rebuild_search_index",
                             "{}",
                             3,
                             2,
+                            ),
+                            "enqueue the job",
                         );
                     }
                 }
-                let _ = crate::audit::log_event(
+                crate::log_failure(
+                    crate::audit::log_event(
                     &conn,
                     if cancelled || failed > 0 { "warn" } else { "info" },
                     "sync",
                     &format!(
-                        "Initial sync {}: {processed} records processed, {failed} resource(s) failed",
-                        if cancelled { "cancelled partway" } else { "finished" }
+                    "Initial sync {}: {processed} records processed, {failed} resource(s) failed",
+                    if cancelled { "cancelled partway" } else { "finished" }
                     ),
                     None,
                     None,
+                    ),
+                    "write the audit event",
                 );
             }
             self.emit_sync_completed("initial", processed, failed, trigger);
@@ -1526,20 +1592,26 @@ impl SyncEngine {
             self.emit_error("error", "sync", &format!("Initial sync failed: {e}"), None);
             let conn = self.lock();
             set_state(&conn, "ERROR");
-            let _ = update_run(
-                &conn,
-                run_id,
-                RunUpdate {
-                    state: Some("ERROR"),
-                    resources_done: None,
-                    resources_total: None,
-                    records_processed: None,
-                    errors: None,
-                    detail: Some(json!({ "error": e.to_string() })),
-                    finished: true,
-                },
+            crate::log_failure(
+                update_run(
+                    &conn,
+                    run_id,
+                    RunUpdate {
+                        state: Some("ERROR"),
+                        resources_done: None,
+                        resources_total: None,
+                        records_processed: None,
+                        errors: None,
+                        detail: Some(json!({ "error": e.to_string() })),
+                        finished: true,
+                    },
+                ),
+                "update the sync run",
             );
-            let _ = crate::jobs::log_error(&conn, "sync", &format!("Initial sync failed: {e}"));
+            crate::log_failure(
+                crate::jobs::log_error(&conn, "sync", &format!("Initial sync failed: {e}")),
+                "log the job error",
+            );
         }
         Ok(results)
     }
@@ -1634,18 +1706,21 @@ impl SyncEngine {
                 let conn = self.lock();
                 set_state(&conn, if failed == 0 { "LIVE" } else { "CATCHING_UP" });
                 let processed: i64 = results.iter().map(|r| r.processed).sum();
-                let _ = update_run(
+                crate::log_failure(
+                    update_run(
                     &conn,
                     run_id,
                     RunUpdate {
-                        state: Some(if failed == 0 { "LIVE" } else { "CATCHING_UP" }),
-                        resources_done: None,
-                        resources_total: None,
-                        records_processed: Some(processed),
-                        errors: Some(failed),
-                        detail: None,
-                        finished: true,
+                    state: Some(if failed == 0 { "LIVE" } else { "CATCHING_UP" }),
+                    resources_done: None,
+                    resources_total: None,
+                    records_processed: Some(processed),
+                    errors: Some(failed),
+                    detail: None,
+                    finished: true,
                     },
+                    ),
+                    "update the sync run",
                 );
             }
             let processed: i64 = results.iter().map(|r| r.processed).sum();
@@ -1660,22 +1735,28 @@ impl SyncEngine {
                     )
                     .unwrap_or(false);
                 if !already_queued {
-                    let _ = crate::jobs::enqueue_on(
+                    crate::log_failure(
+                        crate::jobs::enqueue_on(
                         &conn,
                         "sync",
                         "rebuild_search_index",
                         "{}",
                         3,
                         2,
+                        ),
+                        "enqueue the job",
                     );
                 }
-                let _ = crate::audit::log_event(
+                crate::log_failure(
+                    crate::audit::log_event(
                     &conn,
                     if failed == 0 { "info" } else { "warn" },
                     "sync",
                     &format!("Incremental sync finished: {processed} records processed, {failed} resource(s) failed"),
                     None,
                     None,
+                    ),
+                    "write the audit event",
                 );
             }
             self.emit_sync_completed("incremental", processed, failed, trigger);
@@ -1691,20 +1772,26 @@ impl SyncEngine {
             );
             let conn = self.lock();
             set_state(&conn, "ERROR");
-            let _ = update_run(
-                &conn,
-                run_id,
-                RunUpdate {
-                    state: Some("ERROR"),
-                    resources_done: None,
-                    resources_total: None,
-                    records_processed: None,
-                    errors: None,
-                    detail: Some(json!({ "error": e.to_string() })),
-                    finished: true,
-                },
+            crate::log_failure(
+                update_run(
+                    &conn,
+                    run_id,
+                    RunUpdate {
+                        state: Some("ERROR"),
+                        resources_done: None,
+                        resources_total: None,
+                        records_processed: None,
+                        errors: None,
+                        detail: Some(json!({ "error": e.to_string() })),
+                        finished: true,
+                    },
+                ),
+                "update the sync run",
             );
-            let _ = crate::jobs::log_error(&conn, "sync", &format!("Incremental sync failed: {e}"));
+            crate::log_failure(
+                crate::jobs::log_error(&conn, "sync", &format!("Incremental sync failed: {e}")),
+                "log the job error",
+            );
         }
         Ok(results)
     }

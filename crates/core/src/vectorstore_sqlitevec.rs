@@ -285,7 +285,7 @@ impl VectorStore for SqliteVecStore {
                     new_dim = dim,
                     "dimension change — rebuilding the vector collection"
                 );
-                let _ = self.drop_collection(name);
+                crate::log_failure(self.drop_collection(name), "drop the vector collection");
                 self.create_vec_table(name, dim)
             }
             None => self.create_vec_table(name, dim),

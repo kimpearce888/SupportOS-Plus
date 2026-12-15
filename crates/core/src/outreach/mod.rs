@@ -197,7 +197,10 @@ pub(crate) fn apply_m031(conn: &Connection) -> Result<()> {
             ON outreach_events(campaign_id);
         {dnc_rebuild_sql}",
     ))?;
-    let _ = conn.execute("UPDATE app_state SET schema_version = 31 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 31 WHERE id = 1", []),
+        "record schema version 31",
+    );
     Ok(())
 }
 
@@ -278,17 +281,23 @@ fn log_event(
     event: &str,
     detail: Option<&str>,
 ) {
-    let _ = conn.execute(
-        "INSERT INTO outreach_events (campaign_id, recipient_id, event, detail)
-         VALUES (?1, ?2, ?3, ?4)",
-        rusqlite::params![campaign_id, recipient_id, event, detail],
+    crate::log_failure(
+        conn.execute(
+            "INSERT INTO outreach_events (campaign_id, recipient_id, event, detail)
+        VALUES (?1, ?2, ?3, ?4)",
+            rusqlite::params![campaign_id, recipient_id, event, detail],
+        ),
+        "insert into outreach_events",
     );
 }
 
 fn update_status(conn: &Connection, id: i64, status: &str) {
-    let _ = conn.execute(
-        "UPDATE outreach_campaigns SET status = ?1, updated_at = datetime('now') WHERE id = ?2",
-        rusqlite::params![status, id],
+    crate::log_failure(
+        conn.execute(
+            "UPDATE outreach_campaigns SET status = ?1, updated_at = datetime('now') WHERE id = ?2",
+            rusqlite::params![status, id],
+        ),
+        "update outreach_campaigns",
     );
 }
 fn personalization_context(
@@ -539,9 +548,12 @@ pub fn campaign_queue(conn: &Connection, campaign_id: i64) -> serde_json::Value 
     let ready = validation["counts"]["ready"].as_i64().unwrap_or(0);
     let recipients = validation["counts"]["recipients"].as_i64().unwrap_or(0);
     update_status(conn, campaign_id, "queued");
-    let _ = conn.execute(
-        "UPDATE outreach_campaigns SET queued_at = datetime('now') WHERE id = ?1",
-        [campaign_id],
+    crate::log_failure(
+        conn.execute(
+            "UPDATE outreach_campaigns SET queued_at = datetime('now') WHERE id = ?1",
+            [campaign_id],
+        ),
+        "update outreach_campaigns",
     );
     log_event(
         conn,
@@ -550,13 +562,16 @@ pub fn campaign_queue(conn: &Connection, campaign_id: i64) -> serde_json::Value 
         "campaign_queued",
         Some(&format!("{ready} ready of {recipients}")),
     );
-    let _ = crate::jobs::enqueue_on(
-        conn,
-        "outreach",
-        "outreach_send_batch",
-        &serde_json::json!({ "campaignId": campaign_id }).to_string(),
-        1,
-        3,
+    crate::log_failure(
+        crate::jobs::enqueue_on(
+            conn,
+            "outreach",
+            "outreach_send_batch",
+            &serde_json::json!({ "campaignId": campaign_id }).to_string(),
+            1,
+            3,
+        ),
+        "enqueue the job",
     );
     serde_json::json!({ "ok": true, "message": format!("Campaign queued: {ready} conversations will be created (one per customer).") })
 }
@@ -582,13 +597,16 @@ pub fn campaign_resume(conn: &Connection, campaign_id: i64) -> serde_json::Value
     }
     update_status(conn, campaign_id, "queued");
     log_event(conn, campaign_id, None, "campaign_resumed", None);
-    let _ = crate::jobs::enqueue_on(
-        conn,
-        "outreach",
-        "outreach_send_batch",
-        &serde_json::json!({ "campaignId": campaign_id }).to_string(),
-        1,
-        3,
+    crate::log_failure(
+        crate::jobs::enqueue_on(
+            conn,
+            "outreach",
+            "outreach_send_batch",
+            &serde_json::json!({ "campaignId": campaign_id }).to_string(),
+            1,
+            3,
+        ),
+        "enqueue the job",
     );
     serde_json::json!({ "ok": true, "message": "Campaign resumed." })
 }
@@ -637,13 +655,16 @@ pub fn campaign_retry_failed(conn: &Connection, campaign_id: i64) -> serde_json:
                 "{reset} recipients re-queued (attempt budget reset)"
             )),
         );
-        let _ = crate::jobs::enqueue_on(
-            conn,
-            "outreach",
-            "outreach_send_batch",
-            &serde_json::json!({ "campaignId": campaign_id }).to_string(),
-            1,
-            3,
+        crate::log_failure(
+            crate::jobs::enqueue_on(
+                conn,
+                "outreach",
+                "outreach_send_batch",
+                &serde_json::json!({ "campaignId": campaign_id }).to_string(),
+                1,
+                3,
+            ),
+            "enqueue the job",
         );
     }
     serde_json::json!({ "ok": true, "message": if reset > 0 {
@@ -679,11 +700,14 @@ fn reconcile_recipient_states(conn: &Connection, campaign_id: i64) -> (i64, i64,
     let mut still_unknown = 0i64;
     for (rid, customer_remote, email, subject) in unknowns {
         let Some(customer_remote) = customer_remote else {
-            let _ = conn.execute(
-                "UPDATE outreach_recipients SET state = 'failed',
-                     last_error = 'Unknown outcome and no customer id to reconcile against'
-                   WHERE id = ?1",
-                [rid],
+            crate::log_failure(
+                conn.execute(
+                    "UPDATE outreach_recipients SET state = 'failed',
+                last_error = 'Unknown outcome and no customer id to reconcile against'
+                WHERE id = ?1",
+                    [rid],
+                ),
+                "update outreach_recipients",
             );
             continue;
         };
@@ -706,11 +730,14 @@ fn reconcile_recipient_states(conn: &Connection, campaign_id: i64) -> (i64, i64,
             .unwrap_or(0);
         match match_conv {
             Some((remote, number)) => {
-                let _ = conn.execute(
+                crate::log_failure(
+                    conn.execute(
                     "UPDATE outreach_recipients SET state = 'sent', hs_conversation_remote_id = ?1,
-                         hs_conversation_number = ?2, sent_at = datetime('now')
-                       WHERE id = ?3",
+                    hs_conversation_number = ?2, sent_at = datetime('now')
+                    WHERE id = ?3",
                     rusqlite::params![remote, number, rid],
+                    ),
+                    "update outreach_recipients",
                 );
                 log_event(
                     conn,
@@ -722,12 +749,15 @@ fn reconcile_recipient_states(conn: &Connection, campaign_id: i64) -> (i64, i64,
                 resolved_sent += 1;
             }
             None if attempts < MAX_ATTEMPTS => {
-                let _ = conn.execute(
-                    "UPDATE outreach_recipients SET state = 'queued',
-                         last_error = 'Reconciled: not delivered, safe to retry',
-                         updated_at = datetime('now')
-                       WHERE id = ?1",
-                    [rid],
+                crate::log_failure(
+                    conn.execute(
+                        "UPDATE outreach_recipients SET state = 'queued',
+                    last_error = 'Reconciled: not delivered, safe to retry',
+                    updated_at = datetime('now')
+                    WHERE id = ?1",
+                        [rid],
+                    ),
+                    "update outreach_recipients",
                 );
                 log_event(
                     conn,
@@ -739,12 +769,15 @@ fn reconcile_recipient_states(conn: &Connection, campaign_id: i64) -> (i64, i64,
                 returned += 1;
             }
             None => {
-                let _ = conn.execute(
-                    "UPDATE outreach_recipients SET state = 'failed',
-                         last_error = 'Reconciled: not delivered and attempts exhausted',
-                         updated_at = datetime('now')
-                       WHERE id = ?1",
-                    [rid],
+                crate::log_failure(
+                    conn.execute(
+                        "UPDATE outreach_recipients SET state = 'failed',
+                    last_error = 'Reconciled: not delivered and attempts exhausted',
+                    updated_at = datetime('now')
+                    WHERE id = ?1",
+                        [rid],
+                    ),
+                    "update outreach_recipients",
                 );
                 log_event(
                     conn,
@@ -797,14 +830,17 @@ fn reconcile_recipient_states(conn: &Connection, campaign_id: i64) -> (i64, i64,
         };
         match match_conv {
             Some((remote, number)) => {
-                let _ = conn.execute(
-                    "UPDATE outreach_recipients SET state = 'sent',
-                         hs_conversation_remote_id = ?1, hs_conversation_number = ?2,
-                         sent_at = datetime('now'),
-                         last_error = 'Recovered: crashed send had landed (mirror match)',
-                         updated_at = datetime('now')
-                       WHERE id = ?3",
-                    rusqlite::params![remote, number, rid],
+                crate::log_failure(
+                    conn.execute(
+                        "UPDATE outreach_recipients SET state = 'sent',
+                    hs_conversation_remote_id = ?1, hs_conversation_number = ?2,
+                    sent_at = datetime('now'),
+                    last_error = 'Recovered: crashed send had landed (mirror match)',
+                    updated_at = datetime('now')
+                    WHERE id = ?3",
+                        rusqlite::params![remote, number, rid],
+                    ),
+                    "update outreach_recipients",
                 );
                 log_event(
                     conn,
@@ -816,12 +852,15 @@ fn reconcile_recipient_states(conn: &Connection, campaign_id: i64) -> (i64, i64,
                 stale_resolved_sent += 1;
             }
             None => {
-                let _ = conn.execute(
-                    "UPDATE outreach_recipients SET state = 'queued',
-                         last_error = 'Requeued: stale sending state (reconcile; no platform match)',
-                         updated_at = datetime('now')
-                       WHERE id = ?1",
-                    [rid],
+                crate::log_failure(
+                    conn.execute(
+                        "UPDATE outreach_recipients SET state = 'queued',
+                    last_error = 'Requeued: stale sending state (reconcile; no platform match)',
+                    updated_at = datetime('now')
+                    WHERE id = ?1",
+                        [rid],
+                    ),
+                    "update outreach_recipients",
                 );
                 stale_requeued += 1;
             }
@@ -936,7 +975,10 @@ pub fn campaign_report(conn: &Connection, campaign_id: i64) -> serde_json::Value
             "note": "Campaign not found."
         });
     }
-    let _ = refresh_replies(conn, campaign_id);
+    crate::log_failure(
+        refresh_replies(conn, campaign_id),
+        "refresh the campaign replies",
+    );
     let Some(c) = get_outreach_campaign(conn, campaign_id).ok().flatten() else {
         return campaign_report_not_found();
     };

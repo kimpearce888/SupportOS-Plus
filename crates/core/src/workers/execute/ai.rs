@@ -145,23 +145,29 @@ impl WorkerManager {
         if matches!(job, AiJob::Analyze) {
             let conn = self.lock();
             if crate::ai_hub::ai_feature_enabled(&conn, "attributes") {
-                let _ = jobs::enqueue_on(
-                    &conn,
-                    "ai",
-                    "extract_attributes",
-                    &format!("{{\"conversationId\":{conv_id}}}"),
-                    3,
-                    2,
+                crate::log_failure(
+                    jobs::enqueue_on(
+                        &conn,
+                        "ai",
+                        "extract_attributes",
+                        &format!("{{\"conversationId\":{conv_id}}}"),
+                        3,
+                        2,
+                    ),
+                    "enqueue the job",
                 );
             }
             if crate::ai_hub::ai_feature_enabled(&conn, "memory_extraction") {
-                let _ = jobs::enqueue_on(
-                    &conn,
-                    "ai",
-                    "extract_memories",
-                    &format!("{{\"conversationId\":{conv_id}}}"),
-                    3,
-                    2,
+                crate::log_failure(
+                    jobs::enqueue_on(
+                        &conn,
+                        "ai",
+                        "extract_memories",
+                        &format!("{{\"conversationId\":{conv_id}}}"),
+                        3,
+                        2,
+                    ),
+                    "enqueue the job",
                 );
             }
         }
@@ -183,16 +189,19 @@ impl WorkerManager {
                 engine.sync_single_conversation(remote_id).await?;
             }
             let conn = self.lock();
-            let _ = crate::jobs::audit(
-                &conn,
-                "ai",
-                "note_added",
-                crate::sync_engine::conversation_local_id(&conn, remote_id),
-                None,
-                None,
-                None,
-                None,
-                true,
+            crate::log_failure(
+                crate::jobs::audit(
+                    &conn,
+                    "ai",
+                    "note_added",
+                    crate::sync_engine::conversation_local_id(&conn, remote_id),
+                    None,
+                    None,
+                    None,
+                    None,
+                    true,
+                ),
+                "write the audit entry",
             );
             self.emit_conversation_updated_for_remote(remote_id);
         }
@@ -494,17 +503,20 @@ impl WorkerManager {
                         .ok();
                         if let Some(run_id) = run_id {
                             let usage = *usage_slot.lock().unwrap_or_else(|p| p.into_inner());
-                            let _ = crate::ai_pipeline::complete_run_with_usage(
+                            crate::log_failure(
+                                crate::ai_pipeline::complete_run_with_usage(
                                 &conn,
                                 run_id,
                                 &serde_json::json!({
-                                    "output": value.get("translated_text").cloned().unwrap_or_default(),
-                                    "cached": false,
-                                    "target_lang": target,
+                                "output": value.get("translated_text").cloned().unwrap_or_default(),
+                                "cached": false,
+                                "target_lang": target,
                                 }),
                                 started.elapsed().as_millis() as u64,
                                 usage.as_ref(),
                                 backend.endpoint_id(),
+                                ),
+                                "complete the AI run",
                             );
                         }
                     }
@@ -582,7 +594,10 @@ impl WorkerManager {
         .map_err(|e| Error::Other(e.to_string().into()))??;
         if let Err(reason) = review {
             let conn = self.lock();
-            let _ = jobs::log_error(&conn, "workers", &format!("review_draft: {reason}"));
+            crate::log_failure(
+                jobs::log_error(&conn, "workers", &format!("review_draft: {reason}")),
+                "log the job error",
+            );
             return Ok(());
         }
         if let Some(remote) = self.remote_id_for_local(conv_id) {
@@ -762,10 +777,13 @@ impl WorkerManager {
             Ok(Err(e)) => {
                 let conn = self.lock();
                 jobs::fail(&conn, job_id, &e.message, e.retryable)?;
-                let _ = jobs::log_error(
-                    &conn,
-                    "workers",
-                    &format!("copilot_chat failed: {}", e.message),
+                crate::log_failure(
+                    jobs::log_error(
+                        &conn,
+                        "workers",
+                        &format!("copilot_chat failed: {}", e.message),
+                    ),
+                    "log the job error",
                 );
                 Ok(())
             }

@@ -101,7 +101,10 @@ pub fn build_boot_services(db: &DbHandle, bus: &EventBus) -> BootServices {
             previous_kind.as_deref(),
             current_kind,
         );
-        let _ = spp_core::settings::set_string(&conn, "provider_kind", current_kind);
+        spp_core::log_failure(
+            spp_core::settings::set_string(&conn, "provider_kind", current_kind),
+            "save the setting",
+        );
     }
     let provider: Arc<dyn spp_core::helpscout::HelpScoutProvider> = handle.clone();
     let engine = Arc::new(SyncEngine::new(db.clone(), provider.clone()).with_bus(bus.clone()));

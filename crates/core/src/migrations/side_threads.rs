@@ -35,6 +35,9 @@ pub(crate) fn apply_m006(conn: &Connection) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_side_thread_mentions_user
             ON side_thread_mentions (user_local_id, created_at);",
     )?;
-    let _ = conn.execute("UPDATE app_state SET schema_version = 6 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 6 WHERE id = 1", []),
+        "record schema version 6",
+    );
     Ok(())
 }

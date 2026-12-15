@@ -172,20 +172,26 @@ async fn run_case(
                 }
             }
             if analysis.is_some() && non_empty > 0 {
-                let _ = complete_run_with_usage(
-                    conn,
-                    run_id,
-                    &json!({ "case": case.name, "category": case.category }),
-                    res.latency_ms,
-                    res.usage.as_ref(),
-                    backend.endpoint_id(),
+                crate::log_failure(
+                    complete_run_with_usage(
+                        conn,
+                        run_id,
+                        &json!({ "case": case.name, "category": case.category }),
+                        res.latency_ms,
+                        res.usage.as_ref(),
+                        backend.endpoint_id(),
+                    ),
+                    "complete the AI run",
                 );
                 Ok((res.latency_ms, fields))
             } else {
-                let _ = fail_run(
-                    conn,
-                    run_id,
-                    "The model did not return a parseable analysis with a non-empty core field.",
+                crate::log_failure(
+                    fail_run(
+                        conn,
+                        run_id,
+                        "The model did not return a parseable analysis with a non-empty core field.",
+                    ),
+                    "record the failed AI run",
                 );
                 Err((
                     "The model did not return a parseable analysis with a non-empty core field."
@@ -195,7 +201,10 @@ async fn run_case(
             }
         }
         Err(e) => {
-            let _ = fail_run(conn, run_id, &e.to_string());
+            crate::log_failure(
+                fail_run(conn, run_id, &e.to_string()),
+                "record the failed AI run",
+            );
             Err((e.to_string(), None))
         }
     }

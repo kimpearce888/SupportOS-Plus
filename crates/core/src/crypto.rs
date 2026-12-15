@@ -40,7 +40,10 @@ pub(crate) fn restrict_permissions(path: &std::path::Path) {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;
-        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+        crate::log_failure(
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)),
+            "set the file permissions",
+        );
     }
     #[cfg(not(unix))]
     {

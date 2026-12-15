@@ -26,12 +26,18 @@ pub(crate) fn apply_m038(conn: &Connection) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_connector_rows_connector
             ON connector_rows (connector_id);",
     )?;
-    let _ = add_column_if_missing(conn, "connectors", "auth", "TEXT NOT NULL DEFAULT '{}'");
-    let _ = add_column_if_missing(
-        conn,
-        "connectors",
-        "refresh_method",
-        "TEXT NOT NULL DEFAULT 'manual'",
+    crate::log_failure(
+        add_column_if_missing(conn, "connectors", "auth", "TEXT NOT NULL DEFAULT '{}'"),
+        "add the missing column",
+    );
+    crate::log_failure(
+        add_column_if_missing(
+            conn,
+            "connectors",
+            "refresh_method",
+            "TEXT NOT NULL DEFAULT 'manual'",
+        ),
+        "add the missing column",
     );
     add_column_if_missing(
         conn,
@@ -58,13 +64,19 @@ pub(crate) fn apply_m038(conn: &Connection) -> Result<()> {
         "TEXT NOT NULL DEFAULT 'never'",
     )?;
     add_column_if_missing(conn, "connectors", "updated_at", "TEXT")?;
-    let _ = add_column_if_missing(
-        conn,
-        "connectors",
-        "provenance",
-        "TEXT NOT NULL DEFAULT 'local_ui'",
+    crate::log_failure(
+        add_column_if_missing(
+            conn,
+            "connectors",
+            "provenance",
+            "TEXT NOT NULL DEFAULT 'local_ui'",
+        ),
+        "add the missing column",
     );
-    let _ = conn.execute("UPDATE app_state SET schema_version = 38 WHERE id = 1", []);
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 38 WHERE id = 1", []),
+        "record schema version 38",
+    );
     Ok(())
 }
 
