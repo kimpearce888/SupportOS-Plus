@@ -40,9 +40,11 @@ below still apply at every session start.
 Session 1 found the clone AND `~/.cargo` wiped. Full recovery:
 
 ```bash
-# 1. re-clone (credentials are persistent, owner-approved):
-TOKEN=$(rg '^GITHUB_TOKEN=' /home/z/my-project/tool-results/github-credentials.txt | cut -d= -f2)
-git clone https://kimpearce888:${TOKEN}@github.com/kimpearce888/SupportOS-Plus.git /home/z/SupportOS-Plus
+# 1. re-clone. Never put a token into the URL: git stores the remote address in
+#    .git/config. Sign in once instead; the credential helper keeps the token in the
+#    operating-system key store.
+gh auth login                      # or: git config --global credential.helper libsecret
+git clone https://github.com/kimpearce888/SupportOS-Plus.git /home/z/SupportOS-Plus
 cd /home/z/SupportOS-Plus
 
 # 2. git identity (fresh sandboxes default to the wrong one):
@@ -103,8 +105,8 @@ cargo run --locked -p supportos-plus-xtask -- strip-comments --check crates/cata
 ## 5. CI monitor (GitHub API)
 
 ```bash
-TOKEN=$(rg '^GITHUB_TOKEN=' /home/z/my-project/tool-results/github-credentials.txt | cut -d= -f2)
-curl -s -m 30 -H "Authorization: token $TOKEN" \
+# reads the token from the gh key store; nothing is written to disk or printed
+curl -s -m 30 -H "Authorization: Bearer $(gh auth token)" \
   "https://api.github.com/repos/kimpearce888/SupportOS-Plus/actions/runs?per_page=3" \
 | python3 -c "
 import json,sys
