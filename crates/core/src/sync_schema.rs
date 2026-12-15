@@ -12,6 +12,27 @@ pub(crate) fn apply_m029(conn: &Connection) -> Result<()> {
 }
 
 fn apply_inner(conn: &Connection) -> Result<()> {
+    rebuild_sync_runs_table(conn)?;
+    add_application_settings_updated_at(conn)?;
+    rebuild_sync_checkpoints_table(conn)?;
+    ensure_jobs_table(conn)?;
+    create_outbound_and_audit_tables(conn)?;
+    add_thread_remote_id_index(conn)?;
+    add_issue_cluster_trend_column(conn)?;
+    create_account_tables(conn)?;
+    create_inbox_field_tables(conn)?;
+    create_property_definition_tables(conn)?;
+    create_organization_table(conn)?;
+    create_saved_reply_table(conn)?;
+    create_workflow_table(conn)?;
+    create_user_status_table(conn)?;
+    create_webhook_config_table(conn)?;
+    create_docs_tables(conn)?;
+    create_ratings_table(conn)?;
+    Ok(())
+}
+
+fn rebuild_sync_runs_table(conn: &Connection) -> Result<()> {
     if !column_exists(conn, "sync_runs", "kind")? {
         conn.execute_batch(
             "ALTER TABLE sync_runs RENAME TO sync_runs_legacy_m029;
@@ -36,7 +57,10 @@ fn apply_inner(conn: &Connection) -> Result<()> {
              DROP TABLE sync_runs_legacy_m029;",
         )?;
     }
+    Ok(())
+}
 
+fn add_application_settings_updated_at(conn: &Connection) -> Result<()> {
     if table_exists(conn, "application_settings")?
         && !column_exists(conn, "application_settings", "updated_at")?
     {
@@ -45,7 +69,10 @@ fn apply_inner(conn: &Connection) -> Result<()> {
              UPDATE application_settings SET updated_at = datetime('now') WHERE updated_at IS NULL;",
         )?;
     }
+    Ok(())
+}
 
+fn rebuild_sync_checkpoints_table(conn: &Connection) -> Result<()> {
     if !column_exists(conn, "sync_checkpoints", "last_success_at")? {
         conn.execute_batch(
             "ALTER TABLE sync_checkpoints RENAME TO sync_checkpoints_legacy_m029;
@@ -66,7 +93,10 @@ fn apply_inner(conn: &Connection) -> Result<()> {
              DROP TABLE sync_checkpoints_legacy_m029;",
         )?;
     }
+    Ok(())
+}
 
+fn ensure_jobs_table(conn: &Connection) -> Result<()> {
     if !table_exists(conn, "jobs")? {
         conn.execute_batch(
             "CREATE TABLE jobs (
@@ -131,7 +161,10 @@ fn apply_inner(conn: &Connection) -> Result<()> {
              DROP TABLE jobs_legacy_m029;",
         )?;
     }
+    Ok(())
+}
 
+fn create_outbound_and_audit_tables(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS outbound_jobs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -189,7 +222,10 @@ fn apply_inner(conn: &Connection) -> Result<()> {
             context TEXT
         );",
     )?;
+    Ok(())
+}
 
+fn add_thread_remote_id_index(conn: &Connection) -> Result<()> {
     if table_exists(conn, "conversation_threads")?
         && !column_exists(conn, "conversation_threads", "remote_id")?
     {
@@ -199,13 +235,19 @@ fn apply_inner(conn: &Connection) -> Result<()> {
                  ON conversation_threads (remote_id);",
         )?;
     }
+    Ok(())
+}
 
+fn add_issue_cluster_trend_column(conn: &Connection) -> Result<()> {
     if table_exists(conn, "issue_clusters")? && !column_exists(conn, "issue_clusters", "trend")? {
         conn.execute_batch(
             "ALTER TABLE issue_clusters ADD COLUMN trend TEXT NOT NULL DEFAULT 'stable';",
         )?;
     }
+    Ok(())
+}
 
+fn create_account_tables(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS accounts (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -232,9 +274,14 @@ fn apply_inner(conn: &Connection) -> Result<()> {
             last_synced_at TEXT,
             deleted_at TEXT
         );
-        CREATE INDEX IF NOT EXISTS idx_folders_mailbox ON folders(mailbox_id);
+        CREATE INDEX IF NOT EXISTS idx_folders_mailbox ON folders(mailbox_id);",
+    )?;
+    Ok(())
+}
 
-        CREATE TABLE IF NOT EXISTS inbox_fields (
+fn create_inbox_field_tables(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS inbox_fields (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             remote_id INTEGER UNIQUE NOT NULL,
             mailbox_id INTEGER NOT NULL REFERENCES mailboxes(id) ON DELETE CASCADE,
@@ -255,9 +302,14 @@ fn apply_inner(conn: &Connection) -> Result<()> {
             field_id INTEGER NOT NULL REFERENCES inbox_fields(id) ON DELETE CASCADE,
             label TEXT,
             sort_order INTEGER DEFAULT 0
-        );
+        );",
+    )?;
+    Ok(())
+}
 
-        CREATE TABLE IF NOT EXISTS customer_property_definitions (
+fn create_property_definition_tables(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS customer_property_definitions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             remote_id INTEGER UNIQUE NOT NULL,
             name TEXT NOT NULL,
@@ -279,9 +331,14 @@ fn apply_inner(conn: &Connection) -> Result<()> {
             raw_json TEXT,
             last_synced_at TEXT,
             deleted_at TEXT
-        );
+        );",
+    )?;
+    Ok(())
+}
 
-        CREATE TABLE IF NOT EXISTS organizations (
+fn create_organization_table(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS organizations (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             remote_id INTEGER UNIQUE NOT NULL,
             name TEXT NOT NULL,
@@ -296,9 +353,14 @@ fn apply_inner(conn: &Connection) -> Result<()> {
             local_updated_at TEXT NOT NULL DEFAULT (datetime('now')),
             deleted_at TEXT
         );
-        CREATE INDEX IF NOT EXISTS idx_organizations_name ON organizations(name);
+        CREATE INDEX IF NOT EXISTS idx_organizations_name ON organizations(name);",
+    )?;
+    Ok(())
+}
 
-        CREATE TABLE IF NOT EXISTS saved_replies (
+fn create_saved_reply_table(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS saved_replies (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             remote_id INTEGER UNIQUE,
             mailbox_local_id INTEGER REFERENCES mailboxes(id),
@@ -309,9 +371,14 @@ fn apply_inner(conn: &Connection) -> Result<()> {
             raw_json TEXT,
             last_synced_at TEXT,
             deleted_at TEXT
-        );
+        );",
+    )?;
+    Ok(())
+}
 
-        CREATE TABLE IF NOT EXISTS workflows (
+fn create_workflow_table(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS workflows (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             remote_id INTEGER UNIQUE,
             mailbox_local_id INTEGER REFERENCES mailboxes(id),
@@ -323,9 +390,14 @@ fn apply_inner(conn: &Connection) -> Result<()> {
             remote_updated_at TEXT,
             last_synced_at TEXT,
             deleted_at TEXT
-        );
+        );",
+    )?;
+    Ok(())
+}
 
-        CREATE TABLE IF NOT EXISTS user_statuses (
+fn create_user_status_table(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS user_statuses (
             user_local_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
             email_status TEXT,
             email_updated_at TEXT,
@@ -333,9 +405,14 @@ fn apply_inner(conn: &Connection) -> Result<()> {
             mailbox_statuses TEXT,
             raw_json TEXT,
             last_synced_at TEXT
-        );
+        );",
+    )?;
+    Ok(())
+}
 
-        CREATE TABLE IF NOT EXISTS webhook_configs (
+fn create_webhook_config_table(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS webhook_configs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             remote_id INTEGER UNIQUE,
             url TEXT,
@@ -343,9 +420,14 @@ fn apply_inner(conn: &Connection) -> Result<()> {
             status TEXT,
             raw_json TEXT,
             last_synced_at TEXT
-        );
+        );",
+    )?;
+    Ok(())
+}
 
-        CREATE TABLE IF NOT EXISTS docs_collections (
+fn create_docs_tables(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS docs_collections (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             remote_id INTEGER UNIQUE,
             slug TEXT,
@@ -387,9 +469,14 @@ fn apply_inner(conn: &Connection) -> Result<()> {
             last_synced_at TEXT,
             deleted_at TEXT
         );
-        CREATE INDEX IF NOT EXISTS idx_docs_collection ON docs(collection_local_id);
+        CREATE INDEX IF NOT EXISTS idx_docs_collection ON docs(collection_local_id);",
+    )?;
+    Ok(())
+}
 
-        CREATE TABLE IF NOT EXISTS ratings (
+fn create_ratings_table(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS ratings (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             remote_id INTEGER UNIQUE,
             conversation_id INTEGER REFERENCES conversations(id) ON DELETE CASCADE,
@@ -404,7 +491,6 @@ fn apply_inner(conn: &Connection) -> Result<()> {
         );
         CREATE INDEX IF NOT EXISTS idx_ratings_conversation ON ratings(conversation_id);",
     )?;
-
     Ok(())
 }
 

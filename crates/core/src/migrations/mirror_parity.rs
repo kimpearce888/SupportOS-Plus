@@ -707,12 +707,26 @@ pub(crate) fn apply_m046(conn: &Connection) -> Result<()> {
 
 pub(crate) fn apply_m047(conn: &Connection) -> Result<()> {
     if crate::sync_schema::column_exists(conn, "conversations", "mailbox_id")? {
-        rebuild_table(
-            conn,
-            "conversations",
-            &Rebuild {
-                new_name: "conversations",
-                new_ddl: "(
+        rebuild_table(conn, "conversations", &conversations_rebuild())?;
+    }
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 47 WHERE id = 1", []),
+        "record schema version 47",
+    );
+    Ok(())
+}
+
+fn conversations_rebuild() -> Rebuild<'static> {
+    Rebuild {
+        new_name: "conversations",
+        new_ddl: conversations_rebuild_ddl(),
+        copy_sql: conversations_rebuild_copy_sql(),
+        replacement_indexes: conversations_rebuild_indexes(),
+    }
+}
+
+fn conversations_rebuild_ddl() -> &'static str {
+    "(
                     id                          INTEGER PRIMARY KEY AUTOINCREMENT,
                     remote_id                   INTEGER UNIQUE NOT NULL,
                     number                      INTEGER UNIQUE,
@@ -765,8 +779,11 @@ pub(crate) fn apply_m047(conn: &Connection) -> Result<()> {
                     updated_at                  TEXT,
                     response_state              TEXT NOT NULL DEFAULT 'needs_first_response',
                     supportos_state             TEXT
-                )",
-                copy_sql: "INSERT INTO \"conversations__rebuild\"
+                )"
+}
+
+fn conversations_rebuild_copy_sql() -> &'static str {
+    "INSERT INTO \"conversations__rebuild\"
                                (id, remote_id, number, subject, preview, status,
                                 state, type, mailbox_local_id, folder_local_id,
                                 customer_local_id, assignee_local_id,
@@ -829,27 +846,22 @@ pub(crate) fn apply_m047(conn: &Connection) -> Result<()> {
                                        THEN c.supportos_state_id END,
                                   c.priority, c.created_at, c.updated_at,
                                   c.response_state, c.supportos_state
-                             FROM conversations c",
-                replacement_indexes: &[
-                    "CREATE INDEX idx_conversations_mailbox
-                         ON conversations (mailbox_local_id, status)",
-                    "CREATE INDEX idx_conversations_assignee
-                         ON conversations (assignee_local_id, status)",
-                    "CREATE INDEX idx_conversations_customer
-                         ON conversations (customer_local_id)",
-                    "CREATE INDEX idx_conversations_customer_status
-                         ON conversations (customer_local_id, status)",
-                    "CREATE INDEX idx_conversations_customer_created
-                         ON conversations (customer_local_id, remote_created_at DESC)",
-                ],
-            },
-        )?;
-    }
-    crate::log_failure(
-        conn.execute("UPDATE app_state SET schema_version = 47 WHERE id = 1", []),
-        "record schema version 47",
-    );
-    Ok(())
+                             FROM conversations c"
+}
+
+fn conversations_rebuild_indexes() -> &'static [&'static str] {
+    &[
+        "CREATE INDEX idx_conversations_mailbox
+             ON conversations (mailbox_local_id, status)",
+        "CREATE INDEX idx_conversations_assignee
+             ON conversations (assignee_local_id, status)",
+        "CREATE INDEX idx_conversations_customer
+             ON conversations (customer_local_id)",
+        "CREATE INDEX idx_conversations_customer_status
+             ON conversations (customer_local_id, status)",
+        "CREATE INDEX idx_conversations_customer_created
+             ON conversations (customer_local_id, remote_created_at DESC)",
+    ]
 }
 
 fn fk_declared(conn: &Connection, table: &str, column: &str) -> Result<bool> {

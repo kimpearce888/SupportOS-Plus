@@ -16,6 +16,20 @@ pub(crate) fn apply_m040(conn: &Connection) -> Result<()> {
 }
 
 fn create_missing_reference_tables(conn: &Connection) -> Result<()> {
+    create_core_reference_tables(conn)?;
+    create_ai_draft_tables(conn)?;
+    create_known_issue_reference_tables(conn)?;
+    create_reporting_tables(conn)?;
+    create_client_behavior_tables(conn)?;
+    create_collaboration_tables(conn)?;
+    create_copilot_tables(conn)?;
+    create_incident_workspace_tables(conn)?;
+    create_translation_cache_table(conn)?;
+    create_coaching_review_table(conn)?;
+    Ok(())
+}
+
+fn create_core_reference_tables(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS system_users (
             id               INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -72,9 +86,14 @@ fn create_missing_reference_tables(conn: &Connection) -> Result<()> {
             mailbox_local_id INTEGER NOT NULL REFERENCES mailboxes(id) ON DELETE CASCADE,
             raw_json         TEXT,
             last_synced_at   TEXT
-        );
+        );",
+    )?;
+    Ok(())
+}
 
-        -- ---- migration 003_ai_knowledge.ts --------------------------------
+fn create_ai_draft_tables(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "-- ---- migration 003_ai_knowledge.ts --------------------------------
         CREATE TABLE IF NOT EXISTS ai_drafts (
             id              INTEGER PRIMARY KEY AUTOINCREMENT,
             conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
@@ -114,9 +133,14 @@ fn create_missing_reference_tables(conn: &Connection) -> Result<()> {
             sent_at          TEXT,
             rating_after     TEXT,
             created_at       TEXT NOT NULL DEFAULT (datetime('now'))
-        );
+        );",
+    )?;
+    Ok(())
+}
 
-        -- Queried directly by the port's issues.rs (impact) and copilot.rs
+fn create_known_issue_reference_tables(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "-- Queried directly by the port's issues.rs (impact) and copilot.rs
         -- (starter-questions) routes — previously a phantom table there.
         CREATE TABLE IF NOT EXISTS known_issue_conversations (
             known_issue_id  INTEGER NOT NULL REFERENCES known_issues(id) ON DELETE CASCADE,
@@ -138,9 +162,14 @@ fn create_missing_reference_tables(conn: &Connection) -> Result<()> {
             title          TEXT,
             status         TEXT,
             notes          TEXT
-        );
+        );",
+    )?;
+    Ok(())
+}
 
-        CREATE TABLE IF NOT EXISTS report_snapshots (
+fn create_reporting_tables(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS report_snapshots (
             id           INTEGER PRIMARY KEY AUTOINCREMENT,
             report_key   TEXT NOT NULL,
             params       TEXT,
@@ -174,9 +203,14 @@ fn create_missing_reference_tables(conn: &Connection) -> Result<()> {
             occurred_at TEXT NOT NULL,
             notes       TEXT,
             created_at  TEXT NOT NULL DEFAULT (datetime('now'))
-        );
+        );",
+    )?;
+    Ok(())
+}
 
-        -- ---- migration 005_interaction_intelligence.ts ---------------------
+fn create_client_behavior_tables(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "-- ---- migration 005_interaction_intelligence.ts ---------------------
         CREATE TABLE IF NOT EXISTS client_behavior_observations (
             id               INTEGER PRIMARY KEY AUTOINCREMENT,
             customer_id      INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
@@ -226,9 +260,14 @@ fn create_missing_reference_tables(conn: &Connection) -> Result<()> {
             UNIQUE (customer_id, preference)
         );
         CREATE INDEX IF NOT EXISTS idx_client_preferences_customer
-            ON client_communication_preferences(customer_id);
+            ON client_communication_preferences(customer_id);",
+    )?;
+    Ok(())
+}
 
-        -- ---- migration 012_m2_collaboration.ts ------------------------------
+fn create_collaboration_tables(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "-- ---- migration 012_m2_collaboration.ts ------------------------------
         CREATE TABLE IF NOT EXISTS notification_prefs (
             notification_type TEXT PRIMARY KEY,
             enabled           INTEGER NOT NULL DEFAULT 1,
@@ -256,9 +295,14 @@ fn create_missing_reference_tables(conn: &Connection) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_side_thread_mentions_user
             ON side_thread_mentions(user_local_id, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_side_thread_mentions_team
-            ON side_thread_mentions(team_local_id);
+            ON side_thread_mentions(team_local_id);",
+    )?;
+    Ok(())
+}
 
-        -- ---- migration 013_m3_copilot_attributes.ts -------------------------
+fn create_copilot_tables(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "-- ---- migration 013_m3_copilot_attributes.ts -------------------------
         CREATE TABLE IF NOT EXISTS copilot_sessions (
             id              INTEGER PRIMARY KEY AUTOINCREMENT,
             title           TEXT NOT NULL,
@@ -283,9 +327,14 @@ fn create_missing_reference_tables(conn: &Connection) -> Result<()> {
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
         );
         CREATE INDEX IF NOT EXISTS idx_copilot_messages_session
-            ON copilot_messages(session_id, created_at);
+            ON copilot_messages(session_id, created_at);",
+    )?;
+    Ok(())
+}
 
-        -- ---- migration 014_m4_intelligence_workspace.ts ---------------------
+fn create_incident_workspace_tables(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "-- ---- migration 014_m4_intelligence_workspace.ts ---------------------
         CREATE TABLE IF NOT EXISTS incident_releases (
             id            INTEGER PRIMARY KEY AUTOINCREMENT,
             incident_id   INTEGER NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
@@ -324,9 +373,14 @@ fn create_missing_reference_tables(conn: &Connection) -> Result<()> {
             document_id  INTEGER PRIMARY KEY REFERENCES knowledge_documents(id) ON DELETE CASCADE,
             search_hits  INTEGER NOT NULL DEFAULT 0,
             last_hit_at  TEXT
-        );
+        );",
+    )?;
+    Ok(())
+}
 
-        -- ---- migration 015_m5_quality_translation_reports.ts ----------------
+fn create_translation_cache_table(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "-- ---- migration 015_m5_quality_translation_reports.ts ----------------
         CREATE TABLE IF NOT EXISTS translation_cache (
             cache_key        TEXT PRIMARY KEY,
             source_lang      TEXT NOT NULL,
@@ -339,9 +393,14 @@ fn create_missing_reference_tables(conn: &Connection) -> Result<()> {
             created_at       TEXT NOT NULL DEFAULT (datetime('now'))
         );
         CREATE INDEX IF NOT EXISTS idx_translation_cache_created
-            ON translation_cache(created_at DESC);
+            ON translation_cache(created_at DESC);",
+    )?;
+    Ok(())
+}
 
-        -- ---- migration 016_m6_graph_coaching_memory.ts ----------------------
+fn create_coaching_review_table(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "-- ---- migration 016_m6_graph_coaching_memory.ts ----------------------
         CREATE TABLE IF NOT EXISTS coaching_reviews (
             conversation_id INTEGER PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE,
             draft_sha256    TEXT NOT NULL,
@@ -362,6 +421,45 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
     crate::saved_views::ensure_inbox_views_table(conn)?;
     crate::interaction_signals::ensure_client_current_signals_table(conn)?;
 
+    add_mailbox_columns(conn)?;
+    add_user_columns(conn)?;
+    add_team_columns(conn)?;
+    add_tag_columns(conn)?;
+    add_customer_columns(conn)?;
+    add_customer_address_columns(conn)?;
+    add_oauth_token_columns(conn)?;
+    add_conversation_columns(conn)?;
+    add_conversation_thread_columns(conn)?;
+    add_ai_run_columns(conn)?;
+    add_issue_cluster_columns(conn)?;
+    add_issue_cluster_conversation_columns(conn)?;
+    add_known_issue_columns(conn)?;
+    add_known_issue_link_columns(conn)?;
+    add_automation_rule_columns(conn)?;
+    add_automation_run_columns(conn)?;
+    add_interaction_override_columns(conn)?;
+    add_friction_score_columns(conn)?;
+    add_doc_columns(conn)?;
+    add_docs_collection_columns(conn)?;
+    add_docs_chunk_columns(conn)?;
+    add_conversation_chunk_columns(conn)?;
+    add_saved_segment_columns(conn)?;
+    add_activity_event_columns(conn)?;
+    add_inbox_view_columns(conn)?;
+    add_notification_columns(conn)?;
+    add_side_thread_columns(conn)?;
+    add_incident_columns(conn)?;
+    add_custom_object_type_columns(conn)?;
+    add_custom_object_field_columns(conn)?;
+    add_custom_object_columns(conn)?;
+    add_custom_object_link_columns(conn)?;
+    add_knowledge_gap_candidate_columns(conn)?;
+    add_post_resolution_qa_columns(conn)?;
+    add_customer_memory_columns(conn)?;
+    Ok(())
+}
+
+fn add_mailbox_columns(conn: &Connection) -> Result<()> {
     add(conn, "mailboxes", "remote_created_at", "TEXT")?;
     add(conn, "mailboxes", "remote_updated_at", "TEXT")?;
     add(conn, "mailboxes", "raw_json", "TEXT")?;
@@ -369,7 +467,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
     add(conn, "mailboxes", "last_seen_at", "TEXT")?;
     add(conn, "mailboxes", "last_synced_at", "TEXT")?;
     add(conn, "mailboxes", "deleted_at", "TEXT")?;
+    Ok(())
+}
 
+fn add_user_columns(conn: &Connection) -> Result<()> {
     add(conn, "users", "alternate_emails", "TEXT")?;
     add(conn, "users", "remote_created_at", "TEXT")?;
     add(conn, "users", "remote_updated_at", "TEXT")?;
@@ -378,20 +479,29 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
     add(conn, "users", "last_seen_at", "TEXT")?;
     add(conn, "users", "last_synced_at", "TEXT")?;
     add(conn, "users", "deleted_at", "TEXT")?;
+    Ok(())
+}
 
+fn add_team_columns(conn: &Connection) -> Result<()> {
     add(conn, "teams", "raw_json", "TEXT")?;
     add(conn, "teams", "remote_created_at", "TEXT")?;
     add(conn, "teams", "remote_updated_at", "TEXT")?;
     add(conn, "teams", "last_synced_at", "TEXT")?;
     add(conn, "teams", "deleted_at", "TEXT")?;
+    Ok(())
+}
 
+fn add_tag_columns(conn: &Connection) -> Result<()> {
     add(conn, "tags", "remote_created_at", "TEXT")?;
     add(conn, "tags", "remote_updated_at", "TEXT")?;
     add(conn, "tags", "raw_json", "TEXT")?;
     add(conn, "tags", "last_seen_at", "TEXT")?;
     add(conn, "tags", "last_synced_at", "TEXT")?;
     add(conn, "tags", "deleted_at", "TEXT")?;
+    Ok(())
+}
 
+fn add_customer_columns(conn: &Connection) -> Result<()> {
     add(conn, "customers", "photo_url", "TEXT")?;
     add(conn, "customers", "raw_json", "TEXT")?;
     add(conn, "customers", "raw_json_hash", "TEXT")?;
@@ -409,11 +519,20 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
     add(conn, "customers", "age", "TEXT")?;
     add(conn, "customers", "gender", "TEXT")?;
     add(conn, "customers", "location", "TEXT")?;
+    Ok(())
+}
 
+fn add_customer_address_columns(conn: &Connection) -> Result<()> {
     add(conn, "customer_addresses", "raw_json", "TEXT")?;
+    Ok(())
+}
 
+fn add_oauth_token_columns(conn: &Connection) -> Result<()> {
     add(conn, "oauth_tokens", "revoked", "INTEGER DEFAULT 0")?;
+    Ok(())
+}
 
+fn add_conversation_columns(conn: &Connection) -> Result<()> {
     add(conn, "conversations", "state", "TEXT DEFAULT 'published'")?;
     add(conn, "conversations", "type", "TEXT")?;
     add(conn, "conversations", "folder_local_id", "INTEGER")?;
@@ -450,7 +569,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "activity_history_complete",
         "INTEGER NOT NULL DEFAULT 0",
     )?;
+    Ok(())
+}
 
+fn add_conversation_thread_columns(conn: &Connection) -> Result<()> {
     add(
         conn,
         "conversation_threads",
@@ -496,7 +618,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "embedding_state",
         "TEXT DEFAULT 'not_indexed'",
     )?;
+    Ok(())
+}
 
+fn add_ai_run_columns(conn: &Connection) -> Result<()> {
     add(conn, "ai_runs", "type", "TEXT NOT NULL DEFAULT 'analysis'")?;
     add(conn, "ai_runs", "conversation_id", "INTEGER")?;
     add(conn, "ai_runs", "status", "TEXT NOT NULL DEFAULT 'queued'")?;
@@ -512,7 +637,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "provenance",
         "TEXT NOT NULL DEFAULT 'ai_generated'",
     )?;
+    Ok(())
+}
 
+fn add_issue_cluster_columns(conn: &Connection) -> Result<()> {
     add(
         conn,
         "issue_clusters",
@@ -537,14 +665,20 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "provenance",
         "TEXT DEFAULT 'ai_generated'",
     )?;
+    Ok(())
+}
 
+fn add_issue_cluster_conversation_columns(conn: &Connection) -> Result<()> {
     add(
         conn,
         "issue_cluster_conversations",
         "assigned_at",
         "TEXT NOT NULL DEFAULT (datetime('now'))",
     )?;
+    Ok(())
+}
 
+fn add_known_issue_columns(conn: &Connection) -> Result<()> {
     add(conn, "known_issues", "first_seen_at", "TEXT")?;
     add(conn, "known_issues", "last_seen_at", "TEXT")?;
     add(
@@ -553,7 +687,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "conversation_count",
         "INTEGER DEFAULT 0",
     )?;
+    Ok(())
+}
 
+fn add_known_issue_link_columns(conn: &Connection) -> Result<()> {
     add(
         conn,
         "known_issue_links",
@@ -561,7 +698,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "TEXT NOT NULL DEFAULT (datetime('now'))",
     )?;
     add(conn, "known_issue_links", "source", "TEXT DEFAULT 'human'")?;
+    Ok(())
+}
 
+fn add_automation_rule_columns(conn: &Connection) -> Result<()> {
     add(
         conn,
         "automation_rules",
@@ -577,7 +717,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
     )?;
     add(conn, "automation_rules", "last_run_at", "TEXT")?;
     add(conn, "automation_rules", "run_count", "INTEGER DEFAULT 0")?;
+    Ok(())
+}
 
+fn add_automation_run_columns(conn: &Connection) -> Result<()> {
     add(
         conn,
         "automation_runs",
@@ -591,7 +734,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "TEXT NOT NULL DEFAULT 'completed'",
     )?;
     add(conn, "automation_runs", "detail", "TEXT")?;
+    Ok(())
+}
 
+fn add_interaction_override_columns(conn: &Connection) -> Result<()> {
     add(conn, "interaction_overrides", "ai_value", "TEXT")?;
     add(
         conn,
@@ -605,7 +751,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "active",
         "INTEGER NOT NULL DEFAULT 1",
     )?;
+    Ok(())
+}
 
+fn add_friction_score_columns(conn: &Connection) -> Result<()> {
     add(conn, "friction_scores", "customer_local_id", "INTEGER")?;
     add(conn, "friction_scores", "kind", "TEXT")?;
     add(conn, "friction_scores", "severity", "TEXT")?;
@@ -622,27 +771,43 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "computed_at",
         "TEXT NOT NULL DEFAULT (datetime('now'))",
     )?;
+    Ok(())
+}
 
+fn add_doc_columns(conn: &Connection) -> Result<()> {
     add(conn, "docs", "preview", "TEXT")?;
     add(conn, "docs", "words", "INTEGER")?;
     add(conn, "docs", "content_hash", "TEXT")?;
+    Ok(())
+}
 
+fn add_docs_collection_columns(conn: &Connection) -> Result<()> {
     add(conn, "docs_collections", "visibility", "TEXT")?;
     add(conn, "docs_collections", "article_count", "INTEGER")?;
+    Ok(())
+}
 
+fn add_docs_chunk_columns(conn: &Connection) -> Result<()> {
     add(
         conn,
         "docs_chunks",
         "embedding_attempts",
         "INTEGER NOT NULL DEFAULT 0",
     )?;
+    Ok(())
+}
+
+fn add_conversation_chunk_columns(conn: &Connection) -> Result<()> {
     add(
         conn,
         "conversation_chunks",
         "embedding_attempts",
         "INTEGER NOT NULL DEFAULT 0",
     )?;
+    Ok(())
+}
 
+fn add_saved_segment_columns(conn: &Connection) -> Result<()> {
     add(conn, "saved_segments", "description", "TEXT")?;
     add(
         conn,
@@ -656,7 +821,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "updated_at",
         "TEXT NOT NULL DEFAULT (datetime('now'))",
     )?;
+    Ok(())
+}
 
+fn add_activity_event_columns(conn: &Connection) -> Result<()> {
     add(conn, "activity_events", "thread_local_id", "INTEGER")?;
     add(
         conn,
@@ -665,7 +833,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "TEXT NOT NULL DEFAULT 'sync'",
     )?;
     add(conn, "activity_events", "metadata", "TEXT")?;
+    Ok(())
+}
 
+fn add_inbox_view_columns(conn: &Connection) -> Result<()> {
     add(conn, "inbox_views", "description", "TEXT")?;
     add(
         conn,
@@ -681,7 +852,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "updated_at",
         "TEXT NOT NULL DEFAULT (datetime('now'))",
     )?;
+    Ok(())
+}
 
+fn add_notification_columns(conn: &Connection) -> Result<()> {
     add(conn, "notifications", "title", "TEXT NOT NULL DEFAULT ''")?;
     add(conn, "notifications", "body", "TEXT")?;
     add(conn, "notifications", "actor_user_local_id", "INTEGER")?;
@@ -697,7 +871,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "dedup_key",
         "TEXT NOT NULL DEFAULT ''",
     )?;
+    Ok(())
+}
 
+fn add_side_thread_columns(conn: &Connection) -> Result<()> {
     add(conn, "side_threads", "title", "TEXT NOT NULL DEFAULT ''")?;
     add(conn, "side_threads", "team_local_id", "INTEGER")?;
     add(
@@ -713,7 +890,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "TEXT NOT NULL DEFAULT (datetime('now'))",
     )?;
     add(conn, "side_threads", "resolved_at", "TEXT")?;
+    Ok(())
+}
 
+fn add_incident_columns(conn: &Connection) -> Result<()> {
     add(conn, "incidents", "owner_user_local_id", "INTEGER")?;
     add(conn, "incidents", "feature", "TEXT")?;
     add(conn, "incidents", "internal_explanation", "TEXT")?;
@@ -728,7 +908,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "provenance",
         "TEXT NOT NULL DEFAULT 'human_local'",
     )?;
+    Ok(())
+}
 
+fn add_custom_object_type_columns(conn: &Connection) -> Result<()> {
     add(conn, "custom_object_types", "description", "TEXT")?;
     add(conn, "custom_object_types", "deleted_at", "TEXT")?;
     add(
@@ -743,6 +926,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "provenance",
         "TEXT NOT NULL DEFAULT 'human_local'",
     )?;
+    Ok(())
+}
+
+fn add_custom_object_field_columns(conn: &Connection) -> Result<()> {
     add(
         conn,
         "custom_object_fields",
@@ -755,6 +942,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "sort_order",
         "INTEGER NOT NULL DEFAULT 0",
     )?;
+    Ok(())
+}
+
+fn add_custom_object_columns(conn: &Connection) -> Result<()> {
     add(
         conn,
         "custom_objects",
@@ -767,8 +958,15 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "provenance",
         "TEXT NOT NULL DEFAULT 'human_local'",
     )?;
-    add(conn, "custom_object_links", "note", "TEXT")?;
+    Ok(())
+}
 
+fn add_custom_object_link_columns(conn: &Connection) -> Result<()> {
+    add(conn, "custom_object_links", "note", "TEXT")?;
+    Ok(())
+}
+
+fn add_knowledge_gap_candidate_columns(conn: &Connection) -> Result<()> {
     add(conn, "knowledge_gap_candidates", "dedup_key", "TEXT")?;
     add(
         conn,
@@ -801,7 +999,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "provenance",
         "TEXT NOT NULL DEFAULT 'deterministic_local'",
     )?;
+    Ok(())
+}
 
+fn add_post_resolution_qa_columns(conn: &Connection) -> Result<()> {
     add(
         conn,
         "post_resolution_qa",
@@ -817,7 +1018,10 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "provenance",
         "TEXT NOT NULL DEFAULT 'deterministic_local'",
     )?;
+    Ok(())
+}
 
+fn add_customer_memory_columns(conn: &Connection) -> Result<()> {
     add(
         conn,
         "customer_memory",
@@ -844,11 +1048,18 @@ fn add_missing_reference_columns(conn: &Connection) -> Result<()> {
         "kind",
         "TEXT NOT NULL DEFAULT 'fact'",
     )?;
-
     Ok(())
 }
 
 fn create_missing_reference_indexes(conn: &Connection) -> Result<()> {
+    create_reference_lookup_indexes(conn)?;
+    create_unique_fallback_indexes(conn)?;
+    create_operational_indexes(conn)?;
+    create_soft_delete_indexes(conn)?;
+    Ok(())
+}
+
+fn create_reference_lookup_indexes(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
          CREATE INDEX IF NOT EXISTS idx_tags_name ON tags(name);
@@ -913,7 +1124,10 @@ fn create_missing_reference_indexes(conn: &Connection) -> Result<()> {
          CREATE INDEX IF NOT EXISTS idx_docs_articles_collection ON docs(collection_local_id);
          CREATE INDEX IF NOT EXISTS idx_docs_articles_status ON docs(status);",
     )?;
+    Ok(())
+}
 
+fn create_unique_fallback_indexes(conn: &Connection) -> Result<()> {
     try_create_unique_index(
         conn,
         "idx_notifications_dedup",
@@ -936,7 +1150,10 @@ fn create_missing_reference_indexes(conn: &Connection) -> Result<()> {
         "CREATE INDEX IF NOT EXISTS idx_friction_findings_conv_kind
             ON friction_scores(conversation_id, kind)",
     )?;
+    Ok(())
+}
 
+fn create_operational_indexes(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "CREATE INDEX IF NOT EXISTS idx_audit_log_conversation
             ON audit_log(conversation_id, timestamp DESC);
@@ -951,6 +1168,10 @@ fn create_missing_reference_indexes(conn: &Connection) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_activity_events_dedup
             ON activity_events(dedup_key);",
     )?;
+    Ok(())
+}
+
+fn create_soft_delete_indexes(conn: &Connection) -> Result<()> {
     let conv_has_dnc: bool = conn
         .query_row(
             "SELECT COUNT(*) FROM pragma_table_info('conversations') WHERE name = 'deleted_at'",

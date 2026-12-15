@@ -530,69 +530,12 @@ async fn compute_ai_layer(
             None,
         );
     };
-    let recent: Vec<String> = threads
-        .iter()
-        .rev()
-        .take(8)
-        .rev()
-        .map(|t| {
-            let text: String = cap_chars(&t.text, 700);
-            let who = if t.kind == "customer" {
-                "CUSTOMER"
-            } else if t.kind == "reply" {
-                "AGENT"
-            } else {
-                "NOTE"
-            };
-            format!("{who}: {text}")
-        })
-        .collect();
-    let system = [
-        "You are a pre-send review assistant for a support agent. You see one draft reply and the recent conversation.",
-        "Check exactly two things:",
-        "1. unsupported_claims: does the draft assert specific facts (version numbers, causes, guarantees, policy statements) that are NOT supported by the conversation evidence?",
-        "2. wrong_context: does the draft answer the wrong question, an outdated question, or a different customer issue?",
-        "Answer strictly as JSON: {\"unsupported_claims\":{\"verdict\":\"none|possible|likely\",\"reasoning\":\"...\",\"excerpt\":\"...\"},\"wrong_context\":{\"verdict\":\"no|possible|yes\",\"reasoning\":\"...\",\"excerpt\":\"...\"}}.",
-        "Be conservative: \"none\"/\"no\" unless the mismatch is clear. Quote the draft verbatim in excerpt (max 200 chars).",
-    ]
-    .join("\n");
-    let user = [
-        format!(
-            "CONVERSATION #{} SUBJECT: {}",
-            conv.number,
-            conv.subject.as_deref().unwrap_or("(none)")
-        ),
-        "RECENT MESSAGES:".to_string(),
-        recent.join("\n"),
-        "DRAFT TO REVIEW:".to_string(),
-        cap_chars(draft, 6000),
-        "Respond with the JSON object only.".to_string(),
-    ]
-    .join("\n");
-
-    let mut hasher = Sha256::new();
-    hasher.update(&user);
-    let input_hash = crate::crypto::hex(&hasher.finalize());
-    let run_id = crate::ai_pipeline::start_run(
-        conn,
-        "agent_coaching",
-        Some(conv.id),
-        None,
-        PROMPT_VERSION,
-        Some(&input_hash),
-        &json!({ "conversationId": conv.id, "promptVersion": PROMPT_VERSION, "inputHash": input_hash }),
-    )
-    .ok();
-    let messages = vec![
-        crate::ai_provider::ChatMessage {
-            role: "system".into(),
-            content: system,
-        },
-        crate::ai_provider::ChatMessage {
-            role: "user".into(),
-            content: user,
-        },
-    ];
+    let recent = recent_coaching_context(threads);
+    let system = coaching_system_prompt();
+    let user = coaching_user_prompt(conv, &recent, draft);
+    let input_hash = coaching_input_hash(&user);
+    let run_id = start_coaching_run(conn, conv, &input_hash);
+    let messages = coaching_chat_messages(system, user);
     match chat(messages, 0.1, 700, true).await {
         Ok((content, model, latency)) => {
             let parsed = coerce_ai_layer(content.as_deref().unwrap_or(""));
@@ -642,6 +585,86 @@ async fn compute_ai_layer(
             )
         }
     }
+}
+
+fn recent_coaching_context(threads: &[ThreadRow]) -> Vec<String> {
+    threads
+        .iter()
+        .rev()
+        .take(8)
+        .rev()
+        .map(|t| {
+            let text: String = cap_chars(&t.text, 700);
+            let who = if t.kind == "customer" {
+                "CUSTOMER"
+            } else if t.kind == "reply" {
+                "AGENT"
+            } else {
+                "NOTE"
+            };
+            format!("{who}: {text}")
+        })
+        .collect()
+}
+
+fn coaching_system_prompt() -> String {
+    [
+        "You are a pre-send review assistant for a support agent. You see one draft reply and the recent conversation.",
+        "Check exactly two things:",
+        "1. unsupported_claims: does the draft assert specific facts (version numbers, causes, guarantees, policy statements) that are NOT supported by the conversation evidence?",
+        "2. wrong_context: does the draft answer the wrong question, an outdated question, or a different customer issue?",
+        "Answer strictly as JSON: {\"unsupported_claims\":{\"verdict\":\"none|possible|likely\",\"reasoning\":\"...\",\"excerpt\":\"...\"},\"wrong_context\":{\"verdict\":\"no|possible|yes\",\"reasoning\":\"...\",\"excerpt\":\"...\"}}.",
+        "Be conservative: \"none\"/\"no\" unless the mismatch is clear. Quote the draft verbatim in excerpt (max 200 chars).",
+    ]
+    .join("\n")
+}
+
+fn coaching_user_prompt(conv: &ConvRow, recent: &[String], draft: &str) -> String {
+    [
+        format!(
+            "CONVERSATION #{} SUBJECT: {}",
+            conv.number,
+            conv.subject.as_deref().unwrap_or("(none)")
+        ),
+        "RECENT MESSAGES:".to_string(),
+        recent.join("\n"),
+        "DRAFT TO REVIEW:".to_string(),
+        cap_chars(draft, 6000),
+        "Respond with the JSON object only.".to_string(),
+    ]
+    .join("\n")
+}
+
+fn coaching_input_hash(user: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(user.as_bytes());
+    crate::crypto::hex(&hasher.finalize())
+}
+
+fn start_coaching_run(conn: &Connection, conv: &ConvRow, input_hash: &str) -> Option<i64> {
+    crate::ai_pipeline::start_run(
+        conn,
+        "agent_coaching",
+        Some(conv.id),
+        None,
+        PROMPT_VERSION,
+        Some(input_hash),
+        &json!({ "conversationId": conv.id, "promptVersion": PROMPT_VERSION, "inputHash": input_hash }),
+    )
+    .ok()
+}
+
+fn coaching_chat_messages(system: String, user: String) -> Vec<crate::ai_provider::ChatMessage> {
+    vec![
+        crate::ai_provider::ChatMessage {
+            role: "system".into(),
+            content: system,
+        },
+        crate::ai_provider::ChatMessage {
+            role: "user".into(),
+            content: user,
+        },
+    ]
 }
 
 pub fn get(conn: &Connection, conversation_id: i64) -> Result<Option<Value>> {
@@ -716,22 +739,7 @@ pub(crate) async fn review_draft(
         return Ok(Err("empty_draft"));
     }
     let threads = load_thread_rows(conn, conversation_id);
-    let customer: Option<(String, Option<String>)> = conv
-        .customer_id
-        .and_then(|id| {
-            conn.query_row(
-                "SELECT first_name, last_name FROM customers WHERE id = ?1",
-                params![id],
-                |r| {
-                    Ok((
-                        r.get::<_, Option<String>>(0)?,
-                        r.get::<_, Option<String>>(1)?,
-                    ))
-                },
-            )
-            .ok()
-        })
-        .map(|(first, last)| (first.unwrap_or_default(), last));
+    let customer: Option<(String, Option<String>)> = customer_name_row(conn, conv.customer_id);
     let signals = latest_signals(conn, conversation_id);
     let preference = conv
         .customer_id
@@ -749,29 +757,15 @@ pub(crate) async fn review_draft(
         check_preference_mismatch(preference.as_ref(), &threads, trimmed)?,
     ];
 
-    let mut ai = json!({ "available": false, "model": Value::Null, "error": Value::Null });
-    let mut ai_stored: Option<String> = None;
-    let mut ai_run_id: Option<i64> = None;
-    if include_ai {
-        let (layer, error, run_id) = compute_ai_layer(conn, chat, &conv, &threads, trimmed).await;
-        ai_run_id = run_id;
-        match (layer, error) {
-            (Some(layer), None) => {
-                ai = json!({
-                    "available": true,
-                    "model": layer.get("model").cloned().unwrap_or(Value::Null),
-                    "error": Value::Null
-                });
-                ai_stored = serde_json::to_string(&layer).ok();
-                checks.extend(ai_checks(&layer));
-            }
-            (_, Some(error)) => {
-                ai["error"] = json!(error);
-                ai_stored = serde_json::to_string(&json!({ "error": error, "model": null })).ok();
-            }
-            (None, None) => {}
-        }
-    }
+    let (ai, ai_stored, ai_run_id) = if include_ai {
+        merge_ai_layer(conn, chat, &conv, &threads, trimmed, &mut checks).await
+    } else {
+        (
+            json!({ "available": false, "model": Value::Null, "error": Value::Null }),
+            None,
+            None,
+        )
+    };
 
     let draft_words = word_count(trimmed);
     let mut hasher = Sha256::new();
@@ -819,6 +813,60 @@ pub(crate) async fn review_draft(
         "note": COACHING_NOTE,
         "reviewed_at": sqlite_now_compact()
     })))
+}
+
+fn customer_name_row(
+    conn: &Connection,
+    customer_id: Option<i64>,
+) -> Option<(String, Option<String>)> {
+    customer_id
+        .and_then(|id| {
+            conn.query_row(
+                "SELECT first_name, last_name FROM customers WHERE id = ?1",
+                params![id],
+                |r| {
+                    Ok((
+                        r.get::<_, Option<String>>(0)?,
+                        r.get::<_, Option<String>>(1)?,
+                    ))
+                },
+            )
+            .ok()
+        })
+        .map(|(first, last)| (first.unwrap_or_default(), last))
+}
+
+async fn merge_ai_layer(
+    conn: &Connection,
+    chat: Option<CoachingChatFn<'_>>,
+    conv: &ConvRow,
+    threads: &[ThreadRow],
+    trimmed: &str,
+    checks: &mut Vec<Value>,
+) -> (Value, Option<String>, Option<i64>) {
+    let mut ai = json!({ "available": false, "model": Value::Null, "error": Value::Null });
+    let (layer, error, run_id) = compute_ai_layer(conn, chat, conv, threads, trimmed).await;
+    match (layer, error) {
+        (Some(layer), None) => {
+            ai = json!({
+                "available": true,
+                "model": layer.get("model").cloned().unwrap_or(Value::Null),
+                "error": Value::Null
+            });
+            let ai_stored = serde_json::to_string(&layer).ok();
+            checks.extend(ai_checks(&layer));
+            (ai, ai_stored, run_id)
+        }
+        (_, Some(error)) => {
+            ai["error"] = json!(error);
+            (
+                ai,
+                serde_json::to_string(&json!({ "error": error, "model": null })).ok(),
+                run_id,
+            )
+        }
+        (None, None) => (ai, None, run_id),
+    }
 }
 
 fn sqlite_now_compact() -> String {

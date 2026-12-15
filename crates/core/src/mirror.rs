@@ -1,7 +1,10 @@
 use rusqlite::{Connection, params};
 
 use crate::error::Result;
-use crate::helpscout::{HsConversation, HsCustomer, HsMailbox, HsTag, HsTeam, HsUser};
+use crate::helpscout::{
+    HsConversation, HsCustomer, HsCustomerAddress, HsCustomerPropertyValue, HsMailbox, HsTag,
+    HsTeam, HsUser,
+};
 
 pub(crate) fn upsert_mailbox(conn: &Connection, m: &HsMailbox) -> Result<()> {
     conn.execute(
@@ -122,7 +125,61 @@ pub(crate) fn upsert_tag(conn: &Connection, t: &HsTag) -> Result<()> {
     Ok(())
 }
 
+struct ConversationLocalRefs {
+    mailbox_local: Option<i64>,
+    customer_local: Option<i64>,
+    assignee_local: Option<i64>,
+    assigned_team_local: Option<i64>,
+}
+
+struct PreviousRow {
+    assignee: Option<i64>,
+    status: Option<String>,
+    priority: Option<String>,
+    customer: Option<i64>,
+    mailbox: Option<i64>,
+    snoozed_until: Option<String>,
+    thread_count: Option<i64>,
+}
+
 pub(crate) fn upsert_conversation(conn: &Connection, c: &HsConversation) -> Result<()> {
+    let refs = resolve_conversation_local_refs(conn, c);
+    let previous = previous_conversation_row(conn, c);
+    upsert_conversation_row(conn, c, &refs)?;
+    let local: Option<i64> = conn
+        .query_row(
+            "SELECT id FROM conversations WHERE remote_id = ?1",
+            params![c.remote_id],
+            |r| r.get(0),
+        )
+        .ok();
+    let previous_tags: Option<Vec<String>> = match local {
+        Some(conv_local) => {
+            let tags = conversation_tag_names(conn, conv_local)?;
+            crate::conversation_ops::write_conversation_tags(conn, conv_local, &c.tags);
+            Some(tags)
+        }
+        None => None,
+    };
+    let previous_fields: Option<Vec<(i64, String)>> = match local {
+        Some(conv_local) => {
+            let prev = conversation_field_values_snapshot(conn, conv_local)?;
+            write_conversation_custom_fields(conn, conv_local, &c.custom_fields)?;
+            Some(prev)
+        }
+        None => None,
+    };
+    if let (Some(prev), Some(conv_local), Some(prev_tags)) = (previous, local, previous_tags) {
+        record_conversation_change_events(conn, c, conv_local, &prev, &prev_tags, &refs)?;
+    }
+    if let Some(conv_local) = local {
+        let prev_fields = previous_fields.unwrap_or_default();
+        record_custom_fields_change(conn, conv_local, c.remote_id, prev_fields)?;
+    }
+    Ok(())
+}
+
+fn resolve_conversation_local_refs(conn: &Connection, c: &HsConversation) -> ConversationLocalRefs {
     let mailbox_local = crate::sync_engine::local_id(conn, "mailboxes", c.mailbox_id);
     let customer_local = if c.customer_id > 0 {
         crate::sync_engine::local_id(conn, "customers", c.customer_id)
@@ -137,34 +194,40 @@ pub(crate) fn upsert_conversation(conn: &Connection, c: &HsConversation) -> Resu
         .assigned_team_id
         .filter(|rid| *rid > 0)
         .and_then(|rid| crate::sync_engine::local_id(conn, "teams", rid));
-    struct PreviousRow {
-        assignee: Option<i64>,
-        status: Option<String>,
-        priority: Option<String>,
-        customer: Option<i64>,
-        mailbox: Option<i64>,
-        snoozed_until: Option<String>,
-        thread_count: Option<i64>,
+    ConversationLocalRefs {
+        mailbox_local,
+        customer_local,
+        assignee_local,
+        assigned_team_local,
     }
-    let previous: Option<PreviousRow> = conn
-        .query_row(
-            "SELECT assignee_local_id, status, priority, customer_local_id,
+}
+
+fn previous_conversation_row(conn: &Connection, c: &HsConversation) -> Option<PreviousRow> {
+    conn.query_row(
+        "SELECT assignee_local_id, status, priority, customer_local_id,
                     mailbox_local_id, snoozed_until, thread_count
              FROM conversations WHERE remote_id = ?1",
-            params![c.remote_id],
-            |r| {
-                Ok(PreviousRow {
-                    assignee: r.get(0)?,
-                    status: r.get(1)?,
-                    priority: r.get(2)?,
-                    customer: r.get(3)?,
-                    mailbox: r.get(4)?,
-                    snoozed_until: r.get(5)?,
-                    thread_count: r.get(6)?,
-                })
-            },
-        )
-        .ok();
+        params![c.remote_id],
+        |r| {
+            Ok(PreviousRow {
+                assignee: r.get(0)?,
+                status: r.get(1)?,
+                priority: r.get(2)?,
+                customer: r.get(3)?,
+                mailbox: r.get(4)?,
+                snoozed_until: r.get(5)?,
+                thread_count: r.get(6)?,
+            })
+        },
+    )
+    .ok()
+}
+
+fn upsert_conversation_row(
+    conn: &Connection,
+    c: &HsConversation,
+    refs: &ConversationLocalRefs,
+) -> Result<()> {
     conn.execute(
         "INSERT INTO conversations (remote_id, number, subject, preview, status, state, type,
             source_type, source_via, mailbox_local_id, assignee_local_id, assigned_team_local_id,
@@ -204,10 +267,10 @@ pub(crate) fn upsert_conversation(conn: &Connection, c: &HsConversation) -> Resu
             c.kind,
             c.source_type,
             c.source_via,
-            mailbox_local,
-            assignee_local,
-            assigned_team_local,
-            customer_local,
+refs.mailbox_local,
+refs.assignee_local,
+refs.assigned_team_local,
+refs.customer_local,
             c.priority,
             c.created_at,
             c.updated_at,
@@ -216,131 +279,41 @@ pub(crate) fn upsert_conversation(conn: &Connection, c: &HsConversation) -> Resu
             c.thread_count,
         ],
     )?;
-    let local: Option<i64> = conn
-        .query_row(
-            "SELECT id FROM conversations WHERE remote_id = ?1",
-            params![c.remote_id],
-            |r| r.get(0),
-        )
-        .ok();
-    let previous_tags: Option<Vec<String>> = match local {
-        Some(conv_local) => {
-            let tags = conversation_tag_names(conn, conv_local)?;
-            crate::conversation_ops::write_conversation_tags(conn, conv_local, &c.tags);
-            Some(tags)
-        }
-        None => None,
-    };
-    let previous_fields: Option<Vec<(i64, String)>> = match local {
-        Some(conv_local) => {
-            let prev = conversation_field_values_snapshot(conn, conv_local)?;
-            write_conversation_custom_fields(conn, conv_local, &c.custom_fields)?;
-            Some(prev)
-        }
-        None => None,
-    };
-    if let (Some(prev), Some(conv_local), Some(prev_tags)) = (previous, local, previous_tags) {
-        let observed_at = crate::business_hours::now_iso();
-        let emit_diff = |event_type: &str,
-                         prev_val: &serde_json::Value,
-                         next_val: &serde_json::Value|
-         -> Result<()> {
-            if prev_val != next_val {
-                crate::activity::record_full_event(
-                    conn,
-                    &crate::activity::FullActivityEvent {
-                        base: crate::activity::ActivityEvent {
-                            id: None,
-                            conversation_id: conv_local,
-                            event_type: event_type.into(),
-                            actor_type: "user".into(),
-                            actor_id: None,
-                            occurred_at: observed_at.clone(),
-                            dedup_key: format!("{event_type}:{}:{observed_at}", c.remote_id),
-                        },
-                        thread_local_id: None,
-                        source: "sync".into(),
-                        metadata: Some(
-                            serde_json::json!({
-                                "previous": prev_val,
-                                "next": next_val,
-                                "observed": true
-                            })
-                            .to_string(),
-                        ),
-                    },
-                )?;
-            }
-            Ok(())
-        };
-        emit_diff(
-            "assignment_changed",
-            &serde_json::json!(prev.assignee),
-            &serde_json::json!(assignee_local),
-        )?;
-        emit_diff(
-            "status_changed",
-            &serde_json::json!(prev.status),
-            &serde_json::json!(c.status),
-        )?;
-        emit_diff(
-            "priority_changed",
-            &serde_json::json!(prev.priority),
-            &serde_json::json!(c.priority),
-        )?;
-        emit_diff(
-            "customer_changed",
-            &serde_json::json!(prev.customer),
-            &serde_json::json!(customer_local),
-        )?;
-        emit_diff(
-            "mailbox_changed",
-            &serde_json::json!(prev.mailbox),
-            &serde_json::json!(mailbox_local),
-        )?;
-        emit_diff(
-            "snooze_changed",
-            &serde_json::json!(prev.snoozed_until),
-            &serde_json::json!(c.snoozed_until),
-        )?;
-        emit_diff(
-            "thread_count_changed",
-            &serde_json::json!(prev.thread_count),
-            &serde_json::json!(c.thread_count),
-        )?;
-        emit_diff(
-            "tags_changed",
-            &serde_json::json!(normalized_tag_set(&prev_tags)),
-            &serde_json::json!(normalized_tag_set(&c.tags)),
-        )?;
-    }
-    if let Some(conv_local) = local {
-        let prev_fields = previous_fields.unwrap_or_default();
-        let next_fields = conversation_field_values_snapshot(conn, conv_local)?;
-        if prev_fields != next_fields {
-            let observed_at = crate::business_hours::now_iso();
-            conn.execute(
-                "UPDATE conversations SET last_custom_field_change_at = ?2 WHERE id = ?1",
-                params![conv_local, observed_at],
-            )?;
+    Ok(())
+}
+
+fn record_conversation_change_events(
+    conn: &Connection,
+    c: &HsConversation,
+    conv_local: i64,
+    prev: &PreviousRow,
+    prev_tags: &[String],
+    refs: &ConversationLocalRefs,
+) -> Result<()> {
+    let observed_at = crate::business_hours::now_iso();
+    let emit_diff = |event_type: &str,
+                     prev_val: &serde_json::Value,
+                     next_val: &serde_json::Value|
+     -> Result<()> {
+        if prev_val != next_val {
             crate::activity::record_full_event(
                 conn,
                 &crate::activity::FullActivityEvent {
                     base: crate::activity::ActivityEvent {
                         id: None,
                         conversation_id: conv_local,
-                        event_type: "custom_fields_changed".into(),
+                        event_type: event_type.into(),
                         actor_type: "user".into(),
                         actor_id: None,
                         occurred_at: observed_at.clone(),
-                        dedup_key: format!("custom_fields_changed:{}:{observed_at}", c.remote_id),
+                        dedup_key: format!("{event_type}:{}:{observed_at}", c.remote_id),
                     },
                     thread_local_id: None,
                     source: "sync".into(),
                     metadata: Some(
                         serde_json::json!({
-                            "previous": prev_fields,
-                            "next": next_fields,
+                            "previous": prev_val,
+                            "next": next_val,
                             "observed": true
                         })
                         .to_string(),
@@ -348,6 +321,88 @@ pub(crate) fn upsert_conversation(conn: &Connection, c: &HsConversation) -> Resu
                 },
             )?;
         }
+        Ok(())
+    };
+    emit_diff(
+        "assignment_changed",
+        &serde_json::json!(prev.assignee),
+        &serde_json::json!(refs.assignee_local),
+    )?;
+    emit_diff(
+        "status_changed",
+        &serde_json::json!(prev.status),
+        &serde_json::json!(c.status),
+    )?;
+    emit_diff(
+        "priority_changed",
+        &serde_json::json!(prev.priority),
+        &serde_json::json!(c.priority),
+    )?;
+    emit_diff(
+        "customer_changed",
+        &serde_json::json!(prev.customer),
+        &serde_json::json!(refs.customer_local),
+    )?;
+    emit_diff(
+        "mailbox_changed",
+        &serde_json::json!(prev.mailbox),
+        &serde_json::json!(refs.mailbox_local),
+    )?;
+    emit_diff(
+        "snooze_changed",
+        &serde_json::json!(prev.snoozed_until),
+        &serde_json::json!(c.snoozed_until),
+    )?;
+    emit_diff(
+        "thread_count_changed",
+        &serde_json::json!(prev.thread_count),
+        &serde_json::json!(c.thread_count),
+    )?;
+    emit_diff(
+        "tags_changed",
+        &serde_json::json!(normalized_tag_set(prev_tags)),
+        &serde_json::json!(normalized_tag_set(&c.tags)),
+    )?;
+    Ok(())
+}
+
+fn record_custom_fields_change(
+    conn: &Connection,
+    conv_local: i64,
+    remote_id: i64,
+    prev_fields: Vec<(i64, String)>,
+) -> Result<()> {
+    let next_fields = conversation_field_values_snapshot(conn, conv_local)?;
+    if prev_fields != next_fields {
+        let observed_at = crate::business_hours::now_iso();
+        conn.execute(
+            "UPDATE conversations SET last_custom_field_change_at = ?2 WHERE id = ?1",
+            params![conv_local, observed_at],
+        )?;
+        crate::activity::record_full_event(
+            conn,
+            &crate::activity::FullActivityEvent {
+                base: crate::activity::ActivityEvent {
+                    id: None,
+                    conversation_id: conv_local,
+                    event_type: "custom_fields_changed".into(),
+                    actor_type: "user".into(),
+                    actor_id: None,
+                    occurred_at: observed_at.clone(),
+                    dedup_key: format!("custom_fields_changed:{}:{observed_at}", remote_id),
+                },
+                thread_local_id: None,
+                source: "sync".into(),
+                metadata: Some(
+                    serde_json::json!({
+                        "previous": prev_fields,
+                        "next": next_fields,
+                        "observed": true
+                    })
+                    .to_string(),
+                ),
+            },
+        )?;
     }
     Ok(())
 }
@@ -432,6 +487,19 @@ pub(crate) fn upsert_customer_without_channels(conn: &Connection, c: &HsCustomer
 
 fn upsert_customer_with(conn: &Connection, c: &HsCustomer, replace_channels: bool) -> Result<()> {
     let tx = conn.unchecked_transaction()?;
+    let local = insert_customer_row(&tx, c)?;
+    replace_customer_emails(&tx, local, replace_channels, c)?;
+    replace_customer_phones(&tx, local, replace_channels, c)?;
+    replace_customer_chats(&tx, local, replace_channels, c)?;
+    replace_customer_websites(&tx, local, replace_channels, c)?;
+    replace_customer_social_profiles(&tx, local, replace_channels, c)?;
+    replace_customer_address(&tx, local, &c.address)?;
+    write_customer_properties(&tx, local, &c.properties)?;
+    tx.commit()?;
+    Ok(())
+}
+
+fn insert_customer_row(tx: &rusqlite::Transaction<'_>, c: &HsCustomer) -> Result<i64> {
     tx.execute(
         "INSERT INTO customers (remote_id, first_name, last_name, email, organization, job_title,
             phone, created_at, updated_at)
@@ -462,23 +530,42 @@ fn upsert_customer_with(conn: &Connection, c: &HsCustomer, replace_channels: boo
         params![c.remote_id],
         |r| r.get(0),
     )?;
-    let replace_set =
-        |delete_sql: &str, insert_sql: &str, rows: Vec<Vec<Box<dyn rusqlite::ToSql>>>| {
-            if !replace_channels {
-                return crate::error::Result::Ok(());
-            }
-            tx.execute(delete_sql, params![local])?;
-            for row in rows {
-                let mut bind: Vec<&dyn rusqlite::ToSql> = Vec::with_capacity(row.len() + 1);
-                bind.push(&local);
-                for v in &row {
-                    bind.push(v.as_ref());
-                }
-                tx.execute(insert_sql, bind.as_slice())?;
-            }
-            crate::error::Result::Ok(())
-        };
-    replace_set(
+    Ok(local)
+}
+
+fn replace_channel_rows(
+    tx: &rusqlite::Transaction<'_>,
+    local: i64,
+    replace_channels: bool,
+    delete_sql: &str,
+    insert_sql: &str,
+    rows: Vec<Vec<Box<dyn rusqlite::ToSql>>>,
+) -> Result<()> {
+    if !replace_channels {
+        return crate::error::Result::Ok(());
+    }
+    tx.execute(delete_sql, params![local])?;
+    for row in rows {
+        let mut bind: Vec<&dyn rusqlite::ToSql> = Vec::with_capacity(row.len() + 1);
+        bind.push(&local);
+        for v in &row {
+            bind.push(v.as_ref());
+        }
+        tx.execute(insert_sql, bind.as_slice())?;
+    }
+    Ok(())
+}
+
+fn replace_customer_emails(
+    tx: &rusqlite::Transaction<'_>,
+    local: i64,
+    replace_channels: bool,
+    c: &HsCustomer,
+) -> Result<()> {
+    replace_channel_rows(
+        tx,
+        local,
+        replace_channels,
         "DELETE FROM customer_emails WHERE customer_id = ?1",
         "INSERT INTO customer_emails (customer_id, value, type) VALUES (?1, ?2, ?3)",
         c.emails
@@ -495,8 +582,19 @@ fn upsert_customer_with(conn: &Connection, c: &HsCustomer, replace_channels: boo
                     })
             })
             .collect(),
-    )?;
-    replace_set(
+    )
+}
+
+fn replace_customer_phones(
+    tx: &rusqlite::Transaction<'_>,
+    local: i64,
+    replace_channels: bool,
+    c: &HsCustomer,
+) -> Result<()> {
+    replace_channel_rows(
+        tx,
+        local,
+        replace_channels,
         "DELETE FROM customer_phones WHERE customer_id = ?1",
         "INSERT INTO customer_phones (customer_id, value, type) VALUES (?1, ?2, ?3)",
         c.phones
@@ -513,8 +611,19 @@ fn upsert_customer_with(conn: &Connection, c: &HsCustomer, replace_channels: boo
                     })
             })
             .collect(),
-    )?;
-    replace_set(
+    )
+}
+
+fn replace_customer_chats(
+    tx: &rusqlite::Transaction<'_>,
+    local: i64,
+    replace_channels: bool,
+    c: &HsCustomer,
+) -> Result<()> {
+    replace_channel_rows(
+        tx,
+        local,
+        replace_channels,
         "DELETE FROM customer_chats WHERE customer_id = ?1",
         "INSERT INTO customer_chats (customer_id, value, type) VALUES (?1, ?2, ?3)",
         c.chats
@@ -531,8 +640,19 @@ fn upsert_customer_with(conn: &Connection, c: &HsCustomer, replace_channels: boo
                     })
             })
             .collect(),
-    )?;
-    replace_set(
+    )
+}
+
+fn replace_customer_websites(
+    tx: &rusqlite::Transaction<'_>,
+    local: i64,
+    replace_channels: bool,
+    c: &HsCustomer,
+) -> Result<()> {
+    replace_channel_rows(
+        tx,
+        local,
+        replace_channels,
         "DELETE FROM customer_websites WHERE customer_id = ?1",
         "INSERT INTO customer_websites (customer_id, value) VALUES (?1, ?2)",
         c.websites
@@ -544,8 +664,19 @@ fn upsert_customer_with(conn: &Connection, c: &HsCustomer, replace_channels: boo
                     .map(|v| vec![Box::new(v.trim().to_string()) as Box<dyn rusqlite::ToSql>])
             })
             .collect(),
-    )?;
-    replace_set(
+    )
+}
+
+fn replace_customer_social_profiles(
+    tx: &rusqlite::Transaction<'_>,
+    local: i64,
+    replace_channels: bool,
+    c: &HsCustomer,
+) -> Result<()> {
+    replace_channel_rows(
+        tx,
+        local,
+        replace_channels,
         "DELETE FROM customer_social_profiles WHERE customer_id = ?1",
         "INSERT INTO customer_social_profiles (customer_id, value, type) VALUES (?1, ?2, ?3)",
         c.social_profiles
@@ -562,12 +693,19 @@ fn upsert_customer_with(conn: &Connection, c: &HsCustomer, replace_channels: boo
                     })
             })
             .collect(),
-    )?;
+    )
+}
+
+fn replace_customer_address(
+    tx: &rusqlite::Transaction<'_>,
+    local: i64,
+    address: &Option<HsCustomerAddress>,
+) -> Result<()> {
     tx.execute(
         "DELETE FROM customer_addresses WHERE customer_id = ?1",
         params![local],
     )?;
-    if let Some(a) = &c.address {
+    if let Some(a) = address {
         let lines = [a.line1.as_deref(), a.line2.as_deref()]
             .into_iter()
             .flatten()
@@ -588,7 +726,15 @@ fn upsert_customer_with(conn: &Connection, c: &HsCustomer, replace_channels: boo
             ],
         )?;
     }
-    for p in &c.properties {
+    Ok(())
+}
+
+fn write_customer_properties(
+    tx: &rusqlite::Transaction<'_>,
+    local: i64,
+    properties: &[HsCustomerPropertyValue],
+) -> Result<()> {
+    for p in properties {
         let value = p.value.as_deref().filter(|v| !v.trim().is_empty());
         if value.is_none() || p.definition_remote_id.is_none() {
             continue;
@@ -629,7 +775,6 @@ fn upsert_customer_with(conn: &Connection, c: &HsCustomer, replace_channels: boo
             params![local, def_local, value],
         )?;
     }
-    tx.commit()?;
     Ok(())
 }
 

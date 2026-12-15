@@ -4,6 +4,23 @@ use crate::error::Result;
 use crate::migrations::add_column_if_missing;
 
 pub(crate) fn apply_m039(conn: &Connection) -> Result<()> {
+    create_knowledge_tables(conn)?;
+    create_embedding_chunk_tables(conn)?;
+    create_customer_contact_tables(conn)?;
+    create_customer_property_table(conn)?;
+    create_support_case_table(conn)?;
+    create_ai_fact_tables(conn)?;
+    add_known_issue_columns(conn)?;
+    dedupe_known_issue_links(conn)?;
+    add_issue_cluster_columns(conn)?;
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 39 WHERE id = 1", []),
+        "record schema version 39",
+    );
+    Ok(())
+}
+
+fn create_knowledge_tables(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS knowledge_sources (
             id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -44,9 +61,14 @@ pub(crate) fn apply_m039(conn: &Connection) -> Result<()> {
             created_at      TEXT NOT NULL DEFAULT (datetime('now')),
             UNIQUE (document_id, chunk_index)
         );
-        CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_doc ON knowledge_chunks (document_id);
+        CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_doc ON knowledge_chunks (document_id);",
+    )?;
+    Ok(())
+}
 
-        CREATE TABLE IF NOT EXISTS docs_chunks (
+fn create_embedding_chunk_tables(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS docs_chunks (
             id              INTEGER PRIMARY KEY AUTOINCREMENT,
             article_id      INTEGER NOT NULL,
             chunk_index     INTEGER NOT NULL,
@@ -74,9 +96,14 @@ pub(crate) fn apply_m039(conn: &Connection) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_conversation_chunks_conversation
             ON conversation_chunks (conversation_id);
         CREATE INDEX IF NOT EXISTS idx_conversation_chunks_state
-            ON conversation_chunks (embedding_state);
+            ON conversation_chunks (embedding_state);",
+    )?;
+    Ok(())
+}
 
-        CREATE TABLE IF NOT EXISTS customer_emails (
+fn create_customer_contact_tables(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS customer_emails (
             id          INTEGER PRIMARY KEY AUTOINCREMENT,
             remote_id   INTEGER UNIQUE,
             customer_id INTEGER NOT NULL REFERENCES customers (id) ON DELETE CASCADE,
@@ -128,17 +155,27 @@ pub(crate) fn apply_m039(conn: &Connection) -> Result<()> {
             customer_id INTEGER NOT NULL REFERENCES customers (id) ON DELETE CASCADE,
             value       TEXT,
             type        TEXT
-        );
+        );",
+    )?;
+    Ok(())
+}
 
-        CREATE TABLE IF NOT EXISTS customer_properties (
+fn create_customer_property_table(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS customer_properties (
             id            INTEGER PRIMARY KEY AUTOINCREMENT,
             customer_id   INTEGER NOT NULL REFERENCES customers (id) ON DELETE CASCADE,
             definition_id INTEGER NOT NULL REFERENCES customer_property_definitions (id),
             value         TEXT,
             UNIQUE (customer_id, definition_id)
-        );
+        );",
+    )?;
+    Ok(())
+}
 
-        CREATE TABLE IF NOT EXISTS support_cases (
+fn create_support_case_table(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS support_cases (
             id                  INTEGER PRIMARY KEY AUTOINCREMENT,
             conversation_id     INTEGER UNIQUE REFERENCES conversations (id) ON DELETE CASCADE,
             customer_id         INTEGER REFERENCES customers (id),
@@ -157,9 +194,14 @@ pub(crate) fn apply_m039(conn: &Connection) -> Result<()> {
             provenance          TEXT DEFAULT 'local_derived'
         );
         CREATE INDEX IF NOT EXISTS idx_support_cases_conversation
-            ON support_cases (conversation_id);
+            ON support_cases (conversation_id);",
+    )?;
+    Ok(())
+}
 
-        CREATE TABLE IF NOT EXISTS ai_extracted_facts (
+fn create_ai_fact_tables(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS ai_extracted_facts (
             id              INTEGER PRIMARY KEY AUTOINCREMENT,
             conversation_id INTEGER REFERENCES conversations (id) ON DELETE CASCADE,
             run_id          INTEGER REFERENCES ai_runs (id) ON DELETE CASCADE,
@@ -182,6 +224,10 @@ pub(crate) fn apply_m039(conn: &Connection) -> Result<()> {
             timestamp   TEXT
         );",
     )?;
+    Ok(())
+}
+
+fn add_known_issue_columns(conn: &Connection) -> Result<()> {
     add_column_if_missing(conn, "known_issues", "title", "TEXT")?;
     add_column_if_missing(conn, "known_issues", "symptoms", "TEXT")?;
     add_column_if_missing(conn, "known_issues", "feature", "TEXT")?;
@@ -204,6 +250,10 @@ pub(crate) fn apply_m039(conn: &Connection) -> Result<()> {
         "conversation_count",
         "INTEGER DEFAULT 0",
     )?;
+    Ok(())
+}
+
+fn dedupe_known_issue_links(conn: &Connection) -> Result<()> {
     let uq_exists: bool = conn
         .query_row(
             "SELECT COUNT(*) FROM sqlite_master
@@ -225,15 +275,15 @@ pub(crate) fn apply_m039(conn: &Connection) -> Result<()> {
                  ON known_issue_links (known_issue_id, conversation_id);",
         )?;
     }
+    Ok(())
+}
+
+fn add_issue_cluster_columns(conn: &Connection) -> Result<()> {
     add_column_if_missing(conn, "issue_clusters", "title", "TEXT")?;
     add_column_if_missing(conn, "issue_clusters", "summary", "TEXT")?;
     add_column_if_missing(conn, "issue_clusters", "category", "TEXT")?;
     add_column_if_missing(conn, "issue_clusters", "feature", "TEXT")?;
     add_column_if_missing(conn, "issue_clusters", "ai_generated", "INTEGER DEFAULT 0")?;
-    crate::log_failure(
-        conn.execute("UPDATE app_state SET schema_version = 39 WHERE id = 1", []),
-        "record schema version 39",
-    );
     Ok(())
 }
 

@@ -174,58 +174,14 @@ fn node_to_json(n: &SegmentNode) -> Value {
             "combinator": combinator,
             "children": children.iter().map(node_to_json).collect::<Vec<_>>(),
         }),
-        SegmentNode::CustomerProperty {
-            definition_id,
-            name,
-            prop_type,
-            op,
-            value,
-            value2,
-            values,
-        } => json!({
-            "kind": "customer_property",
-            "definitionId": definition_id,
-            "name": name,
-            "type": prop_type,
-            "op": op,
-            "value": value,
-            "value2": value2,
-            "values": values,
-        }),
+        SegmentNode::CustomerProperty { .. } => customer_property_node_to_json(n),
         SegmentNode::Contact { field, op, value } => json!({
             "kind": "contact",
             "field": field,
             "op": op,
             "value": value,
         }),
-        SegmentNode::Ticket {
-            tags,
-            tag_mode,
-            statuses,
-            mailbox_ids,
-            assignee_ids,
-            created_within_days,
-            modified_within_days,
-            number_min,
-            number_max,
-            ai_attribute,
-            custom_fields,
-            channel,
-        } => json!({
-            "kind": "ticket",
-            "tags": tags,
-            "tagMode": tag_mode,
-            "statuses": statuses,
-            "mailboxLocalIds": mailbox_ids,
-            "assigneeLocalIds": assignee_ids,
-            "createdWithinDays": created_within_days,
-            "modifiedWithinDays": modified_within_days,
-            "numberMin": number_min,
-            "numberMax": number_max,
-            "aiAttribute": ai_attribute.as_ref().map(|aa| json!({"attribute": aa.attribute, "op": aa.op, "value": aa.value})),
-            "customFields": custom_fields.iter().map(|cf| json!({"fieldLocalId": cf.field_local_id, "op": cf.op, "value": cf.value})).collect::<Vec<_>>(),
-            "channel": channel,
-        }),
+        SegmentNode::Ticket { .. } => ticket_node_to_json(n),
         SegmentNode::History { metric, op, value } => json!({
             "kind": "history",
             "metric": metric,
@@ -237,31 +193,7 @@ fn node_to_json(n: &SegmentNode) -> Value {
             "tag": tag,
             "withinDays": within_days,
         }),
-        SegmentNode::OrganizationProperty {
-            field,
-            definition_id,
-            name,
-            prop_type,
-            op,
-            value,
-            value2,
-            values,
-        } => {
-            let mut v = json!({"kind": "organization_property", "op": op, "value": value, "value2": value2, "values": values});
-            if let Some(f) = field {
-                v["field"] = json!(f);
-            }
-            if let Some(d) = definition_id {
-                v["definitionId"] = json!(d);
-            }
-            if let Some(nm) = name {
-                v["name"] = json!(nm);
-            }
-            if let Some(t) = prop_type {
-                v["type"] = json!(t);
-            }
-            v
-        }
+        SegmentNode::OrganizationProperty { .. } => organization_property_node_to_json(n),
         SegmentNode::HistoryIssue {
             issue_kind,
             issue_local_id,
@@ -309,6 +241,96 @@ fn node_to_json(n: &SegmentNode) -> Value {
             "withinDays": within_days,
         }),
     }
+}
+
+fn customer_property_node_to_json(n: &SegmentNode) -> Value {
+    let SegmentNode::CustomerProperty {
+        definition_id,
+        name,
+        prop_type,
+        op,
+        value,
+        value2,
+        values,
+    } = n
+    else {
+        return Value::Null;
+    };
+    json!({
+        "kind": "customer_property",
+        "definitionId": definition_id,
+        "name": name,
+        "type": prop_type,
+        "op": op,
+        "value": value,
+        "value2": value2,
+        "values": values,
+    })
+}
+
+fn ticket_node_to_json(n: &SegmentNode) -> Value {
+    let SegmentNode::Ticket {
+        tags,
+        tag_mode,
+        statuses,
+        mailbox_ids,
+        assignee_ids,
+        created_within_days,
+        modified_within_days,
+        number_min,
+        number_max,
+        ai_attribute,
+        custom_fields,
+        channel,
+    } = n
+    else {
+        return Value::Null;
+    };
+    json!({
+        "kind": "ticket",
+        "tags": tags,
+        "tagMode": tag_mode,
+        "statuses": statuses,
+        "mailboxLocalIds": mailbox_ids,
+        "assigneeLocalIds": assignee_ids,
+        "createdWithinDays": created_within_days,
+        "modifiedWithinDays": modified_within_days,
+        "numberMin": number_min,
+        "numberMax": number_max,
+        "aiAttribute": ai_attribute.as_ref().map(|aa| json!({"attribute": aa.attribute, "op": aa.op, "value": aa.value})),
+        "customFields": custom_fields.iter().map(|cf| json!({"fieldLocalId": cf.field_local_id, "op": cf.op, "value": cf.value})).collect::<Vec<_>>(),
+        "channel": channel,
+    })
+}
+
+fn organization_property_node_to_json(n: &SegmentNode) -> Value {
+    let SegmentNode::OrganizationProperty {
+        field,
+        definition_id,
+        name,
+        prop_type,
+        op,
+        value,
+        value2,
+        values,
+    } = n
+    else {
+        return Value::Null;
+    };
+    let mut v = json!({"kind": "organization_property", "op": op, "value": value, "value2": value2, "values": values});
+    if let Some(f) = field {
+        v["field"] = json!(f);
+    }
+    if let Some(d) = definition_id {
+        v["definitionId"] = json!(d);
+    }
+    if let Some(nm) = name {
+        v["name"] = json!(nm);
+    }
+    if let Some(t) = prop_type {
+        v["type"] = json!(t);
+    }
+    v
 }
 
 fn as_f64(v: Option<&Value>) -> Option<f64> {
@@ -391,90 +413,16 @@ fn parse_segment_node(v: &Value, depth: u32, nodes: &mut u32) -> Result<SegmentN
     }
     let kind = v.get("kind").and_then(|k| k.as_str()).unwrap_or("");
     if kind == "group" {
-        let children = v
-            .get("children")
-            .and_then(|c| c.as_array())
-            .cloned()
-            .unwrap_or_default();
-        let combinator = if v.get("combinator").and_then(|c| c.as_str()) == Some("any") {
-            "any"
-        } else {
-            "all"
-        };
-        let mut parsed = Vec::with_capacity(children.len());
-        for c in &children {
-            parsed.push(parse_segment_node(c, depth + 1, nodes)?);
-        }
-        return Ok(SegmentNode::Group {
-            combinator: combinator.to_string(),
-            children: parsed,
-        });
+        return parse_group_node(v, depth, nodes);
     }
     let node = match kind {
-        "customer_property" => SegmentNode::CustomerProperty {
-            definition_id: as_i64(v.get("definitionId")).unwrap_or(0),
-            name: as_str(v.get("name")).unwrap_or_default(),
-            prop_type: as_str(v.get("type")).unwrap_or_else(|| "text".to_string()),
-            op: as_str(v.get("op")).unwrap_or_else(|| "equals".to_string()),
-            value: as_str(v.get("value")),
-            value2: as_str(v.get("value2")),
-            values: as_str_array(v.get("values")),
-        },
+        "customer_property" => parse_customer_property_node(v),
         "contact" => SegmentNode::Contact {
             field: as_str(v.get("field")).unwrap_or_else(|| "email".to_string()),
             op: as_str(v.get("op")).unwrap_or_else(|| "equals".to_string()),
             value: as_str(v.get("value")),
         },
-        "ticket" => {
-            let ai_attribute = v
-                .get("aiAttribute")
-                .and_then(|aa| aa.as_object())
-                .and_then(|obj| {
-                    let attr = as_str(obj.get("attribute"))?;
-                    if attr.is_empty() {
-                        return None;
-                    }
-                    Some(AiAttrTest {
-                        attribute: attr,
-                        op: as_str(obj.get("op")).unwrap_or_else(|| "equals".to_string()),
-                        value: as_str(obj.get("value")).unwrap_or_default(),
-                    })
-                });
-            let custom_fields = v
-                .get("customFields")
-                .and_then(|c| c.as_array())
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|cf| {
-                            let id = as_i64(cf.get("fieldLocalId"))?;
-                            if id <= 0 {
-                                return None;
-                            }
-                            Some(TicketCustomFieldTest {
-                                field_local_id: id,
-                                op: as_str(cf.get("op"))
-                                    .unwrap_or_else(|| "is_not_empty".to_string()),
-                                value: as_str(cf.get("value")),
-                            })
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            SegmentNode::Ticket {
-                tags: as_str_array(v.get("tags")),
-                tag_mode: as_str(v.get("tagMode")).unwrap_or_else(|| "any".to_string()),
-                statuses: as_str_array(v.get("statuses")),
-                mailbox_ids: as_i64_array(v.get("mailboxLocalIds")),
-                assignee_ids: as_i64_array(v.get("assigneeLocalIds")),
-                created_within_days: as_f64(v.get("createdWithinDays")),
-                modified_within_days: as_f64(v.get("modifiedWithinDays")),
-                number_min: as_f64(v.get("numberMin")),
-                number_max: as_f64(v.get("numberMax")),
-                ai_attribute,
-                custom_fields,
-                channel: as_str(v.get("channel")).filter(|c| !c.trim().is_empty()),
-            }
-        }
+        "ticket" => parse_ticket_node(v),
         "history" => SegmentNode::History {
             metric: as_str(v.get("metric")).unwrap_or_else(|| "ticket_count".to_string()),
             op: as_str(v.get("op")).unwrap_or_else(|| "gte".to_string()),
@@ -484,16 +432,7 @@ fn parse_segment_node(v: &Value, depth: u32, nodes: &mut u32) -> Result<SegmentN
             tag: as_str(v.get("tag")).unwrap_or_default(),
             within_days: as_f64(v.get("withinDays")),
         },
-        "organization_property" => SegmentNode::OrganizationProperty {
-            field: as_str(v.get("field")).filter(|f| f == "name" || f == "domains"),
-            definition_id: as_i64(v.get("definitionId")),
-            name: as_str(v.get("name")),
-            prop_type: as_str(v.get("type")),
-            op: as_str(v.get("op")).unwrap_or_else(|| "equals".to_string()),
-            value: as_str(v.get("value")),
-            value2: as_str(v.get("value2")),
-            values: as_str_array(v.get("values")),
-        },
+        "organization_property" => parse_organization_property_node(v),
         "history_issue" => SegmentNode::HistoryIssue {
             issue_kind: as_str(v.get("issueKind")).unwrap_or_else(|| "known_issue".to_string()),
             issue_local_id: as_i64(v.get("issueLocalId")).filter(|id| *id > 0),
@@ -527,6 +466,102 @@ fn parse_segment_node(v: &Value, depth: u32, nodes: &mut u32) -> Result<SegmentN
         },
     };
     Ok(node)
+}
+
+fn parse_group_node(v: &Value, depth: u32, nodes: &mut u32) -> Result<SegmentNode, String> {
+    let children = v
+        .get("children")
+        .and_then(|c| c.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let combinator = if v.get("combinator").and_then(|c| c.as_str()) == Some("any") {
+        "any"
+    } else {
+        "all"
+    };
+    let mut parsed = Vec::with_capacity(children.len());
+    for c in &children {
+        parsed.push(parse_segment_node(c, depth + 1, nodes)?);
+    }
+    Ok(SegmentNode::Group {
+        combinator: combinator.to_string(),
+        children: parsed,
+    })
+}
+
+fn parse_customer_property_node(v: &Value) -> SegmentNode {
+    SegmentNode::CustomerProperty {
+        definition_id: as_i64(v.get("definitionId")).unwrap_or(0),
+        name: as_str(v.get("name")).unwrap_or_default(),
+        prop_type: as_str(v.get("type")).unwrap_or_else(|| "text".to_string()),
+        op: as_str(v.get("op")).unwrap_or_else(|| "equals".to_string()),
+        value: as_str(v.get("value")),
+        value2: as_str(v.get("value2")),
+        values: as_str_array(v.get("values")),
+    }
+}
+
+fn parse_ticket_node(v: &Value) -> SegmentNode {
+    let ai_attribute = v
+        .get("aiAttribute")
+        .and_then(|aa| aa.as_object())
+        .and_then(|obj| {
+            let attr = as_str(obj.get("attribute"))?;
+            if attr.is_empty() {
+                return None;
+            }
+            Some(AiAttrTest {
+                attribute: attr,
+                op: as_str(obj.get("op")).unwrap_or_else(|| "equals".to_string()),
+                value: as_str(obj.get("value")).unwrap_or_default(),
+            })
+        });
+    let custom_fields = v
+        .get("customFields")
+        .and_then(|c| c.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|cf| {
+                    let id = as_i64(cf.get("fieldLocalId"))?;
+                    if id <= 0 {
+                        return None;
+                    }
+                    Some(TicketCustomFieldTest {
+                        field_local_id: id,
+                        op: as_str(cf.get("op")).unwrap_or_else(|| "is_not_empty".to_string()),
+                        value: as_str(cf.get("value")),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    SegmentNode::Ticket {
+        tags: as_str_array(v.get("tags")),
+        tag_mode: as_str(v.get("tagMode")).unwrap_or_else(|| "any".to_string()),
+        statuses: as_str_array(v.get("statuses")),
+        mailbox_ids: as_i64_array(v.get("mailboxLocalIds")),
+        assignee_ids: as_i64_array(v.get("assigneeLocalIds")),
+        created_within_days: as_f64(v.get("createdWithinDays")),
+        modified_within_days: as_f64(v.get("modifiedWithinDays")),
+        number_min: as_f64(v.get("numberMin")),
+        number_max: as_f64(v.get("numberMax")),
+        ai_attribute,
+        custom_fields,
+        channel: as_str(v.get("channel")).filter(|c| !c.trim().is_empty()),
+    }
+}
+
+fn parse_organization_property_node(v: &Value) -> SegmentNode {
+    SegmentNode::OrganizationProperty {
+        field: as_str(v.get("field")).filter(|f| f == "name" || f == "domains"),
+        definition_id: as_i64(v.get("definitionId")),
+        name: as_str(v.get("name")),
+        prop_type: as_str(v.get("type")),
+        op: as_str(v.get("op")).unwrap_or_else(|| "equals".to_string()),
+        value: as_str(v.get("value")),
+        value2: as_str(v.get("value2")),
+        values: as_str_array(v.get("values")),
+    }
 }
 
 fn describe_op(op: &str) -> &str {
@@ -776,375 +811,490 @@ impl<'a> SegmentEngine<'a> {
         .collect();
         slice
             .iter()
-            .map(|&cid| {
-                let emails: Vec<String> = crate::db::query_rows(
-                    self.conn,
-                    "SELECT value FROM customer_emails WHERE customer_id = ?1 AND value IS NOT NULL ORDER BY id",
-                    params![cid],
-                    |r| r.get::<_, String>(0),
-                )
-                .unwrap_or_default();
-                let properties: Vec<Value> = crate::db::query_rows(
-                    self.conn,
-                    "SELECT definition_id, value FROM customer_properties WHERE customer_id = ?1",
-                    params![cid],
-                    |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?)),
-                )
-                .unwrap_or_default()
-                    .into_iter()
-                    .filter_map(|(did, v)| {
-                        let v = v?;
-                        if v.is_empty() { None } else {
-                            Some(json!({
-                                "name": def_names.get(&did).cloned()
-                                    .unwrap_or_else(|| format!("property #{did}")),
-                                "value": v,
-                            }))
-                        }
-                    })
-                    .collect();
-                let why = self.explain_for(cid, def);
-                let matching_tickets = self.collect_matching_tickets(cid, def);
-                let excluded = exclude.contains(&cid) || dnc.contains(&cid);
-                let cust = self
-                    .conn
-                    .query_row(
-                        "SELECT c.id, c.remote_id, c.first_name, c.last_name, c.job_title,
-                                o.name AS organization,
-                                (SELECT COUNT(*) FROM conversations cv
-                                  WHERE cv.customer_local_id = c.id AND cv.deleted_at IS NULL) AS total_tickets,
-                                (SELECT COUNT(*) FROM conversations cv
-                                  WHERE cv.customer_local_id = c.id AND cv.status = 'active'
-                                    AND cv.deleted_at IS NULL) AS open_tickets,
-                                (SELECT MAX(COALESCE(cv.last_activity_at, cv.remote_created_at, cv.created_at))
-                                   FROM conversations cv
-                                  WHERE cv.customer_local_id = c.id AND cv.deleted_at IS NULL) AS last_contact
-                           FROM customers c LEFT JOIN organizations o ON o.id = c.organization_id
-                          WHERE c.id = ?1",
-                        params![cid],
-                        |r| {
-                            Ok((
-                                r.get::<_, i64>(1)?,
-                                r.get::<_, Option<String>>(2)?,
-                                r.get::<_, Option<String>>(3)?,
-                                r.get::<_, Option<String>>(4)?,
-                                r.get::<_, Option<String>>(5)?,
-                                r.get::<_, i64>(6)?,
-                                r.get::<_, i64>(7)?,
-                                r.get::<_, Option<String>>(8)?,
-                            ))
-                        },
-                    )
-                    .ok();
-                match cust {
-                    None => json!({
-                        "customer_local_id": cid,
-                        "customer_remote_id": 0,
-                        "first_name": null,
-                        "last_name": null,
-                        "emails": emails,
-                        "chosen_email": self.primary_email(cid),
-                        "organization": null,
-                        "job_title": null,
-                        "properties": properties,
-                        "open_tickets": 0,
-                        "total_tickets": 0,
-                        "last_contact": null,
-                        "why": why,
-                        "matching_tickets": matching_tickets,
-                        "excluded": excluded,
-                        "exclusion_reason": if excluded {
-                            Value::from("matched an exclusion condition")
-                        } else {
-                            Value::Null
-                        },
-                    }),
-                    Some((remote_id, first_name, last_name, job_title, organization, total, open, last_contact)) => json!({
-                        "customer_local_id": cid,
-                        "customer_remote_id": remote_id,
-                        "first_name": first_name,
-                        "last_name": last_name,
-                        "emails": emails,
-                        "chosen_email": self.primary_email(cid),
-                        "organization": organization,
-                        "job_title": job_title,
-                        "properties": properties,
-                        "open_tickets": open,
-                        "total_tickets": total,
-                        "last_contact": last_contact,
-                        "why": why,
-                        "matching_tickets": matching_tickets,
-                        "excluded": excluded,
-                        "exclusion_reason": if excluded {
-                            Value::from("matched an exclusion condition")
-                        } else {
-                            Value::Null
-                        },
-                    }),
-                }
-            })
+            .map(|&cid| self.build_row(cid, def, &def_names, exclude, dnc))
             .collect()
+    }
+
+    fn build_row(
+        &self,
+        cid: i64,
+        def: &SegmentDefinition,
+        def_names: &HashMap<i64, String>,
+        exclude: &HashSet<i64>,
+        dnc: &HashSet<i64>,
+    ) -> Value {
+        let emails = self.customer_emails(cid);
+        let properties = self.customer_property_values(cid, def_names);
+        let why = self.explain_for(cid, def);
+        let matching_tickets = self.collect_matching_tickets(cid, def);
+        let excluded = exclude.contains(&cid) || dnc.contains(&cid);
+        let exclusion_reason = if excluded {
+            Value::from("matched an exclusion condition")
+        } else {
+            Value::Null
+        };
+        let cust = self.customer_row_summary(cid);
+        match cust {
+            None => json!({
+                "customer_local_id": cid,
+                "customer_remote_id": 0,
+                "first_name": null,
+                "last_name": null,
+                "emails": emails,
+                "chosen_email": self.primary_email(cid),
+                "organization": null,
+                "job_title": null,
+                "properties": properties,
+                "open_tickets": 0,
+                "total_tickets": 0,
+                "last_contact": null,
+                "why": why,
+                "matching_tickets": matching_tickets,
+                "excluded": excluded,
+                "exclusion_reason": exclusion_reason,
+            }),
+            Some((
+                remote_id,
+                first_name,
+                last_name,
+                job_title,
+                organization,
+                total,
+                open,
+                last_contact,
+            )) => json!({
+                "customer_local_id": cid,
+                "customer_remote_id": remote_id,
+                "first_name": first_name,
+                "last_name": last_name,
+                "emails": emails,
+                "chosen_email": self.primary_email(cid),
+                "organization": organization,
+                "job_title": job_title,
+                "properties": properties,
+                "open_tickets": open,
+                "total_tickets": total,
+                "last_contact": last_contact,
+                "why": why,
+                "matching_tickets": matching_tickets,
+                "excluded": excluded,
+                "exclusion_reason": exclusion_reason,
+            }),
+        }
+    }
+
+    fn customer_emails(&self, cid: i64) -> Vec<String> {
+        crate::db::query_rows(
+            self.conn,
+            "SELECT value FROM customer_emails WHERE customer_id = ?1 AND value IS NOT NULL ORDER BY id",
+            params![cid],
+            |r| r.get::<_, String>(0),
+        )
+        .unwrap_or_default()
+    }
+
+    fn customer_property_values(&self, cid: i64, def_names: &HashMap<i64, String>) -> Vec<Value> {
+        crate::db::query_rows(
+            self.conn,
+            "SELECT definition_id, value FROM customer_properties WHERE customer_id = ?1",
+            params![cid],
+            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?)),
+        )
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|(did, v)| {
+            let v = v?;
+            if v.is_empty() {
+                None
+            } else {
+                Some(json!({
+                    "name": def_names.get(&did).cloned()
+                        .unwrap_or_else(|| format!("property #{did}")),
+                    "value": v,
+                }))
+            }
+        })
+        .collect()
+    }
+
+    fn customer_row_summary(
+        &self,
+        cid: i64,
+    ) -> Option<(
+        i64,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        i64,
+        i64,
+        Option<String>,
+    )> {
+        self.conn
+            .query_row(
+                "SELECT c.id, c.remote_id, c.first_name, c.last_name, c.job_title,
+                        o.name AS organization,
+                        (SELECT COUNT(*) FROM conversations cv
+                          WHERE cv.customer_local_id = c.id AND cv.deleted_at IS NULL) AS total_tickets,
+                        (SELECT COUNT(*) FROM conversations cv
+                          WHERE cv.customer_local_id = c.id AND cv.status = 'active'
+                            AND cv.deleted_at IS NULL) AS open_tickets,
+                        (SELECT MAX(COALESCE(cv.last_activity_at, cv.remote_created_at, cv.created_at))
+                           FROM conversations cv
+                          WHERE cv.customer_local_id = c.id AND cv.deleted_at IS NULL) AS last_contact
+                   FROM customers c LEFT JOIN organizations o ON o.id = c.organization_id
+                  WHERE c.id = ?1",
+                params![cid],
+                |r| {
+                    Ok((
+                        r.get::<_, i64>(1)?,
+                        r.get::<_, Option<String>>(2)?,
+                        r.get::<_, Option<String>>(3)?,
+                        r.get::<_, Option<String>>(4)?,
+                        r.get::<_, Option<String>>(5)?,
+                        r.get::<_, i64>(6)?,
+                        r.get::<_, i64>(7)?,
+                        r.get::<_, Option<String>>(8)?,
+                    ))
+                },
+            )
+            .ok()
     }
 
     fn explain_for(&self, cid: i64, def: &SegmentDefinition) -> Vec<Value> {
         let mut out: Vec<Value> = Vec::new();
-        fn walk(engine: &SegmentEngine<'_>, cid: i64, nodes: &[SegmentNode], out: &mut Vec<Value>) {
-            for n in nodes {
-                match n {
-                    SegmentNode::Group { children, .. } => walk(engine, cid, children, out),
-                    SegmentNode::CustomerProperty {
-                        definition_id,
-                        name,
-                        op,
-                        value: _,
-                        values,
-                        ..
-                    } => {
-                        let row: Option<Option<String>> = engine
-                            .conn
-                            .query_row(
-                                "SELECT cp.value FROM customer_properties cp
-                                  WHERE cp.customer_id = ?1 AND cp.definition_id = ?2",
-                                params![cid, definition_id],
-                                |r| r.get::<_, Option<String>>(0),
-                            )
-                            .ok();
-                        let Some(v) = row.flatten() else { continue };
-                        if v.is_empty() {
-                            continue;
-                        }
-                        if op == "is_empty" {
-                            continue;
-                        }
-                        if op == "is_any_of" || op == "is_none_of" {
-                            out.push(json!({
-                                "text": format!(
-                                    "{}: \"{}\" {} {}",
-                                    name, v,
-                                    if op == "is_any_of" { "is one of" } else { "is none of" },
-                                    values.join(", ")),
-                            }));
-                        } else {
-                            out.push(json!({ "text": format!("{} = {}", name, v) }));
-                        }
+        self.explain_walk(cid, &def.conditions, &mut out);
+        out
+    }
+
+    fn explain_walk(&self, cid: i64, nodes: &[SegmentNode], out: &mut Vec<Value>) {
+        for n in nodes {
+            match n {
+                SegmentNode::Group { children, .. } => self.explain_walk(cid, children, out),
+                SegmentNode::CustomerProperty {
+                    definition_id,
+                    name,
+                    op,
+                    values,
+                    ..
+                } => {
+                    self.explain_customer_property(cid, *definition_id, name, op, values, out);
+                }
+                SegmentNode::Contact { field, op, value } => {
+                    self.explain_contact(cid, field, op, value, out);
+                }
+                SegmentNode::Ticket { .. } => self.explain_ticket(cid, n, out),
+                SegmentNode::History { metric, op, value } => {
+                    out.push(json!({ "text": describe_history(metric, op, *value) }));
+                }
+                SegmentNode::HistoryTag { tag, within_days } => {
+                    let mut s = format!("has a ticket tagged \"{tag}\"");
+                    if let Some(d) = within_days {
+                        s.push_str(&format!(" within {d} days"));
                     }
-                    SegmentNode::Contact { field, op, value } => match field.as_str() {
-                        "email_domain" => {
-                            if let Some(email) = engine.primary_email(cid) {
-                                let domain = email.split('@').nth(1).unwrap_or("");
-                                out.push(json!({ "text": format!("email domain: {domain}") }));
-                            }
-                        }
-                        "email" => {
-                            if let Some(email) = engine.primary_email(cid) {
-                                out.push(json!({
-                                    "text": format!("email {} {}",
-                                        describe_op(op),
-                                        value.clone().unwrap_or(email)),
-                                }));
-                            }
-                        }
-                        "organization" => {
-                            let org: Option<String> = engine
-                                .conn
-                                .query_row(
-                                    "SELECT o.name FROM customers c
-                                          LEFT JOIN organizations o ON o.id = c.organization_id
-                                         WHERE c.id = ?1",
-                                    params![cid],
-                                    |r| r.get::<_, Option<String>>(0),
-                                )
-                                .ok()
-                                .flatten();
-                            if let Some(org) = org {
-                                out.push(json!({
-                                    "text": format!("organization {} {}",
-                                        describe_op(op),
-                                        value.clone().unwrap_or(org)),
-                                }));
-                            }
-                        }
-                        "has_email" | "has_phone" | "has_multiple_emails" => {
-                            out.push(json!({ "text": describe_contact_presence(field) }));
-                        }
-                        other => {
-                            let col = match other {
-                                "name" => "name",
-                                "job_title" => "job title",
-                                "location" => "location",
-                                "background" => "background",
-                                f => f,
-                            };
-                            out.push(json!({
-                                "text": format!("{} {} {}",
-                                    col, describe_op(op), value.clone().unwrap_or_default()),
-                            }));
-                        }
-                    },
-                    SegmentNode::Ticket {
-                        tags,
-                        tag_mode,
-                        statuses,
-                        mailbox_ids,
-                        created_within_days,
-                        modified_within_days,
-                        ..
-                    } => {
-                        let tickets = engine.tickets_for_customer_matching(cid, n);
-                        if !tickets.is_empty() {
-                            let mut bits: Vec<String> = Vec::new();
-                            let tags_clean: Vec<String> = tags
-                                .iter()
-                                .map(|t| t.trim().to_string())
-                                .filter(|t| !t.is_empty())
-                                .collect();
-                            if !tags_clean.is_empty() {
-                                let mode = match tag_mode.as_str() {
-                                    "all" => "ALL of",
-                                    "none" => "NONE of",
-                                    _ => "ANY of",
-                                };
-                                bits.push(format!("has {mode}: {}", tags_clean.join(", ")));
-                            }
-                            let statuses_clean: Vec<String> =
-                                statuses.iter().filter(|s| !s.is_empty()).cloned().collect();
-                            if !statuses_clean.is_empty() {
-                                bits.push(format!("status: {}", statuses_clean.join("/")));
-                            }
-                            if !mailbox_ids.is_empty() {
-                                bits.push("inbox filtered".to_string());
-                            }
-                            if let Some(d) = created_within_days {
-                                bits.push(format!("created within {d} days"));
-                            }
-                            if let Some(d) = modified_within_days {
-                                bits.push(format!("modified within {d} days"));
-                            }
-                            let text = if bits.is_empty() {
-                                "Ticket match".to_string()
-                            } else {
-                                format!("Ticket {}", bits.join(" + "))
-                            };
-                            out.push(json!({ "text": text, "tickets": tickets }));
-                        } else {
-                            out.push(json!({ "text": "Ticket condition satisfied" }));
-                        }
-                    }
-                    SegmentNode::History { metric, op, value } => {
-                        out.push(json!({ "text": describe_history(metric, op, *value) }));
-                    }
-                    SegmentNode::HistoryTag { tag, within_days } => {
-                        let mut s = format!("has a ticket tagged \"{tag}\"");
-                        if let Some(d) = within_days {
-                            s.push_str(&format!(" within {d} days"));
-                        }
-                        out.push(json!({ "text": s }));
-                    }
-                    SegmentNode::OrganizationProperty {
-                        field,
-                        definition_id,
-                        name,
-                        op,
-                        value,
-                        ..
-                    } => {
-                        let field_name = match field.as_deref() {
-                            Some("name") => "organization name".to_string(),
-                            Some("domains") => "organization domains".to_string(),
-                            _ => match (name, definition_id) {
-                                (Some(n), _) => n.clone(),
-                                (None, Some(id)) => format!("organization property #{id}"),
-                                (None, None) => "organization property #?".to_string(),
-                            },
-                        };
-                        if op == "is_empty" || op == "is_not_empty" {
-                            out.push(
-                                json!({ "text": format!("{} {}", field_name, describe_op(op)) }),
-                            );
-                        } else {
-                            out.push(json!({
-                                "text": format!("{} {} {}", field_name, describe_op(op),
-                                    value.clone().unwrap_or_default()),
-                            }));
-                        }
-                    }
-                    SegmentNode::HistoryIssue {
-                        issue_kind,
-                        issue_local_id,
-                        ..
-                    } => {
-                        let label = if issue_kind == "cluster" {
-                            "issue cluster"
-                        } else {
-                            "known issue"
-                        };
-                        let s = match issue_local_id {
-                            Some(id) => format!("linked to {label} #{id}"),
-                            None => format!("linked to at least one {label}"),
-                        };
-                        out.push(json!({ "text": s }));
-                    }
-                    SegmentNode::IncidentExposure {
-                        incident_id,
-                        within_days,
-                    } => {
-                        let mut s = match incident_id {
-                            Some(id) => format!("exposed to incident #{id}"),
-                            None => "exposed to an active incident".to_string(),
-                        };
-                        if let Some(d) = within_days {
-                            s.push_str(&format!(" within {d} days"));
-                        }
-                        out.push(json!({ "text": s }));
-                    }
-                    SegmentNode::CampaignHistory {
-                        relation,
-                        campaign_id,
-                    } => {
-                        let rel = match relation.as_str() {
-                            "received" => "received an outreach campaign",
-                            "replied" => "replied to an outreach campaign",
-                            _ => "never received an outreach campaign",
-                        };
-                        let s = match campaign_id {
-                            Some(id) => format!("{rel} (#{id})"),
-                            None => rel.to_string(),
-                        };
-                        out.push(json!({ "text": s }));
-                    }
-                    SegmentNode::SupportHealth { metric, op, value } => {
-                        out.push(json!({
-                            "text": format!("support health: {} {} {}",
-                                metric.replace('_', " "),
-                                if op == "gte" { "at least" } else { "at most" },
-                                value),
-                        }));
-                    }
-                    SegmentNode::CustomObjectLink { type_id } => {
-                        let s = match type_id {
-                            Some(id) => format!("linked to a custom object of type #{id}"),
-                            None => "linked to a custom object".to_string(),
-                        };
-                        out.push(json!({ "text": s }));
-                    }
-                    SegmentNode::CustomerEvent {
-                        event_kind,
-                        within_days,
-                    } => {
-                        let mut s = format!(
-                            "timeline includes a \"{}\" event",
-                            event_kind.replace('_', " ")
-                        );
-                        if let Some(d) = within_days {
-                            s.push_str(&format!(" within {d} days"));
-                        }
-                        out.push(json!({ "text": s }));
-                    }
+                    out.push(json!({ "text": s }));
+                }
+                SegmentNode::OrganizationProperty { .. } => {
+                    self.explain_organization_property(n, out);
+                }
+                SegmentNode::HistoryIssue {
+                    issue_kind,
+                    issue_local_id,
+                    ..
+                } => {
+                    self.explain_history_issue(issue_kind, issue_local_id, out);
+                }
+                SegmentNode::IncidentExposure {
+                    incident_id,
+                    within_days,
+                } => {
+                    self.explain_incident_exposure(incident_id, within_days, out);
+                }
+                SegmentNode::CampaignHistory {
+                    relation,
+                    campaign_id,
+                } => {
+                    self.explain_campaign_history(relation, campaign_id, out);
+                }
+                SegmentNode::SupportHealth { metric, op, value } => {
+                    out.push(json!({
+                        "text": format!("support health: {} {} {}",
+                            metric.replace('_', " "),
+                            if op == "gte" { "at least" } else { "at most" },
+                            value),
+                    }));
+                }
+                SegmentNode::CustomObjectLink { type_id } => {
+                    let s = match type_id {
+                        Some(id) => format!("linked to a custom object of type #{id}"),
+                        None => "linked to a custom object".to_string(),
+                    };
+                    out.push(json!({ "text": s }));
+                }
+                SegmentNode::CustomerEvent {
+                    event_kind,
+                    within_days,
+                } => {
+                    self.explain_customer_event(event_kind, within_days, out);
                 }
             }
         }
-        walk(self, cid, &def.conditions, &mut out);
-        out
+    }
+
+    fn explain_customer_property(
+        &self,
+        cid: i64,
+        definition_id: i64,
+        name: &str,
+        op: &str,
+        values: &[String],
+        out: &mut Vec<Value>,
+    ) {
+        let row: Option<Option<String>> = self
+            .conn
+            .query_row(
+                "SELECT cp.value FROM customer_properties cp
+                                  WHERE cp.customer_id = ?1 AND cp.definition_id = ?2",
+                params![cid, definition_id],
+                |r| r.get::<_, Option<String>>(0),
+            )
+            .ok();
+        let Some(v) = row.flatten() else {
+            return;
+        };
+        if v.is_empty() {
+            return;
+        }
+        if op == "is_empty" {
+            return;
+        }
+        if op == "is_any_of" || op == "is_none_of" {
+            out.push(json!({
+                "text": format!(
+                    "{}: \"{}\" {} {}",
+                    name, v,
+                    if op == "is_any_of" { "is one of" } else { "is none of" },
+                    values.join(", ")),
+            }));
+        } else {
+            out.push(json!({ "text": format!("{} = {}", name, v) }));
+        }
+    }
+
+    fn explain_contact(
+        &self,
+        cid: i64,
+        field: &str,
+        op: &str,
+        value: &Option<String>,
+        out: &mut Vec<Value>,
+    ) {
+        match field {
+            "email_domain" => {
+                if let Some(email) = self.primary_email(cid) {
+                    let domain = email.split('@').nth(1).unwrap_or("");
+                    out.push(json!({ "text": format!("email domain: {domain}") }));
+                }
+            }
+            "email" => {
+                if let Some(email) = self.primary_email(cid) {
+                    out.push(json!({
+                        "text": format!("email {} {}",
+                            describe_op(op),
+                            value.clone().unwrap_or(email)),
+                    }));
+                }
+            }
+            "organization" => {
+                let org: Option<String> = self
+                    .conn
+                    .query_row(
+                        "SELECT o.name FROM customers c
+                                          LEFT JOIN organizations o ON o.id = c.organization_id
+                                         WHERE c.id = ?1",
+                        params![cid],
+                        |r| r.get::<_, Option<String>>(0),
+                    )
+                    .ok()
+                    .flatten();
+                if let Some(org) = org {
+                    out.push(json!({
+                        "text": format!("organization {} {}",
+                            describe_op(op),
+                            value.clone().unwrap_or(org)),
+                    }));
+                }
+            }
+            "has_email" | "has_phone" | "has_multiple_emails" => {
+                out.push(json!({ "text": describe_contact_presence(field) }));
+            }
+            other => {
+                let col = match other {
+                    "name" => "name",
+                    "job_title" => "job title",
+                    "location" => "location",
+                    "background" => "background",
+                    f => f,
+                };
+                out.push(json!({
+                    "text": format!("{} {} {}",
+                        col, describe_op(op), value.clone().unwrap_or_default()),
+                }));
+            }
+        }
+    }
+
+    fn explain_ticket(&self, cid: i64, n: &SegmentNode, out: &mut Vec<Value>) {
+        let SegmentNode::Ticket {
+            tags,
+            tag_mode,
+            statuses,
+            mailbox_ids,
+            created_within_days,
+            modified_within_days,
+            ..
+        } = n
+        else {
+            return;
+        };
+        let tickets = self.tickets_for_customer_matching(cid, n);
+        if !tickets.is_empty() {
+            let mut bits: Vec<String> = Vec::new();
+            let tags_clean: Vec<String> = tags
+                .iter()
+                .map(|t| t.trim().to_string())
+                .filter(|t| !t.is_empty())
+                .collect();
+            if !tags_clean.is_empty() {
+                let mode = match tag_mode.as_str() {
+                    "all" => "ALL of",
+                    "none" => "NONE of",
+                    _ => "ANY of",
+                };
+                bits.push(format!("has {mode}: {}", tags_clean.join(", ")));
+            }
+            let statuses_clean: Vec<String> =
+                statuses.iter().filter(|s| !s.is_empty()).cloned().collect();
+            if !statuses_clean.is_empty() {
+                bits.push(format!("status: {}", statuses_clean.join("/")));
+            }
+            if !mailbox_ids.is_empty() {
+                bits.push("inbox filtered".to_string());
+            }
+            if let Some(d) = created_within_days {
+                bits.push(format!("created within {d} days"));
+            }
+            if let Some(d) = modified_within_days {
+                bits.push(format!("modified within {d} days"));
+            }
+            let text = if bits.is_empty() {
+                "Ticket match".to_string()
+            } else {
+                format!("Ticket {}", bits.join(" + "))
+            };
+            out.push(json!({ "text": text, "tickets": tickets }));
+        } else {
+            out.push(json!({ "text": "Ticket condition satisfied" }));
+        }
+    }
+
+    fn explain_organization_property(&self, n: &SegmentNode, out: &mut Vec<Value>) {
+        let SegmentNode::OrganizationProperty {
+            field,
+            definition_id,
+            name,
+            op,
+            value,
+            ..
+        } = n
+        else {
+            return;
+        };
+        let field_name = match field.as_deref() {
+            Some("name") => "organization name".to_string(),
+            Some("domains") => "organization domains".to_string(),
+            _ => match (name, definition_id) {
+                (Some(n), _) => n.clone(),
+                (None, Some(id)) => format!("organization property #{id}"),
+                (None, None) => "organization property #?".to_string(),
+            },
+        };
+        if op == "is_empty" || op == "is_not_empty" {
+            out.push(json!({ "text": format!("{} {}", field_name, describe_op(op)) }));
+        } else {
+            out.push(json!({
+                "text": format!("{} {} {}", field_name, describe_op(op),
+                    value.clone().unwrap_or_default()),
+            }));
+        }
+    }
+
+    fn explain_history_issue(
+        &self,
+        issue_kind: &str,
+        issue_local_id: &Option<i64>,
+        out: &mut Vec<Value>,
+    ) {
+        let label = if issue_kind == "cluster" {
+            "issue cluster"
+        } else {
+            "known issue"
+        };
+        let s = match issue_local_id {
+            Some(id) => format!("linked to {label} #{id}"),
+            None => format!("linked to at least one {label}"),
+        };
+        out.push(json!({ "text": s }));
+    }
+
+    fn explain_incident_exposure(
+        &self,
+        incident_id: &Option<i64>,
+        within_days: &Option<f64>,
+        out: &mut Vec<Value>,
+    ) {
+        let mut s = match incident_id {
+            Some(id) => format!("exposed to incident #{id}"),
+            None => "exposed to an active incident".to_string(),
+        };
+        if let Some(d) = within_days {
+            s.push_str(&format!(" within {d} days"));
+        }
+        out.push(json!({ "text": s }));
+    }
+
+    fn explain_campaign_history(
+        &self,
+        relation: &str,
+        campaign_id: &Option<i64>,
+        out: &mut Vec<Value>,
+    ) {
+        let rel = match relation {
+            "received" => "received an outreach campaign",
+            "replied" => "replied to an outreach campaign",
+            _ => "never received an outreach campaign",
+        };
+        let s = match campaign_id {
+            Some(id) => format!("{rel} (#{id})"),
+            None => rel.to_string(),
+        };
+        out.push(json!({ "text": s }));
+    }
+
+    fn explain_customer_event(
+        &self,
+        event_kind: &str,
+        within_days: &Option<f64>,
+        out: &mut Vec<Value>,
+    ) {
+        let mut s = format!(
+            "timeline includes a \"{}\" event",
+            event_kind.replace('_', " ")
+        );
+        if let Some(d) = within_days {
+            s.push_str(&format!(" within {d} days"));
+        }
+        out.push(json!({ "text": s }));
     }
 }
 

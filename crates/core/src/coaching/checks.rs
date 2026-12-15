@@ -450,90 +450,7 @@ pub(super) fn check_internal_leakage(
     draft: &str,
 ) -> Value {
     let kind = "internal_information_leakage";
-    let mut corpus: Vec<(String, String)> = Vec::new();
-    for note in threads.iter().filter(|t| t.kind == "note").rev().take(100) {
-        if !note.text.trim().is_empty() {
-            corpus.push((
-                format!("internal note (thread #{})", note.id),
-                note.text.clone(),
-            ));
-        }
-    }
-    let collect_internal =
-        |sql: &str, describe: &dyn Fn(&str, &str, &str) -> String| -> Vec<(String, String)> {
-            let mut out = Vec::new();
-            let rows: Vec<(String, Option<String>, Option<String>)> =
-                crate::db::query_rows(conn, sql, params![conv.id], |r| {
-                    Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-                })
-                .unwrap_or_default();
-            for (name, internal_explanation, known_cause) in rows {
-                for (field, value) in [
-                    ("internal_explanation", internal_explanation),
-                    ("known_cause", known_cause),
-                ] {
-                    if let Some(v) = value
-                        && !v.trim().is_empty()
-                    {
-                        out.push((describe(&name, field, &v), v));
-                    }
-                }
-            }
-            out
-        };
-    corpus.extend(collect_internal(
-        "SELECT i.code, i.internal_explanation, i.known_cause FROM incident_conversations ic
-            JOIN incidents i ON i.id = ic.incident_id WHERE ic.conversation_id = ?1",
-        &|code, field, _| format!("incident {code} {field} (internal)"),
-    ));
-    corpus.extend(collect_internal(
-        "SELECT ki.title, ki.internal_explanation, ki.known_cause FROM known_issue_conversations kic
-            JOIN known_issues ki ON ki.id = kic.known_issue_id WHERE kic.conversation_id = ?1",
-        &|title, field, _| format!("known issue \"{title}\" {field} (internal)"),
-    ));
-    {
-        let docs: Vec<(String, Option<String>)> = crate::db::query_rows(
-            conn,
-            "SELECT DISTINCT kd.title, kd.content FROM ai_sources s
-                JOIN ai_runs r ON r.id = s.run_id
-                JOIN knowledge_documents kd ON kd.id = s.source_id
-             WHERE r.conversation_id = ?1 AND s.source_type = 'knowledge_document' AND kd.visibility = 'internal_only'",
-            params![conv.id],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .unwrap_or_default();
-        for (title, content) in docs.into_iter().take(10) {
-            if let Some(content) = content
-                && !content.trim().is_empty()
-            {
-                corpus.push((
-                    format!("internal knowledge document \"{title}\""),
-                    cap_chars(&content, 8000),
-                ));
-            }
-        }
-    }
-    {
-        let articles: Vec<(String, String)> = crate::db::query_rows(
-            conn,
-            "SELECT DISTINCT da.name, COALESCE(da.text, '') FROM ai_sources s
-                JOIN ai_runs r ON r.id = s.run_id
-                JOIN docs_articles da ON da.id = s.source_id
-             WHERE r.conversation_id = ?1 AND s.source_type = 'help_center_article'
-               AND COALESCE(da.status, 'draft') != 'published'",
-            params![conv.id],
-            |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
-        )
-        .unwrap_or_default();
-        for (title, content) in articles.into_iter().take(10) {
-            if !content.trim().is_empty() {
-                corpus.push((
-                    format!("internal help center article \"{title}\""),
-                    cap_chars(&content, 8000),
-                ));
-            }
-        }
-    }
+    let corpus = internal_leakage_corpus(conn, conv, threads);
     if corpus.is_empty() {
         return result(
             kind,
@@ -543,32 +460,7 @@ pub(super) fn check_internal_leakage(
             false,
         );
     }
-    let draft_words = normalize_words(draft);
-    let mut draft_grams: HashSet<String> = HashSet::new();
-    for i in 0..draft_words.len().saturating_sub(5) {
-        let gram = draft_words[i..i + 6].join(" ");
-        draft_grams.insert(gram);
-    }
-    let mut findings: Vec<Value> = Vec::new();
-    for (description, text) in &corpus {
-        let source_words = normalize_words(text);
-        let mut hit: Option<String> = None;
-        let mut i = 0;
-        while i + 6 <= source_words.len() && hit.is_none() {
-            let gram = source_words[i..i + 6].join(" ");
-            if draft_grams.contains(&gram) {
-                hit = Some(gram);
-            }
-            i += 1;
-        }
-        if hit.is_some() {
-            findings.push(json!({
-                "draft_excerpt": cap_chars(draft, EXCERPT_CAP),
-                "evidence": [evidence(description.clone(), cap_chars(text, EXCERPT_CAP), None, None, None)],
-                "advice": "This draft shares a verbatim span with internal-only material. Rewrite that passage in customer-safe language before sending."
-            }));
-        }
-    }
+    let findings = internal_leakage_findings(&corpus, draft);
     let detail = if !findings.is_empty() {
         format!(
             "{} verbatim span(s) shared with internal-only material (6+ consecutive words).",
@@ -591,6 +483,150 @@ pub(super) fn check_internal_leakage(
         findings,
         false,
     )
+}
+
+fn internal_leakage_corpus(
+    conn: &Connection,
+    conv: &ConvRow,
+    threads: &[ThreadRow],
+) -> Vec<(String, String)> {
+    let mut corpus: Vec<(String, String)> = internal_note_corpus(threads);
+    corpus.extend(collect_internal_fields(
+        conn,
+        conv.id,
+        "SELECT i.code, i.internal_explanation, i.known_cause FROM incident_conversations ic
+            JOIN incidents i ON i.id = ic.incident_id WHERE ic.conversation_id = ?1",
+        &|code, field, _| format!("incident {code} {field} (internal)"),
+    ));
+    corpus.extend(collect_internal_fields(
+        conn,
+        conv.id,
+        "SELECT ki.title, ki.internal_explanation, ki.known_cause FROM known_issue_conversations kic
+            JOIN known_issues ki ON ki.id = kic.known_issue_id WHERE kic.conversation_id = ?1",
+        &|title, field, _| format!("known issue \"{title}\" {field} (internal)"),
+    ));
+    corpus.extend(internal_document_corpus(conn, conv.id));
+    corpus.extend(internal_article_corpus(conn, conv.id));
+    corpus
+}
+
+fn internal_note_corpus(threads: &[ThreadRow]) -> Vec<(String, String)> {
+    let mut corpus: Vec<(String, String)> = Vec::new();
+    for note in threads.iter().filter(|t| t.kind == "note").rev().take(100) {
+        if !note.text.trim().is_empty() {
+            corpus.push((
+                format!("internal note (thread #{})", note.id),
+                note.text.clone(),
+            ));
+        }
+    }
+    corpus
+}
+
+fn collect_internal_fields(
+    conn: &Connection,
+    conv_id: i64,
+    sql: &str,
+    describe: &dyn Fn(&str, &str, &str) -> String,
+) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let rows: Vec<(String, Option<String>, Option<String>)> =
+        crate::db::query_rows(conn, sql, params![conv_id], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
+        .unwrap_or_default();
+    for (name, internal_explanation, known_cause) in rows {
+        for (field, value) in [
+            ("internal_explanation", internal_explanation),
+            ("known_cause", known_cause),
+        ] {
+            if let Some(v) = value
+                && !v.trim().is_empty()
+            {
+                out.push((describe(&name, field, &v), v));
+            }
+        }
+    }
+    out
+}
+
+fn internal_document_corpus(conn: &Connection, conv_id: i64) -> Vec<(String, String)> {
+    let mut corpus = Vec::new();
+    let docs: Vec<(String, Option<String>)> = crate::db::query_rows(
+        conn,
+        "SELECT DISTINCT kd.title, kd.content FROM ai_sources s
+                JOIN ai_runs r ON r.id = s.run_id
+                JOIN knowledge_documents kd ON kd.id = s.source_id
+             WHERE r.conversation_id = ?1 AND s.source_type = 'knowledge_document' AND kd.visibility = 'internal_only'",
+        params![conv_id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )
+    .unwrap_or_default();
+    for (title, content) in docs.into_iter().take(10) {
+        if let Some(content) = content
+            && !content.trim().is_empty()
+        {
+            corpus.push((
+                format!("internal knowledge document \"{title}\""),
+                cap_chars(&content, 8000),
+            ));
+        }
+    }
+    corpus
+}
+
+fn internal_article_corpus(conn: &Connection, conv_id: i64) -> Vec<(String, String)> {
+    let mut corpus = Vec::new();
+    let articles: Vec<(String, String)> = crate::db::query_rows(
+        conn,
+        "SELECT DISTINCT da.name, COALESCE(da.text, '') FROM ai_sources s
+                JOIN ai_runs r ON r.id = s.run_id
+                JOIN docs_articles da ON da.id = s.source_id
+             WHERE r.conversation_id = ?1 AND s.source_type = 'help_center_article'
+               AND COALESCE(da.status, 'draft') != 'published'",
+        params![conv_id],
+        |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+    )
+    .unwrap_or_default();
+    for (title, content) in articles.into_iter().take(10) {
+        if !content.trim().is_empty() {
+            corpus.push((
+                format!("internal help center article \"{title}\""),
+                cap_chars(&content, 8000),
+            ));
+        }
+    }
+    corpus
+}
+
+fn internal_leakage_findings(corpus: &[(String, String)], draft: &str) -> Vec<Value> {
+    let draft_words = normalize_words(draft);
+    let mut draft_grams: HashSet<String> = HashSet::new();
+    for i in 0..draft_words.len().saturating_sub(5) {
+        let gram = draft_words[i..i + 6].join(" ");
+        draft_grams.insert(gram);
+    }
+    let mut findings: Vec<Value> = Vec::new();
+    for (description, text) in corpus {
+        let source_words = normalize_words(text);
+        let mut hit: Option<String> = None;
+        let mut i = 0;
+        while i + 6 <= source_words.len() && hit.is_none() {
+            let gram = source_words[i..i + 6].join(" ");
+            if draft_grams.contains(&gram) {
+                hit = Some(gram);
+            }
+            i += 1;
+        }
+        if hit.is_some() {
+            findings.push(json!({
+                "draft_excerpt": cap_chars(draft, EXCERPT_CAP),
+                "evidence": [evidence(description.clone(), cap_chars(text, EXCERPT_CAP), None, None, None)],
+                "advice": "This draft shares a verbatim span with internal-only material. Rewrite that passage in customer-safe language before sending."
+            }));
+        }
+    }
+    findings
 }
 
 pub(super) fn check_wrong_context(
