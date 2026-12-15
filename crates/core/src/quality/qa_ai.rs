@@ -90,66 +90,10 @@ pub(crate) async fn compute_qa_ai_layer(
             ),
         };
     }
-    let threads: Vec<(i64, String, String)> = crate::db::query_rows(
-        conn,
-        "SELECT id, type, COALESCE(body_html, body_text, '') FROM conversation_threads
-             WHERE conversation_id = ?1 AND deleted_at IS NULL AND state = 'published'
-             ORDER BY COALESCE(remote_created_at, created_at) ASC LIMIT 40",
-        params![conversation_id],
-        |r| {
-            Ok((
-                r.get::<_, i64>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, String>(2)?,
-            ))
-        },
-    )
-    .unwrap_or_default();
-    let transcript: String = {
-        let lines: Vec<String> = threads
-            .iter()
-            .map(|(id, ttype, body)| {
-                let author = match ttype.as_str() {
-                    "customer" => "customer",
-                    "reply" => "agent",
-                    _ => "note",
-                };
-                let text = crate::textutil::html_to_text(body);
-                format!("[{author} #{id}] {}", cap_chars(&text, 600))
-            })
-            .collect();
-        cap_chars(&lines.join("\n"), 8000)
-    };
-    let prompt = [
-        "You are reviewing a CLOSED support conversation for quality insight. Answer strictly as JSON:".to_string(),
-        "{\"answered\":{\"value\":\"yes|no|unclear\",\"reasoning\":\"...\",\"evidence_thread_ids\":[1]},\"evidence_supported\":{\"value\":\"yes|partially|no|unclear\",\"reasoning\":\"...\"},\"correct_issue\":{\"value\":\"yes|no|unclear\",\"reasoning\":\"...\"},\"suggestions\":{\"kb_improve\":false,\"kb_reason\":\"...\",\"saved_reply_suggested\":false,\"saved_reply_title\":null,\"issue_association\":null}}".to_string(),
-        "Rules: base every claim on the transcript; cite thread ids from the transcript; when uncertain answer \"unclear\"; never invent ids; suggestions are recommendations for humans, nothing auto-applies.".to_string(),
-        "Transcript:".to_string(),
-        transcript,
-    ]
-    .join("\n");
-
-    use sha2::{Digest, Sha256};
-    let input_hash = {
-        let mut hasher = Sha256::new();
-        hasher.update(prompt.as_bytes());
-        crate::crypto::hex(&hasher.finalize())
-    };
-    let run_id = crate::ai_pipeline::start_run(
-        conn,
-        "post_resolution_qa",
-        Some(conversation_id),
-        None,
-        QA_PROMPT_VERSION,
-        Some(&input_hash),
-        &json!({
-            "conversationId": conversation_id,
-            "promptVersion": QA_PROMPT_VERSION,
-            "inputHash": input_hash
-        }),
-    )
-    .unwrap_or(0);
-
+    let transcript = qa_ai_transcript(conn, conversation_id);
+    let prompt = qa_ai_prompt(transcript);
+    let input_hash = qa_ai_input_hash(&prompt);
+    let run_id = start_qa_ai_run(conn, conversation_id, &input_hash);
     let chat_result = backend
         .chat_qa(
             vec![
@@ -167,7 +111,6 @@ pub(crate) async fn compute_qa_ai_layer(
             true,
         )
         .await;
-
     match chat_result {
         Err(e) => {
             crate::log_failure(
@@ -188,6 +131,72 @@ pub(crate) async fn compute_qa_ai_layer(
             conversation_id,
         ),
     }
+}
+
+fn qa_ai_transcript(conn: &Connection, conversation_id: i64) -> String {
+    let threads: Vec<(i64, String, String)> = crate::db::query_rows(
+        conn,
+        "SELECT id, type, COALESCE(body_html, body_text, '') FROM conversation_threads
+             WHERE conversation_id = ?1 AND deleted_at IS NULL AND state = 'published'
+             ORDER BY COALESCE(remote_created_at, created_at) ASC LIMIT 40",
+        params![conversation_id],
+        |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        },
+    )
+    .unwrap_or_default();
+    let lines: Vec<String> = threads
+        .iter()
+        .map(|(id, ttype, body)| {
+            let author = match ttype.as_str() {
+                "customer" => "customer",
+                "reply" => "agent",
+                _ => "note",
+            };
+            let text = crate::textutil::html_to_text(body);
+            format!("[{author} #{id}] {}", cap_chars(&text, 600))
+        })
+        .collect();
+    cap_chars(&lines.join("\n"), 8000)
+}
+
+fn qa_ai_prompt(transcript: String) -> String {
+    [
+        "You are reviewing a CLOSED support conversation for quality insight. Answer strictly as JSON:".to_string(),
+        "{\"answered\":{\"value\":\"yes|no|unclear\",\"reasoning\":\"...\",\"evidence_thread_ids\":[1]},\"evidence_supported\":{\"value\":\"yes|partially|no|unclear\",\"reasoning\":\"...\"},\"correct_issue\":{\"value\":\"yes|no|unclear\",\"reasoning\":\"...\"},\"suggestions\":{\"kb_improve\":false,\"kb_reason\":\"...\",\"saved_reply_suggested\":false,\"saved_reply_title\":null,\"issue_association\":null}}".to_string(),
+        "Rules: base every claim on the transcript; cite thread ids from the transcript; when uncertain answer \"unclear\"; never invent ids; suggestions are recommendations for humans, nothing auto-applies.".to_string(),
+        "Transcript:".to_string(),
+        transcript,
+    ]
+    .join("\n")
+}
+
+fn qa_ai_input_hash(prompt: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(prompt.as_bytes());
+    crate::crypto::hex(&hasher.finalize())
+}
+
+fn start_qa_ai_run(conn: &Connection, conversation_id: i64, input_hash: &str) -> i64 {
+    crate::ai_pipeline::start_run(
+        conn,
+        "post_resolution_qa",
+        Some(conversation_id),
+        None,
+        QA_PROMPT_VERSION,
+        Some(input_hash),
+        &json!({
+            "conversationId": conversation_id,
+            "promptVersion": QA_PROMPT_VERSION,
+            "inputHash": input_hash
+        }),
+    )
+    .unwrap_or(0)
 }
 
 fn finish_qa_ai_layer(

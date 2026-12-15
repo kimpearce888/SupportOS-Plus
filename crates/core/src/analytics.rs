@@ -123,8 +123,17 @@ fn radar_alert(
 pub fn issue_radar_impl(conn: &rusqlite::Connection) -> Vec<Value> {
     let mut alerts: Vec<Value> = Vec::new();
     let clusters = radar_clusters(conn);
+    alerts.extend(cluster_trend_alerts(&clusters));
+    alerts.extend(question_alerts(conn));
+    alerts.extend(escalation_alert(conn));
+    alerts.extend(rating_correlated_alerts(conn, &clusters));
+    alerts.extend(radar_extensions(conn, &clusters));
+    alerts
+}
 
-    for c in &clusters {
+fn cluster_trend_alerts(clusters: &[RadarCluster]) -> Vec<Value> {
+    let mut alerts: Vec<Value> = Vec::new();
+    for c in clusters {
         if c.trend == "new" && c.conversation_ids.len() >= 2 {
             alerts.push(radar_alert(
                 "new_cluster",
@@ -172,7 +181,11 @@ pub fn issue_radar_impl(conn: &rusqlite::Connection) -> Vec<Value> {
             ));
         }
     }
+    alerts
+}
 
+fn question_alerts(conn: &rusqlite::Connection) -> Vec<Value> {
+    let mut alerts: Vec<Value> = Vec::new();
     for q in top_questions_impl(conn, 30).into_iter().take(3) {
         let count = q["count"].as_i64().unwrap_or(0);
         if count >= 3 {
@@ -189,7 +202,11 @@ pub fn issue_radar_impl(conn: &rusqlite::Connection) -> Vec<Value> {
             ));
         }
     }
+    alerts
+}
 
+fn escalation_alert(conn: &rusqlite::Connection) -> Vec<Value> {
+    let mut alerts: Vec<Value> = Vec::new();
     let escalated: Vec<i64> = crate::db::query_rows(
         conn,
         "SELECT c.id FROM conversations c
@@ -214,7 +231,11 @@ pub fn issue_radar_impl(conn: &rusqlite::Connection) -> Vec<Value> {
             "warning",
         ));
     }
+    alerts
+}
 
+fn rating_correlated_alerts(conn: &rusqlite::Connection, clusters: &[RadarCluster]) -> Vec<Value> {
+    let mut alerts: Vec<Value> = Vec::new();
     let bad_ids: std::collections::HashSet<i64> = crate::db::query_rows(
         conn,
         "SELECT r.conversation_id FROM ratings r
@@ -226,7 +247,7 @@ pub fn issue_radar_impl(conn: &rusqlite::Connection) -> Vec<Value> {
     .into_iter()
     .collect();
     if !bad_ids.is_empty() {
-        for c in &clusters {
+        for c in clusters {
             let overlap: Vec<i64> = c
                 .conversation_ids
                 .iter()
@@ -248,8 +269,6 @@ pub fn issue_radar_impl(conn: &rusqlite::Connection) -> Vec<Value> {
             }
         }
     }
-
-    alerts.extend(radar_extensions(conn, &clusters));
     alerts
 }
 
@@ -264,8 +283,34 @@ fn radar_clusters(conn: &rusqlite::Connection) -> Vec<RadarCluster> {
     if cluster_rows.is_empty() {
         return Vec::new();
     }
+    let members: Vec<(i64, String, Vec<i64>)> = cluster_member_rows(conn, cluster_rows);
+    let all_conv_ids: Vec<i64> = members
+        .iter()
+        .flat_map(|(_, _, ids)| ids.iter().copied())
+        .collect::<std::collections::HashSet<i64>>()
+        .into_iter()
+        .collect();
+    if all_conv_ids.is_empty() {
+        return Vec::new();
+    }
+    let facts: Vec<ConvFacts> = conversation_facts(conn, &all_conv_ids);
+    let now_jd: f64 = conn
+        .query_row("SELECT julianday('now')", [], |r| r.get(0))
+        .unwrap_or(0.0);
+    let mut clusters = Vec::new();
+    for (id, title, member_ids) in members {
+        if let Some(cluster) = build_radar_cluster(id, title, &member_ids, &facts, now_jd) {
+            clusters.push(cluster);
+        }
+    }
+    clusters
+}
 
-    let members: Vec<(i64, String, Vec<i64>)> = cluster_rows
+fn cluster_member_rows(
+    conn: &rusqlite::Connection,
+    cluster_rows: Vec<(i64, String)>,
+) -> Vec<(i64, String, Vec<i64>)> {
+    cluster_rows
         .into_iter()
         .map(|(id, title)| {
             let member_ids: Vec<i64> = conn
@@ -281,122 +326,16 @@ fn radar_clusters(conn: &rusqlite::Connection) -> Vec<RadarCluster> {
                 .unwrap_or_default();
             (id, title, member_ids)
         })
-        .collect();
-    let all_conv_ids: Vec<i64> = members
-        .iter()
-        .flat_map(|(_, _, ids)| ids.iter().copied())
-        .collect::<std::collections::HashSet<i64>>()
-        .into_iter()
-        .collect();
-    if all_conv_ids.is_empty() {
-        return Vec::new();
-    }
-
-    let placeholders = all_conv_ids
-        .iter()
-        .map(|_| "?")
-        .collect::<Vec<_>>()
-        .join(",");
-    let sql = format!(
-        "SELECT c.id, c.customer_local_id, c.mailbox_local_id, c.created_at, julianday(c.created_at) AS jd
-           FROM conversations c WHERE c.id IN ({placeholders})"
-    );
-    let facts: Vec<ConvFacts> = conn
-        .prepare(&sql)
-        .and_then(|mut stmt| {
-            let params: Vec<&dyn rusqlite::ToSql> = all_conv_ids
-                .iter()
-                .map(|i| i as &dyn rusqlite::ToSql)
-                .collect();
-            Ok(stmt
-                .query_map(params.as_slice(), |r| {
-                    Ok(ConvFacts {
-                        id: r.get(0)?,
-                        customer_id: r.get(1)?,
-                        mailbox_id: r.get(2)?,
-                        created_at: r.get(3)?,
-                        jd: r.get(4)?,
-                    })
-                })?
-                .filter_map(|r| r.ok())
-                .collect())
-        })
-        .unwrap_or_default();
-    let now_jd: f64 = conn
-        .query_row("SELECT julianday('now')", [], |r| r.get(0))
-        .unwrap_or(0.0);
-
-    let mut clusters = Vec::new();
-    for (id, title, member_ids) in members {
-        let convs: Vec<&ConvFacts> = facts
-            .iter()
-            .filter(|f| member_ids.contains(&f.id))
-            .collect();
-        if convs.is_empty() {
-            continue;
-        }
-
-        let recent = convs
-            .iter()
-            .filter(|f| f.jd.is_some_and(|d| now_jd - d <= 14.0))
-            .count();
-        let previous = convs
-            .iter()
-            .filter(|f| {
-                f.jd.is_some_and(|d| now_jd - d > 14.0 && now_jd - d <= 28.0)
-            })
-            .count();
-        let trend = if previous == 0 && recent > 0 {
-            "new"
-        } else if (recent as f64) > previous as f64 * 1.3 && recent >= 3 {
-            "rising"
-        } else if previous > 0 && (recent as f64) < previous as f64 * 0.7 {
-            "falling"
-        } else {
-            "stable"
-        };
-
-        let customer_count = convs
-            .iter()
-            .filter_map(|f| f.customer_id)
-            .collect::<std::collections::HashSet<i64>>()
-            .len();
-        let summary = format!(
-            "{} conversations from {} customers.",
-            convs.len(),
-            customer_count
-        );
-        clusters.push(RadarCluster {
-            id,
-            title,
-            conversation_ids: convs.iter().map(|f| f.id).collect(),
-            customer_count,
-            summary,
-            trend,
-        });
-    }
-    clusters
+        .collect()
 }
 
-fn radar_extensions(conn: &rusqlite::Connection, clusters: &[RadarCluster]) -> Vec<Value> {
-    let mut alerts: Vec<Value> = Vec::new();
-    if clusters.is_empty() {
-        return alerts;
-    }
-    let ids: Vec<i64> = clusters
-        .iter()
-        .flat_map(|c| c.conversation_ids.clone())
-        .collect();
-    if ids.is_empty() {
-        return alerts;
-    }
+fn conversation_facts(conn: &rusqlite::Connection, ids: &[i64]) -> Vec<ConvFacts> {
     let placeholders = ids.iter().map(|_| "?").collect::<Vec<_>>().join(",");
     let sql = format!(
         "SELECT c.id, c.customer_local_id, c.mailbox_local_id, c.created_at, julianday(c.created_at) AS jd
            FROM conversations c WHERE c.id IN ({placeholders})"
     );
-    let facts: Vec<ConvFacts> = conn
-        .prepare(&sql)
+    conn.prepare(&sql)
         .and_then(|mut stmt| {
             let params: Vec<&dyn rusqlite::ToSql> =
                 ids.iter().map(|i| i as &dyn rusqlite::ToSql).collect();
@@ -413,7 +352,76 @@ fn radar_extensions(conn: &rusqlite::Connection, clusters: &[RadarCluster]) -> V
                 .filter_map(|r| r.ok())
                 .collect())
         })
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
+
+fn build_radar_cluster(
+    id: i64,
+    title: String,
+    member_ids: &[i64],
+    facts: &[ConvFacts],
+    now_jd: f64,
+) -> Option<RadarCluster> {
+    let convs: Vec<&ConvFacts> = facts
+        .iter()
+        .filter(|f| member_ids.contains(&f.id))
+        .collect();
+    if convs.is_empty() {
+        return None;
+    }
+    let recent = convs
+        .iter()
+        .filter(|f| f.jd.is_some_and(|d| now_jd - d <= 14.0))
+        .count();
+    let previous = convs
+        .iter()
+        .filter(|f| {
+            f.jd.is_some_and(|d| now_jd - d > 14.0 && now_jd - d <= 28.0)
+        })
+        .count();
+    let trend = if previous == 0 && recent > 0 {
+        "new"
+    } else if (recent as f64) > previous as f64 * 1.3 && recent >= 3 {
+        "rising"
+    } else if previous > 0 && (recent as f64) < previous as f64 * 0.7 {
+        "falling"
+    } else {
+        "stable"
+    };
+
+    let customer_count = convs
+        .iter()
+        .filter_map(|f| f.customer_id)
+        .collect::<std::collections::HashSet<i64>>()
+        .len();
+    let summary = format!(
+        "{} conversations from {} customers.",
+        convs.len(),
+        customer_count
+    );
+    Some(RadarCluster {
+        id,
+        title,
+        conversation_ids: convs.iter().map(|f| f.id).collect(),
+        customer_count,
+        summary,
+        trend,
+    })
+}
+
+fn radar_extensions(conn: &rusqlite::Connection, clusters: &[RadarCluster]) -> Vec<Value> {
+    let mut alerts: Vec<Value> = Vec::new();
+    if clusters.is_empty() {
+        return alerts;
+    }
+    let ids: Vec<i64> = clusters
+        .iter()
+        .flat_map(|c| c.conversation_ids.clone())
+        .collect();
+    if ids.is_empty() {
+        return alerts;
+    }
+    let facts: Vec<ConvFacts> = conversation_facts(conn, &ids);
     let now_jd: f64 = conn
         .query_row("SELECT julianday('now')", [], |r| r.get(0))
         .unwrap_or(0.0);
@@ -428,202 +436,259 @@ fn radar_extensions(conn: &rusqlite::Connection, clusters: &[RadarCluster]) -> V
         }
         let conv_ids: Vec<i64> = convs.iter().map(|f| f.id).collect();
 
-        let recent_count = convs
-            .iter()
-            .filter(|f| f.jd.is_some_and(|d| now_jd - d <= 30.0))
-            .count();
-        let older_count = convs
-            .iter()
-            .filter(|f| {
-                f.jd.is_some_and(|d| now_jd - d > 30.0 && now_jd - d <= 60.0)
-            })
-            .count();
-        if recent_count >= 2 && older_count >= 2 {
-            alerts.push(radar_alert(
-                "reappearing_issue",
-                format!("Reappearing issue: {}", c.title),
-                format!(
-                    "{} conversations 30-60 days ago and {} in the last 30 days - the topic went quiet and came back. {}",
-                    older_count, recent_count, c.summary
-                ),
-                conv_ids.clone(),
-                Some(c.id),
-                "warning",
-            ));
+        if let Some(alert) = reappearing_issue_alert(c, &convs, now_jd, &conv_ids) {
+            alerts.push(alert);
         }
-
-        let customers: std::collections::HashSet<i64> =
-            convs.iter().filter_map(|f| f.customer_id).collect();
-        let attributed: Vec<&ConvFacts> = convs
-            .iter()
-            .copied()
-            .filter(|f| f.customer_id.is_some())
-            .collect();
-        let attributed_total = attributed.len();
-        if attributed_total >= 4 && !customers.is_empty() && customers.len() <= attributed_total / 2
-        {
-            alerts.push(radar_alert(
-                "customer_concentration",
-                format!("Customer concentration: {}", c.title),
-                format!(
-                    "{} conversations from only {} distinct customers - a small group hitting the same problem repeatedly (an association, not a causal claim). {}",
-                    attributed_total,
-                    customers.len(),
-                    c.summary
-                ),
-                conv_ids.clone(),
-                Some(c.id),
-                "info",
-            ));
+        if let Some(alert) = customer_concentration_alert(c, &convs, &conv_ids) {
+            alerts.push(alert);
         }
+        if let Some(alert) = inbox_concentration_alert(conn, c, &convs, &conv_ids) {
+            alerts.push(alert);
+        }
+        if let Some(alert) = release_correlation_alert(conn, c, &convs, &conv_ids) {
+            alerts.push(alert);
+        }
+        if let Some(alert) = repeated_unresolved_alert(c, &convs) {
+            alerts.push(alert);
+        }
+    }
 
-        let with_mailbox: Vec<&ConvFacts> = convs
-            .iter()
-            .copied()
-            .filter(|f| f.mailbox_id.is_some())
-            .collect();
-        let mailbox_total = with_mailbox.len();
-        let mut mailbox_counts: std::collections::HashMap<i64, usize> =
-            std::collections::HashMap::new();
-        for f in &with_mailbox {
-            if let Some(m) = f.mailbox_id {
-                *mailbox_counts.entry(m).or_insert(0) += 1;
+    if let Some(alert) = volume_spike_alert(conn) {
+        alerts.push(alert);
+    }
+    alerts
+}
+
+fn reappearing_issue_alert(
+    c: &RadarCluster,
+    convs: &[&ConvFacts],
+    now_jd: f64,
+    conv_ids: &[i64],
+) -> Option<Value> {
+    let recent_count = convs
+        .iter()
+        .filter(|f| f.jd.is_some_and(|d| now_jd - d <= 30.0))
+        .count();
+    let older_count = convs
+        .iter()
+        .filter(|f| {
+            f.jd.is_some_and(|d| now_jd - d > 30.0 && now_jd - d <= 60.0)
+        })
+        .count();
+    if recent_count >= 2 && older_count >= 2 {
+        return Some(radar_alert(
+            "reappearing_issue",
+            format!("Reappearing issue: {}", c.title),
+            format!(
+                "{} conversations 30-60 days ago and {} in the last 30 days - the topic went quiet and came back. {}",
+                older_count, recent_count, c.summary
+            ),
+            conv_ids.to_vec(),
+            Some(c.id),
+            "warning",
+        ));
+    }
+    None
+}
+
+fn customer_concentration_alert(
+    c: &RadarCluster,
+    convs: &[&ConvFacts],
+    conv_ids: &[i64],
+) -> Option<Value> {
+    let customers: std::collections::HashSet<i64> =
+        convs.iter().filter_map(|f| f.customer_id).collect();
+    let attributed: Vec<&ConvFacts> = convs
+        .iter()
+        .copied()
+        .filter(|f| f.customer_id.is_some())
+        .collect();
+    let attributed_total = attributed.len();
+    if attributed_total >= 4 && !customers.is_empty() && customers.len() <= attributed_total / 2 {
+        return Some(radar_alert(
+            "customer_concentration",
+            format!("Customer concentration: {}", c.title),
+            format!(
+                "{} conversations from only {} distinct customers - a small group hitting the same problem repeatedly (an association, not a causal claim). {}",
+                attributed_total,
+                customers.len(),
+                c.summary
+            ),
+            conv_ids.to_vec(),
+            Some(c.id),
+            "info",
+        ));
+    }
+    None
+}
+
+fn inbox_concentration_alert(
+    conn: &rusqlite::Connection,
+    c: &RadarCluster,
+    convs: &[&ConvFacts],
+    conv_ids: &[i64],
+) -> Option<Value> {
+    let with_mailbox: Vec<&ConvFacts> = convs
+        .iter()
+        .copied()
+        .filter(|f| f.mailbox_id.is_some())
+        .collect();
+    let mailbox_total = with_mailbox.len();
+    let mut mailbox_counts: std::collections::HashMap<i64, usize> =
+        std::collections::HashMap::new();
+    for f in &with_mailbox {
+        if let Some(m) = f.mailbox_id {
+            *mailbox_counts.entry(m).or_insert(0) += 1;
+        }
+    }
+    let dominant = mailbox_counts
+        .iter()
+        .max_by_key(|(_, n)| **n)
+        .map(|(m, n)| (*m, *n));
+    if let Some((mailbox_id, n)) = dominant
+        && mailbox_total >= 4
+        && n as f64 / mailbox_total as f64 >= 0.7
+    {
+        let mailbox_name: String = conn
+            .query_row(
+                "SELECT name FROM mailboxes WHERE id = ?1",
+                rusqlite::params![mailbox_id],
+                |r| r.get(0),
+            )
+            .unwrap_or_else(|_| format!("mailbox #{mailbox_id}"));
+        return Some(radar_alert(
+            "inbox_concentration",
+            format!("Inbox concentration: {}", c.title),
+            format!(
+                "{} of {} conversations arrived in \"{}\" - the issue is concentrated in one channel. {}",
+                n, mailbox_total, mailbox_name, c.summary
+            ),
+            conv_ids.to_vec(),
+            Some(c.id),
+            "info",
+        ));
+    }
+    None
+}
+
+fn release_correlation_alert(
+    conn: &rusqlite::Connection,
+    c: &RadarCluster,
+    convs: &[&ConvFacts],
+    conv_ids: &[i64],
+) -> Option<Value> {
+    let mut jds: Vec<f64> = convs.iter().filter_map(|f| f.jd).collect();
+    jds.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let date_by_jd: Vec<(f64, &str)> = convs
+        .iter()
+        .filter_map(|f| f.jd.map(|d| (d, f.created_at.as_deref().unwrap_or(""))))
+        .collect();
+    if jds.len() >= 4 {
+        let (mut best_start, mut best_count) = (None, 0usize);
+        for &start in &jds {
+            let in_window = jds
+                .iter()
+                .filter(|&&d| d >= start && d < start + 7.0)
+                .count();
+            if in_window > best_count {
+                best_count = in_window;
+                best_start = Some(start);
             }
         }
-        let dominant = mailbox_counts
-            .iter()
-            .max_by_key(|(_, n)| **n)
-            .map(|(m, n)| (*m, *n));
-        if let Some((mailbox_id, n)) = dominant
-            && mailbox_total >= 4
-            && n as f64 / mailbox_total as f64 >= 0.7
+        if let Some(best) = best_start
+            && best_count as f64 / jds.len() as f64 >= 0.6
         {
-            let mailbox_name: String = conn
-                .query_row(
-                    "SELECT name FROM mailboxes WHERE id = ?1",
-                    rusqlite::params![mailbox_id],
-                    |r| r.get(0),
+            let start_date = date_by_jd
+                .iter()
+                .find(|(d, _)| *d == best)
+                .map(|(_, s)| *s)
+                .unwrap_or("");
+            let releases: Vec<String> = conn
+                .prepare(
+                    "SELECT version_label FROM incident_releases
+                      WHERE released_at IS NOT NULL
+                        AND julianday(released_at) >= ?1
+                        AND julianday(released_at) < ?2
+                      LIMIT 3",
                 )
-                .unwrap_or_else(|_| format!("mailbox #{mailbox_id}"));
-            alerts.push(radar_alert(
-                "inbox_concentration",
-                format!("Inbox concentration: {}", c.title),
+                .and_then(|mut stmt| {
+                    Ok(stmt
+                        .query_map(rusqlite::params![best, best + 7.0], |r| {
+                            r.get::<_, String>(0)
+                        })?
+                        .filter_map(|r| r.ok())
+                        .collect())
+                })
+                .unwrap_or_default();
+            let release_note = if releases.is_empty() {
+                String::new()
+            } else {
                 format!(
-                    "{} of {} conversations arrived in \"{}\" - the issue is concentrated in one channel. {}",
-                    n,
-                    mailbox_total,
-                    mailbox_name,
-                    c.summary
-                ),
-                conv_ids.clone(),
-                Some(c.id),
-                "info",
-            ));
-        }
-
-        let mut jds: Vec<f64> = convs.iter().filter_map(|f| f.jd).collect();
-        jds.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-        let date_by_jd: Vec<(f64, &str)> = convs
-            .iter()
-            .filter_map(|f| f.jd.map(|d| (d, f.created_at.as_deref().unwrap_or(""))))
-            .collect();
-        if jds.len() >= 4 {
-            let (mut best_start, mut best_count) = (None, 0usize);
-            for &start in &jds {
-                let in_window = jds
-                    .iter()
-                    .filter(|&&d| d >= start && d < start + 7.0)
-                    .count();
-                if in_window > best_count {
-                    best_count = in_window;
-                    best_start = Some(start);
-                }
-            }
-            if let Some(best) = best_start
-                && best_count as f64 / jds.len() as f64 >= 0.6
-            {
-                let start_date = date_by_jd
-                    .iter()
-                    .find(|(d, _)| *d == best)
-                    .map(|(_, s)| *s)
-                    .unwrap_or("");
-                let releases: Vec<String> = conn
-                    .prepare(
-                        "SELECT version_label FROM incident_releases
-                          WHERE released_at IS NOT NULL
-                            AND julianday(released_at) >= ?1
-                            AND julianday(released_at) < ?2
-                          LIMIT 3",
-                    )
-                    .and_then(|mut stmt| {
-                        Ok(stmt
-                            .query_map(rusqlite::params![best, best + 7.0], |r| {
-                                r.get::<_, String>(0)
-                            })?
-                            .filter_map(|r| r.ok())
-                            .collect())
-                    })
-                    .unwrap_or_default();
-                let release_note = if releases.is_empty() {
-                    String::new()
-                } else {
-                    format!(
-                        " Releases recorded in this window: {} (association only).",
-                        releases.join(", ")
-                    )
-                };
-                alerts.push(radar_alert(
-                    "release_correlation",
-                    format!("Temporal burst: {}", c.title),
-                    format!(
-                        "{} of {} conversations started within one 7-day window starting {}. Temporal clustering suggests something changed - possibly a release - but this is an association, not a causal claim.{} {}",
-                        best_count,
-                        jds.len(),
-                        cap_chars(start_date, 10),
-                        release_note,
-                        c.summary
-                    ),
-                    conv_ids.clone(),
-                    Some(c.id),
-                    "warning",
-                ));
-            }
-        }
-
-        let mut by_customer: std::collections::HashMap<i64, CustomerRepeat> =
-            std::collections::HashMap::new();
-        for f in &convs {
-            let (cid, jd) = match (f.customer_id, f.jd) {
-                (Some(cid), Some(jd)) => (cid, jd),
-                _ => continue,
+                    " Releases recorded in this window: {} (association only).",
+                    releases.join(", ")
+                )
             };
-            let entry = by_customer.entry(cid).or_insert((0, jd, jd, Vec::new()));
-            entry.0 += 1;
-            entry.1 = entry.1.min(jd);
-            entry.2 = entry.2.max(jd);
-            entry.3.push(f.id);
-        }
-        let repeated: Vec<&CustomerRepeat> = by_customer
-            .values()
-            .filter(|e| e.0 >= 2 && e.2 - e.1 >= 14.0)
-            .collect();
-        if !repeated.is_empty() {
-            alerts.push(radar_alert(
-                "repeated_unresolved",
-                format!("Repeated unresolved pattern: {}", c.title),
+            return Some(radar_alert(
+                "release_correlation",
+                format!("Temporal burst: {}", c.title),
                 format!(
-                    "{} customer(s) wrote in {} times about this cluster across 14+ day spans - the underlying problem may not be resolved. {}",
-                    repeated.len(),
-                    repeated.iter().map(|e| e.0.to_string()).collect::<Vec<_>>().join(", "),
+                    "{} of {} conversations started within one 7-day window starting {}. Temporal clustering suggests something changed - possibly a release - but this is an association, not a causal claim.{} {}",
+                    best_count,
+                    jds.len(),
+                    cap_chars(start_date, 10),
+                    release_note,
                     c.summary
                 ),
-                repeated.iter().flat_map(|e| e.3.clone()).collect(),
+                conv_ids.to_vec(),
                 Some(c.id),
                 "warning",
             ));
         }
     }
+    None
+}
 
+fn repeated_unresolved_alert(c: &RadarCluster, convs: &[&ConvFacts]) -> Option<Value> {
+    let mut by_customer: std::collections::HashMap<i64, CustomerRepeat> =
+        std::collections::HashMap::new();
+    for f in convs {
+        let (cid, jd) = match (f.customer_id, f.jd) {
+            (Some(cid), Some(jd)) => (cid, jd),
+            _ => continue,
+        };
+        let entry = by_customer.entry(cid).or_insert((0, jd, jd, Vec::new()));
+        entry.0 += 1;
+        entry.1 = entry.1.min(jd);
+        entry.2 = entry.2.max(jd);
+        entry.3.push(f.id);
+    }
+    let repeated: Vec<&CustomerRepeat> = by_customer
+        .values()
+        .filter(|e| e.0 >= 2 && e.2 - e.1 >= 14.0)
+        .collect();
+    if !repeated.is_empty() {
+        return Some(radar_alert(
+            "repeated_unresolved",
+            format!("Repeated unresolved pattern: {}", c.title),
+            format!(
+                "{} customer(s) wrote in {} times about this cluster across 14+ day spans - the underlying problem may not be resolved. {}",
+                repeated.len(),
+                repeated
+                    .iter()
+                    .map(|e| e.0.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                c.summary
+            ),
+            repeated.iter().flat_map(|e| e.3.clone()).collect(),
+            Some(c.id),
+            "warning",
+        ));
+    }
+    None
+}
+
+fn volume_spike_alert(conn: &rusqlite::Connection) -> Option<Value> {
     let recent7: i64 = conn
         .query_row(
             "SELECT COUNT(*) FROM conversations
@@ -651,7 +716,7 @@ fn radar_extensions(conn: &rusqlite::Connection, clusters: &[RadarCluster]) -> V
             |r| r.get::<_, i64>(0),
         )
         .unwrap_or_default();
-        alerts.push(radar_alert(
+        return Some(radar_alert(
             "volume_spike",
             format!("Unusual support volume: {recent7} conversations in the last 7 days"),
             format!(
@@ -669,8 +734,7 @@ fn radar_extensions(conn: &rusqlite::Connection, clusters: &[RadarCluster]) -> V
             },
         ));
     }
-
-    alerts
+    None
 }
 
 #[cfg(test)]

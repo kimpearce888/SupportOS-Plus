@@ -39,43 +39,9 @@ impl<'a> SegmentEngine<'a> {
                 "julianday(COALESCE(c.remote_updated_at, c.updated_at, c.created_at)) >= julianday('now', ?N_MD)".to_string());
             p.push(text(&format!("-{} days", days.max(0.0) as i64)));
         }
-        let tags_clean: Vec<String> = tags
-            .iter()
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .collect();
-        let tag_mode = if tag_mode.is_empty() {
-            "any"
-        } else {
-            tag_mode.as_str()
-        };
-        if !tags_clean.is_empty() {
-            let ph = (0..tags_clean.len())
-                .map(|i| format!("?N_TG{i}"))
-                .collect::<Vec<_>>()
-                .join(", ");
-            let clause = if tag_mode == "all" {
-                format!(
-                    "(SELECT COUNT(DISTINCT LOWER(tg.name)) FROM conversation_tags ct
-                       JOIN tags tg ON tg.id = ct.tag_id
-                      WHERE ct.conversation_id = c.id AND LOWER(tg.name) IN ({ph})) = {}",
-                    tags_clean.len()
-                )
-            } else if tag_mode == "none" {
-                format!(
-                    "NOT EXISTS (SELECT 1 FROM conversation_tags ct
-                       JOIN tags tg ON tg.id = ct.tag_id
-                      WHERE ct.conversation_id = c.id AND LOWER(tg.name) IN ({ph}))"
-                )
-            } else {
-                format!(
-                    "EXISTS (SELECT 1 FROM conversation_tags ct
-                       JOIN tags tg ON tg.id = ct.tag_id
-                      WHERE ct.conversation_id = c.id AND LOWER(tg.name) IN ({ph}))"
-                )
-            };
+        if let Some((clause, tag_params)) = customer_ticket_tag_clause(tags, tag_mode) {
             where_clauses.push(clause);
-            p.extend(tags_clean.iter().map(|t| text(&lower(t))));
+            p.extend(tag_params.iter().map(|t| text(t)));
         }
         let sql = format!(
             "SELECT c.id, c.number, c.subject, c.status, COALESCE(c.remote_created_at, c.created_at),
@@ -161,34 +127,51 @@ impl<'a> SegmentEngine<'a> {
         };
         let val = value.as_deref().unwrap_or("").trim().to_string();
         match op.as_str() {
+            "is_empty" | "is_not_empty" | "equals" | "not_equals" | "contains" | "not_contains"
+            | "starts_with" | "ends_with" => {
+                self.customer_property_text_ids(*definition_id, op, &val)
+            }
+            "gt" | "gte" | "lt" | "lte" | "between" => {
+                self.customer_property_range_ids(*definition_id, op, &val, value2)
+            }
+            "before" | "after" => self.customer_property_date_ids(*definition_id, op, &val),
+            "is_any_of" | "is_none_of" => {
+                self.customer_property_list_ids(*definition_id, op, values)
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    fn customer_property_text_ids(&self, definition_id: i64, op: &str, val: &str) -> Vec<i64> {
+        match op {
             "is_empty" => self.ids(
                 "SELECT c.id AS cid FROM customers c WHERE c.deleted_at IS NULL AND c.id NOT IN
                  (SELECT cp.customer_id FROM customer_properties cp
                    WHERE cp.definition_id = ?1 AND cp.value IS NOT NULL AND cp.value <> '')",
-                &[integer(*definition_id)],
+                &[integer(definition_id)],
             ),
             "is_not_empty" => self.ids(
                 "SELECT cp.customer_id AS cid FROM customer_properties cp
                   WHERE cp.definition_id = ?1 AND cp.value IS NOT NULL AND cp.value <> ''",
-                &[integer(*definition_id)],
+                &[integer(definition_id)],
             ),
             "equals" => self.ids(
                 "SELECT cp.customer_id AS cid FROM customer_properties cp
                   WHERE cp.definition_id = ?1 AND LOWER(cp.value) = LOWER(?2)",
-                &[integer(*definition_id), text(&val)],
+                &[integer(definition_id), text(val)],
             ),
             "not_equals" => self.ids(
                 "SELECT c.id AS cid FROM customers c WHERE c.deleted_at IS NULL AND c.id NOT IN
                  (SELECT cp.customer_id FROM customer_properties cp
                    WHERE cp.definition_id = ?1 AND LOWER(cp.value) = LOWER(?2))",
-                &[integer(*definition_id), text(&val)],
+                &[integer(definition_id), text(val)],
             ),
             "contains" => self.ids(
                 "SELECT cp.customer_id AS cid FROM customer_properties cp
                   WHERE cp.definition_id = ?1 AND cp.value LIKE ?2 ESCAPE '\\'",
                 &[
-                    integer(*definition_id),
-                    text(&format!("%{}%", escape_like(&val))),
+                    integer(definition_id),
+                    text(&format!("%{}%", escape_like(val))),
                 ],
             ),
             "not_contains" => self.ids(
@@ -196,60 +179,74 @@ impl<'a> SegmentEngine<'a> {
                  (SELECT cp.customer_id FROM customer_properties cp
                    WHERE cp.definition_id = ?1 AND cp.value LIKE ?2 ESCAPE '\\')",
                 &[
-                    integer(*definition_id),
-                    text(&format!("%{}%", escape_like(&val))),
+                    integer(definition_id),
+                    text(&format!("%{}%", escape_like(val))),
                 ],
             ),
             "starts_with" => self.ids(
                 "SELECT cp.customer_id AS cid FROM customer_properties cp
                   WHERE cp.definition_id = ?1 AND cp.value LIKE ?2 ESCAPE '\\'",
                 &[
-                    integer(*definition_id),
-                    text(&format!("{}%", escape_like(&val))),
+                    integer(definition_id),
+                    text(&format!("{}%", escape_like(val))),
                 ],
             ),
             "ends_with" => self.ids(
                 "SELECT cp.customer_id AS cid FROM customer_properties cp
                   WHERE cp.definition_id = ?1 AND cp.value LIKE ?2 ESCAPE '\\'",
                 &[
-                    integer(*definition_id),
-                    text(&format!("%{}", escape_like(&val))),
+                    integer(definition_id),
+                    text(&format!("%{}", escape_like(val))),
                 ],
             ),
-            "gt" | "gte" | "lt" | "lte" => {
-                let Some(num) = val.parse::<f64>().ok() else {
-                    return Vec::new();
-                };
-                let op_sql = match op.as_str() {
-                    "gt" => ">",
-                    "gte" => ">=",
-                    "lt" => "<",
-                    _ => "<=",
-                };
-                self.ids(
-                    &format!(
-                        "SELECT cp.customer_id AS cid FROM customer_properties cp
-                               WHERE cp.definition_id = ?1 AND CAST(cp.value AS REAL) {op_sql} ?2"
-                    ),
-                    &[integer(*definition_id), real(num)],
-                )
-            }
-            "between" => {
-                let (Some(a), b) = (
-                    val.parse::<f64>().ok(),
-                    value2.as_deref().unwrap_or("").to_string(),
-                ) else {
-                    return Vec::new();
-                };
-                let Some(b) = b.trim().parse::<f64>().ok() else {
-                    return Vec::new();
-                };
-                self.ids(
-                    "SELECT cp.customer_id AS cid FROM customer_properties cp
+            _ => Vec::new(),
+        }
+    }
+
+    fn customer_property_range_ids(
+        &self,
+        definition_id: i64,
+        op: &str,
+        val: &str,
+        value2: &Option<String>,
+    ) -> Vec<i64> {
+        if op == "between" {
+            let (Some(a), b) = (
+                val.parse::<f64>().ok(),
+                value2.as_deref().unwrap_or("").to_string(),
+            ) else {
+                return Vec::new();
+            };
+            let Some(b) = b.trim().parse::<f64>().ok() else {
+                return Vec::new();
+            };
+            self.ids(
+                "SELECT cp.customer_id AS cid FROM customer_properties cp
                       WHERE cp.definition_id = ?1 AND CAST(cp.value AS REAL) BETWEEN ?2 AND ?3",
-                    &[integer(*definition_id), real(a.min(b)), real(a.max(b))],
-                )
-            }
+                &[integer(definition_id), real(a.min(b)), real(a.max(b))],
+            )
+        } else {
+            let Some(num) = val.parse::<f64>().ok() else {
+                return Vec::new();
+            };
+            let op_sql = match op {
+                "gt" => ">",
+                "gte" => ">=",
+                "lt" => "<",
+                _ => "<=",
+            };
+            self.ids(
+                &format!(
+                    "SELECT cp.customer_id AS cid FROM customer_properties cp
+                       WHERE cp.definition_id = ?1 AND CAST(cp.value AS REAL) {op_sql} ?2"
+                ),
+                &[integer(definition_id), real(num)],
+            )
+        }
+    }
+
+    fn customer_property_date_ids(&self, definition_id: i64, op: &str, val: &str) -> Vec<i64> {
+        match op {
             "before" => {
                 if val.is_empty() {
                     return Vec::new();
@@ -257,7 +254,7 @@ impl<'a> SegmentEngine<'a> {
                 self.ids(
                     "SELECT cp.customer_id AS cid FROM customer_properties cp
                       WHERE cp.definition_id = ?1 AND cp.value < ?2",
-                    &[integer(*definition_id), text(&val)],
+                    &[integer(definition_id), text(val)],
                 )
             }
             "after" => {
@@ -267,19 +264,30 @@ impl<'a> SegmentEngine<'a> {
                 self.ids(
                     "SELECT cp.customer_id AS cid FROM customer_properties cp
                       WHERE cp.definition_id = ?1 AND cp.value > ?2",
-                    &[integer(*definition_id), text(&val)],
+                    &[integer(definition_id), text(val)],
                 )
             }
+            _ => Vec::new(),
+        }
+    }
+
+    fn customer_property_list_ids(
+        &self,
+        definition_id: i64,
+        op: &str,
+        values: &[String],
+    ) -> Vec<i64> {
+        let list: Vec<String> = values
+            .iter()
+            .map(|s| lower(s))
+            .filter(|s| !s.is_empty())
+            .collect();
+        match op {
             "is_any_of" => {
-                let list: Vec<String> = values
-                    .iter()
-                    .map(|s| lower(s))
-                    .filter(|s| !s.is_empty())
-                    .collect();
                 if list.is_empty() {
                     return Vec::new();
                 }
-                let mut p = vec![integer(*definition_id)];
+                let mut p = vec![integer(definition_id)];
                 p.extend(list.iter().map(|s| text(s)));
                 self.ids(
                     &format!(
@@ -291,15 +299,10 @@ impl<'a> SegmentEngine<'a> {
                 )
             }
             "is_none_of" => {
-                let list: Vec<String> = values
-                    .iter()
-                    .map(|s| lower(s))
-                    .filter(|s| !s.is_empty())
-                    .collect();
                 if list.is_empty() {
                     return self.all_customer_ids();
                 }
-                let mut p = vec![integer(*definition_id)];
+                let mut p = vec![integer(definition_id)];
                 p.extend(list.iter().map(|s| text(s)));
                 self.ids(
                     &format!("SELECT c.id AS cid FROM customers c WHERE c.deleted_at IS NULL AND c.id NOT IN
@@ -319,192 +322,204 @@ impl<'a> SegmentEngine<'a> {
         };
         let val = value.as_deref().unwrap_or("").trim().to_string();
         match field.as_str() {
-            "has_email" | "has_phone" => {
-                let table = if field == "has_email" {
-                    "customer_emails"
-                } else {
-                    "customer_phones"
-                };
-                if op == "is_empty" {
-                    self.ids(
-                        &format!("SELECT c.id AS cid FROM customers c WHERE c.deleted_at IS NULL
-                                   AND NOT EXISTS (SELECT 1 FROM {table} x WHERE x.customer_id = c.id)"),
-                        &[],
-                    )
-                } else {
-                    self.ids(
-                        &format!("SELECT DISTINCT x.customer_id AS cid FROM {table} x
-                                   JOIN customers c ON c.id = x.customer_id WHERE c.deleted_at IS NULL"),
-                        &[],
-                    )
-                }
-            }
+            "has_email" | "has_phone" => self.contact_presence_ids(field, op),
             "has_multiple_emails" => self.ids(
                 "SELECT ce.customer_id AS cid FROM customer_emails ce
                    JOIN customers c ON c.id = ce.customer_id WHERE c.deleted_at IS NULL
                   GROUP BY ce.customer_id HAVING COUNT(*) > 1",
                 &[],
             ),
-            "email" => {
-                if op == "is_empty" || op == "is_not_empty" {
-                    return if op == "is_empty" {
-                        self.ids(
-                            "SELECT c.id AS cid FROM customers c WHERE c.deleted_at IS NULL
+            "email" => self.contact_email_ids(op, &val),
+            "email_domain" => self.contact_email_domain_ids(op, &val),
+            _ => self.contact_attribute_ids(field, op, &val),
+        }
+    }
+
+    fn contact_presence_ids(&self, field: &str, op: &str) -> Vec<i64> {
+        let table = if field == "has_email" {
+            "customer_emails"
+        } else {
+            "customer_phones"
+        };
+        if op == "is_empty" {
+            self.ids(
+                &format!(
+                    "SELECT c.id AS cid FROM customers c WHERE c.deleted_at IS NULL
+                           AND NOT EXISTS (SELECT 1 FROM {table} x WHERE x.customer_id = c.id)"
+                ),
+                &[],
+            )
+        } else {
+            self.ids(
+                &format!(
+                    "SELECT DISTINCT x.customer_id AS cid FROM {table} x
+                           JOIN customers c ON c.id = x.customer_id WHERE c.deleted_at IS NULL"
+                ),
+                &[],
+            )
+        }
+    }
+
+    fn contact_email_ids(&self, op: &str, val: &str) -> Vec<i64> {
+        if op == "is_empty" || op == "is_not_empty" {
+            return if op == "is_empty" {
+                self.ids(
+                    "SELECT c.id AS cid FROM customers c WHERE c.deleted_at IS NULL
                               AND NOT EXISTS (SELECT 1 FROM customer_emails ce WHERE ce.customer_id = c.id)",
-                            &[],
-                        )
-                    } else {
-                        self.ids(
-                            "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
+                    &[],
+                )
+            } else {
+                self.ids(
+                    "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
                                JOIN customers c ON c.id = ce.customer_id WHERE c.deleted_at IS NULL",
-                            &[],
-                        )
-                    };
-                }
-                if val.is_empty() {
-                    return Vec::new();
-                }
-                match op.as_str() {
-                    "equals" => self.ids(
-                        "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
+                    &[],
+                )
+            };
+        }
+        if val.is_empty() {
+            return Vec::new();
+        }
+        match op {
+            "equals" => self.ids(
+                "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
                            JOIN customers c ON c.id = ce.customer_id
                           WHERE c.deleted_at IS NULL AND LOWER(ce.value) = LOWER(?1)",
-                        &[text(&val)],
-                    ),
-                    "not_equals" => self.ids(
-                        "SELECT c.id AS cid FROM customers c WHERE c.deleted_at IS NULL AND c.id NOT IN
+                &[text(val)],
+            ),
+            "not_equals" => self.ids(
+                "SELECT c.id AS cid FROM customers c WHERE c.deleted_at IS NULL AND c.id NOT IN
                            (SELECT ce.customer_id FROM customer_emails ce WHERE LOWER(ce.value) = LOWER(?1))",
-                        &[text(&val)],
-                    ),
-                    "contains" => self.ids(
-                        "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
+                &[text(val)],
+            ),
+            "contains" => self.ids(
+                "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
                            JOIN customers c ON c.id = ce.customer_id
                           WHERE c.deleted_at IS NULL AND ce.value LIKE ?1 ESCAPE '\\'",
-                        &[text(&format!("%{}%", escape_like(&val)))],
-                    ),
-                    "starts_with" => self.ids(
-                        "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
+                &[text(&format!("%{}%", escape_like(val)))],
+            ),
+            "starts_with" => self.ids(
+                "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
                            JOIN customers c ON c.id = ce.customer_id
                           WHERE c.deleted_at IS NULL AND ce.value LIKE ?1 ESCAPE '\\'",
-                        &[text(&format!("{}%", escape_like(&val)))],
-                    ),
-                    "ends_with" => self.ids(
-                        "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
+                &[text(&format!("{}%", escape_like(val)))],
+            ),
+            "ends_with" => self.ids(
+                "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
                            JOIN customers c ON c.id = ce.customer_id
                           WHERE c.deleted_at IS NULL AND ce.value LIKE ?1 ESCAPE '\\'",
-                        &[text(&format!("%{}", escape_like(&val)))],
-                    ),
-                    _ => Vec::new(),
-                }
-            }
-            "email_domain" => {
-                match op.as_str() {
-                    "is_empty" => {
-                        return self.ids(
-                            "SELECT c.id AS cid FROM customers c WHERE c.deleted_at IS NULL AND c.id NOT IN
+                &[text(&format!("%{}", escape_like(val)))],
+            ),
+            _ => Vec::new(),
+        }
+    }
+
+    fn contact_email_domain_ids(&self, op: &str, val: &str) -> Vec<i64> {
+        match op {
+            "is_empty" => {
+                return self.ids(
+                    "SELECT c.id AS cid FROM customers c WHERE c.deleted_at IS NULL AND c.id NOT IN
                                (SELECT ce.customer_id FROM customer_emails ce)",
-                            &[],
-                        );
-                    }
-                    "is_not_empty" => {
-                        return self.ids(
-                            "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
+                    &[],
+                );
+            }
+            "is_not_empty" => {
+                return self.ids(
+                    "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
                                JOIN customers c ON c.id = ce.customer_id
                               WHERE c.deleted_at IS NULL",
-                            &[],
-                        );
-                    }
-                    _ => {}
-                }
-                let domain = val.trim_start_matches('@').to_lowercase();
-                if domain.is_empty() {
-                    return Vec::new();
-                }
-                const DOMAIN_EXPR: &str = "LOWER(SUBSTR(ce.value, INSTR(ce.value, '@') + 1))";
-                match op.as_str() {
-                    "equals" => self.ids(
-                        &format!(
-                            "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
+                    &[],
+                );
+            }
+            _ => {}
+        }
+        let domain = val.trim_start_matches('@').to_lowercase();
+        if domain.is_empty() {
+            return Vec::new();
+        }
+        const DOMAIN_EXPR: &str = "LOWER(SUBSTR(ce.value, INSTR(ce.value, '@') + 1))";
+        match op {
+            "equals" => self.ids(
+                &format!(
+                    "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
                                JOIN customers c ON c.id = ce.customer_id
                               WHERE c.deleted_at IS NULL AND {DOMAIN_EXPR} = ?1"
-                        ),
-                        &[text(&domain)],
-                    ),
-                    "not_equals" => self.ids(
-                        "SELECT c.id AS cid FROM customers c WHERE c.deleted_at IS NULL AND c.id NOT IN
+                ),
+                &[text(&domain)],
+            ),
+            "not_equals" => self.ids(
+                "SELECT c.id AS cid FROM customers c WHERE c.deleted_at IS NULL AND c.id NOT IN
                            (SELECT ce.customer_id FROM customer_emails ce
                              WHERE LOWER(SUBSTR(ce.value, INSTR(ce.value, '@') + 1)) = ?1)",
-                        &[text(&domain)],
-                    ),
-                    "contains" => self.ids(
-                        &format!(
-                            "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
+                &[text(&domain)],
+            ),
+            "contains" => self.ids(
+                &format!(
+                    "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
                                JOIN customers c ON c.id = ce.customer_id
                               WHERE c.deleted_at IS NULL AND {DOMAIN_EXPR} LIKE '%' || ?1 || '%' ESCAPE '\\'"
-                        ),
-                        &[text(&escape_like(&domain))],
-                    ),
-                    "starts_with" => self.ids(
-                        &format!(
-                            "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
+                ),
+                &[text(&escape_like(&domain))],
+            ),
+            "starts_with" => self.ids(
+                &format!(
+                    "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
                                JOIN customers c ON c.id = ce.customer_id
                               WHERE c.deleted_at IS NULL AND {DOMAIN_EXPR} LIKE ?1 || '%' ESCAPE '\\'"
-                        ),
-                        &[text(&escape_like(&domain))],
-                    ),
-                    "ends_with" => self.ids(
-                        &format!(
-                            "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
+                ),
+                &[text(&escape_like(&domain))],
+            ),
+            "ends_with" => self.ids(
+                &format!(
+                    "SELECT DISTINCT ce.customer_id AS cid FROM customer_emails ce
                                JOIN customers c ON c.id = ce.customer_id
                               WHERE c.deleted_at IS NULL AND {DOMAIN_EXPR} LIKE '%' || ?1 ESCAPE '\\'"
-                        ),
-                        &[text(&escape_like(&domain))],
-                    ),
-                    _ => Vec::new(),
-                }
-            }
-            _ => {
-                let expr = match field.as_str() {
-                    "name" => "(COALESCE(c.first_name,'') || ' ' || COALESCE(c.last_name,''))",
-                    "organization" => "o.name",
-                    "job_title" => "c.job_title",
-                    "location" => "c.location",
-                    "background" => "c.background",
-                    _ => return Vec::new(),
-                };
-                let from = "FROM customers c LEFT JOIN organizations o ON o.id = c.organization_id";
-                match op.as_str() {
-                    "is_empty" => self.ids(
-                        &format!("SELECT c.id AS cid {from} WHERE c.deleted_at IS NULL AND ({expr} IS NULL OR TRIM({expr}) = '')"),
-                        &[],
-                    ),
-                    "is_not_empty" => self.ids(
-                        &format!("SELECT c.id AS cid {from} WHERE c.deleted_at IS NULL AND ({expr} IS NOT NULL AND TRIM({expr}) <> '')"),
-                        &[],
-                    ),
-                    "equals" if !val.is_empty() => self.ids(
-                        &format!("SELECT c.id AS cid {from} WHERE c.deleted_at IS NULL AND LOWER({expr}) = LOWER(?1)"),
-                        &[text(&val)],
-                    ),
-                    "not_equals" if !val.is_empty() => self.ids(
-                        &format!("SELECT c.id AS cid {from} WHERE c.deleted_at IS NULL AND (LOWER({expr}) <> LOWER(?1) OR {expr} IS NULL)"),
-                        &[text(&val)],
-                    ),
-                    "contains" if !val.is_empty() => self.ids(
-                        &format!("SELECT c.id AS cid {from} WHERE c.deleted_at IS NULL AND {expr} LIKE ?1 ESCAPE '\\'"),
-                        &[text(&format!("%{}%", escape_like(&val)))],
-                    ),
-                    "starts_with" if !val.is_empty() => self.ids(
-                        &format!("SELECT c.id AS cid {from} WHERE c.deleted_at IS NULL AND {expr} LIKE ?1 ESCAPE '\\'"),
-                        &[text(&format!("{}%", escape_like(&val)))],
-                    ),
-                    "ends_with" if !val.is_empty() => self.ids(
-                        &format!("SELECT c.id AS cid {from} WHERE c.deleted_at IS NULL AND {expr} LIKE ?1 ESCAPE '\\'"),
-                        &[text(&format!("%{}", escape_like(&val)))],
-                    ),
-                    _ => Vec::new(),
-                }
-            }
+                ),
+                &[text(&escape_like(&domain))],
+            ),
+            _ => Vec::new(),
+        }
+    }
+
+    fn contact_attribute_ids(&self, field: &str, op: &str, val: &str) -> Vec<i64> {
+        let expr = match field {
+            "name" => "(COALESCE(c.first_name,'') || ' ' || COALESCE(c.last_name,''))",
+            "organization" => "o.name",
+            "job_title" => "c.job_title",
+            "location" => "c.location",
+            "background" => "c.background",
+            _ => return Vec::new(),
+        };
+        let from = "FROM customers c LEFT JOIN organizations o ON o.id = c.organization_id";
+        match op {
+            "is_empty" => self.ids(
+                &format!("SELECT c.id AS cid {from} WHERE c.deleted_at IS NULL AND ({expr} IS NULL OR TRIM({expr}) = '')"),
+                &[],
+            ),
+            "is_not_empty" => self.ids(
+                &format!("SELECT c.id AS cid {from} WHERE c.deleted_at IS NULL AND ({expr} IS NOT NULL AND TRIM({expr}) <> '')"),
+                &[],
+            ),
+            "equals" if !val.is_empty() => self.ids(
+                &format!("SELECT c.id AS cid {from} WHERE c.deleted_at IS NULL AND LOWER({expr}) = LOWER(?1)"),
+                &[text(val)],
+            ),
+            "not_equals" if !val.is_empty() => self.ids(
+                &format!("SELECT c.id AS cid {from} WHERE c.deleted_at IS NULL AND (LOWER({expr}) <> LOWER(?1) OR {expr} IS NULL)"),
+                &[text(val)],
+            ),
+            "contains" if !val.is_empty() => self.ids(
+                &format!("SELECT c.id AS cid {from} WHERE c.deleted_at IS NULL AND {expr} LIKE ?1 ESCAPE '\\'"),
+                &[text(&format!("%{}%", escape_like(val)))],
+            ),
+            "starts_with" if !val.is_empty() => self.ids(
+                &format!("SELECT c.id AS cid {from} WHERE c.deleted_at IS NULL AND {expr} LIKE ?1 ESCAPE '\\'"),
+                &[text(&format!("{}%", escape_like(val)))],
+            ),
+            "ends_with" if !val.is_empty() => self.ids(
+                &format!("SELECT c.id AS cid {from} WHERE c.deleted_at IS NULL AND {expr} LIKE ?1 ESCAPE '\\'"),
+                &[text(&format!("%{}", escape_like(val)))],
+            ),
+            _ => Vec::new(),
         }
     }
 
@@ -512,16 +527,9 @@ impl<'a> SegmentEngine<'a> {
         let SegmentNode::Ticket {
             tags,
             tag_mode,
-            statuses,
-            mailbox_ids,
-            assignee_ids,
-            created_within_days,
-            modified_within_days,
-            number_min,
-            number_max,
             ai_attribute,
             custom_fields,
-            channel,
+            ..
         } = n
         else {
             return Vec::new();
@@ -533,208 +541,36 @@ impl<'a> SegmentEngine<'a> {
         ];
         let mut p: SqlParams = Vec::new();
 
-        let statuses: Vec<String> = statuses.iter().filter(|s| !s.is_empty()).cloned().collect();
-        if !statuses.is_empty() {
-            where_clauses.push(format!("c.status IN ({})", placeholders(statuses.len())));
-            p.extend(statuses.iter().map(|s| text(s)));
-        }
-        let mailboxes: Vec<i64> = mailbox_ids.iter().copied().filter(|id| *id > 0).collect();
-        if !mailboxes.is_empty() {
-            where_clauses.push(format!(
-                "c.mailbox_local_id IN ({})",
-                placeholders(mailboxes.len())
-            ));
-            p.extend(mailboxes.iter().map(|id| integer(*id)));
-        }
-        let assignees: Vec<i64> = assignee_ids.clone();
-        if !assignees.is_empty() {
-            let unassigned = assignees.contains(&-1);
-            let listed: Vec<i64> = assignees.iter().copied().filter(|a| *a != -1).collect();
-            if unassigned && !listed.is_empty() {
-                where_clauses.push(format!(
-                    "(c.assignee_local_id IS NULL OR c.assignee_local_id IN ({}))",
-                    placeholders(listed.len())
-                ));
-                p.extend(listed.iter().map(|id| integer(*id)));
-            } else if unassigned {
-                where_clauses.push("c.assignee_local_id IS NULL".to_string());
-            } else {
-                where_clauses.push(format!(
-                    "c.assignee_local_id IN ({})",
-                    placeholders(listed.len())
-                ));
-                p.extend(listed.iter().map(|id| integer(*id)));
-            }
-        }
-        if let Some(ch) = channel {
-            let ch = ch.trim();
-            if !ch.is_empty() {
-                where_clauses.push("LOWER(COALESCE(c.source_type, '')) = LOWER(?N_CH)".to_string());
-                p.push(text(ch));
-            }
-        }
-        if let Some(days) = created_within_days.filter(|d| d.is_finite()) {
-            where_clauses.push(
-                "julianday(COALESCE(c.remote_created_at, c.created_at)) >= julianday('now', ?N_CD)"
-                    .to_string(),
-            );
-            p.push(text(&format!("-{} days", days.max(0.0) as i64)));
-        }
-        if let Some(days) = modified_within_days.filter(|d| d.is_finite()) {
-            where_clauses.push(
-                "julianday(COALESCE(c.remote_updated_at, c.updated_at, c.created_at)) >= julianday('now', ?N_MD)".to_string());
-            p.push(text(&format!("-{} days", days.max(0.0) as i64)));
-        }
-        if let Some(nmin) = number_min.filter(|d| d.is_finite()) {
-            where_clauses.push("c.number >= ?N_MIN".to_string());
-            p.push(real(nmin));
-        }
-        if let Some(nmax) = number_max.filter(|d| d.is_finite()) {
-            where_clauses.push("c.number <= ?N_MAX".to_string());
-            p.push(real(nmax));
-        }
-
-        let tags_clean: Vec<String> = tags
-            .iter()
-            .map(|t| t.trim().to_string())
-            .filter(|t| !t.is_empty())
-            .collect();
-        let tag_mode = if tag_mode.is_empty() {
-            "any"
-        } else {
-            tag_mode.as_str()
-        };
-        if !tags_clean.is_empty() {
-            let ph = placeholders(tags_clean.len());
-            if tag_mode == "all" {
-                where_clauses.push(format!(
-                    "(SELECT COUNT(DISTINCT LOWER(tg.name)) FROM conversation_tags ct
-                       JOIN tags tg ON tg.id = ct.tag_id
-                      WHERE ct.conversation_id = c.id AND LOWER(tg.name) IN ({ph})) = {}",
-                    tags_clean.len()
-                ));
-                p.extend(tags_clean.iter().map(|t| text(&lower(t))));
-                if tags_clean.len() > 1 {
-                    notes.push(format!(
-                        "Tag mode ALL requires one single conversation carrying all {} tags (conversation-level intersection).",
-                        tags_clean.len()));
-                }
-            } else if tag_mode == "none" {
-                where_clauses.push(format!(
-                    "NOT EXISTS (SELECT 1 FROM conversation_tags ct
-                       JOIN tags tg ON tg.id = ct.tag_id
-                      WHERE ct.conversation_id = c.id AND LOWER(tg.name) IN ({ph}))"
-                ));
-                p.extend(tags_clean.iter().map(|t| text(&lower(t))));
-            } else {
-                where_clauses.push(format!(
-                    "EXISTS (SELECT 1 FROM conversation_tags ct
-                       JOIN tags tg ON tg.id = ct.tag_id
-                      WHERE ct.conversation_id = c.id AND LOWER(tg.name) IN ({ph}))"
-                ));
-                p.extend(tags_clean.iter().map(|t| text(&lower(t))));
-            }
-        }
-
+        push_ticket_field_filters(n, &mut where_clauses, &mut p);
+        push_ticket_tag_filter(tags, tag_mode, notes, &mut where_clauses, &mut p);
         if let Some(aa) = ai_attribute {
-            let Some(def) = crate::catalog::AiAttributeKey::parse(&aa.attribute) else {
-                notes.push(format!(
-                    "AI attribute '{}' is not in the catalog - condition matched no conversations.",
-                    aa.attribute
-                ));
+            if push_ticket_ai_attribute_filter(aa, &mut where_clauses, &mut p, notes).is_none() {
                 return Vec::new();
-            };
-            if aa.value.to_lowercase() == "unknown" {
-                if aa.op != "equals" {
-                    return Vec::new();
-                }
-                where_clauses.push(
-                    "NOT EXISTS (SELECT 1 FROM ai_attributes a WHERE a.conversation_id = c.id
-                       AND a.attribute = ?N_AA AND a.superseded_at IS NULL)"
-                        .to_string(),
-                );
-                p.push(text(&aa.attribute));
-            } else if def.value_type() == crate::catalog::AttributeValueType::Number {
-                let Ok(num) = aa.value.parse::<f64>() else {
-                    return Vec::new();
-                };
-                let Some(op_sql) = (match aa.op.as_str() {
-                    "gt" => Some(">"),
-                    "gte" => Some(">="),
-                    "lt" => Some("<"),
-                    "lte" => Some("<="),
-                    _ => None,
-                }) else {
-                    return Vec::new();
-                };
-                where_clauses.push(format!(
-                    "EXISTS (SELECT 1 FROM ai_attributes a WHERE a.conversation_id = c.id
-                       AND a.attribute = ?N_AA1 AND a.superseded_at IS NULL
-                       AND CAST(a.value AS REAL) {op_sql} ?N_AA2)"
-                ));
-                p.push(text(&aa.attribute));
-                p.push(real(num));
-            } else {
-                match aa.op.as_str() {
-                    "equals" => {
-                        where_clauses.push(
-                            "EXISTS (SELECT 1 FROM ai_attributes a WHERE a.conversation_id = c.id
-                               AND a.attribute = ?N_AA1 AND a.superseded_at IS NULL
-                               AND LOWER(a.value) = LOWER(?N_AA2))"
-                                .to_string(),
-                        );
-                        p.push(text(&aa.attribute));
-                        p.push(text(&aa.value));
-                    }
-                    "not_equals" => {
-                        where_clauses.push(
-                            "NOT EXISTS (SELECT 1 FROM ai_attributes a WHERE a.conversation_id = c.id
-                               AND a.attribute = ?N_AA1 AND a.superseded_at IS NULL
-                               AND LOWER(a.value) = LOWER(?N_AA2))".to_string());
-                        p.push(text(&aa.attribute));
-                        p.push(text(&aa.value));
-                    }
-                    "contains" => {
-                        where_clauses.push(
-                            "EXISTS (SELECT 1 FROM ai_attributes a WHERE a.conversation_id = c.id
-                               AND a.attribute = ?N_AA1 AND a.superseded_at IS NULL
-                               AND a.value LIKE ?N_AA2 ESCAPE '\\')"
-                                .to_string(),
-                        );
-                        p.push(text(&aa.attribute));
-                        p.push(text(&format!("%{}%", escape_like(&aa.value))));
-                    }
-                    "gt" | "gte" | "lt" | "lte" => {
-                        let vocab: Vec<String> =
-                            def.values().iter().map(|v| v.to_string()).collect();
-                        let Some(idx) = vocab.iter().position(|v| *v == aa.value) else {
-                            return Vec::new();
-                        };
-                        let list: Vec<String> = if aa.op == "gt" || aa.op == "gte" {
-                            vocab[if aa.op == "gt" { idx + 1 } else { idx }..].to_vec()
-                        } else {
-                            vocab[..if aa.op == "lt" { idx } else { idx + 1 }].to_vec()
-                        };
-                        if list.is_empty() {
-                            return Vec::new();
-                        }
-                        where_clauses.push(format!(
-                            "EXISTS (SELECT 1 FROM ai_attributes a WHERE a.conversation_id = c.id
-                               AND a.attribute = ?N_AA1 AND a.superseded_at IS NULL
-                               AND a.value IN ({}))",
-                            placeholders(list.len())
-                        ));
-                        p.push(text(&aa.attribute));
-                        p.extend(list.iter().map(|v| text(v)));
-                    }
-                    _ => return Vec::new(),
-                }
             }
-            notes.push(format!(
-                "AI attribute '{}' {} '{}' evaluated over current local attribute rows (missing = unknown).",
-                def.label(), aa.op, aa.value));
+        }
+        if self
+            .push_ticket_custom_field_filters(custom_fields, &mut where_clauses, &mut p, notes)
+            .is_none()
+        {
+            return Vec::new();
         }
 
+        let mut sql = format!(
+            "SELECT DISTINCT c.customer_local_id AS cid FROM conversations c WHERE {}",
+            where_clauses.join(" AND ")
+        );
+        let mut counter = 0usize;
+        sql = renumber_placeholders(&sql, &mut counter);
+        self.ids(&sql, &p)
+    }
+
+    fn push_ticket_custom_field_filters(
+        &self,
+        custom_fields: &[TicketCustomFieldTest],
+        where_clauses: &mut Vec<String>,
+        p: &mut SqlParams,
+        notes: &mut Vec<String>,
+    ) -> Option<()> {
         for cf in custom_fields {
             if cf.field_local_id <= 0 {
                 continue;
@@ -752,7 +588,7 @@ impl<'a> SegmentEngine<'a> {
                     "Custom field #{} does not exist locally - condition matched no conversations.",
                     cf.field_local_id
                 ));
-                return Vec::new();
+                return None;
             }
             let val = cf.value.as_deref().unwrap_or("").trim().to_string();
             match cf.op.as_str() {
@@ -774,7 +610,7 @@ impl<'a> SegmentEngine<'a> {
                 }
                 "equals" => {
                     if val.is_empty() {
-                        return Vec::new();
+                        return None;
                     }
                     where_clauses.push(
                         "EXISTS (SELECT 1 FROM conversation_fields f WHERE f.conversation_id = c.id
@@ -784,7 +620,7 @@ impl<'a> SegmentEngine<'a> {
                 }
                 "not_equals" => {
                     if val.is_empty() {
-                        return Vec::new();
+                        return None;
                     }
                     where_clauses.push(
                         "NOT EXISTS (SELECT 1 FROM conversation_fields f WHERE f.conversation_id = c.id
@@ -794,7 +630,7 @@ impl<'a> SegmentEngine<'a> {
                 }
                 "contains" => {
                     if val.is_empty() {
-                        return Vec::new();
+                        return None;
                     }
                     where_clauses.push(
                         "EXISTS (SELECT 1 FROM conversation_fields f WHERE f.conversation_id = c.id
@@ -802,17 +638,10 @@ impl<'a> SegmentEngine<'a> {
                     p.push(integer(cf.field_local_id));
                     p.push(text(&format!("%{}%", escape_like(&val))));
                 }
-                _ => return Vec::new(),
+                _ => return None,
             }
         }
-
-        let mut sql = format!(
-            "SELECT DISTINCT c.customer_local_id AS cid FROM conversations c WHERE {}",
-            where_clauses.join(" AND ")
-        );
-        let mut counter = 0usize;
-        sql = renumber_placeholders(&sql, &mut counter);
-        self.ids(&sql, &p)
+        Some(())
     }
 
     pub(super) fn eval_history(&self, n: &SegmentNode) -> Vec<i64> {
@@ -931,190 +760,247 @@ impl<'a> SegmentEngine<'a> {
         };
         let val = value.as_deref().unwrap_or("").trim().to_string();
         if field.as_deref() == Some("name") || field.as_deref() == Some("domains") {
-            let expr = if field.as_deref() == Some("name") {
-                "o.name"
-            } else {
-                "o.domains"
-            };
-            match op.as_str() {
-                "is_empty" => self.ids(
-                    &format!("SELECT c.id AS cid FROM customers c
-                               LEFT JOIN organizations o ON o.id = c.organization_id
-                              WHERE c.deleted_at IS NULL AND ({expr} IS NULL OR TRIM({expr}) = '')"),
-                    &[],
-                ),
-                "is_not_empty" => self.ids(
-                    &format!("SELECT c.id AS cid FROM customers c
-                               LEFT JOIN organizations o ON o.id = c.organization_id
-                              WHERE c.deleted_at IS NULL AND ({expr} IS NOT NULL AND TRIM({expr}) <> '')"),
-                    &[],
-                ),
-                "equals" => {
-                    if val.is_empty() { return Vec::new(); }
-                    self.ids(
-                        &renumber_placeholders(
-            &format!("SELECT c.id AS cid FROM customers c
-                                   JOIN organizations o ON o.id = c.organization_id
-                                  WHERE c.deleted_at IS NULL AND LOWER({expr}) LIKE ?N_V"),
-            &mut 0),
-
-                        &[text(&format!("%{}%", escape_like(&lower(&val))))],
-                    )
-                }
-                "not_equals" => {
-                    if val.is_empty() { return Vec::new(); }
-                    self.ids(
-                        &renumber_placeholders(
-            &format!("SELECT c.id AS cid FROM customers c
-                                   LEFT JOIN organizations o ON o.id = c.organization_id
-                                  WHERE c.deleted_at IS NULL
-                                    AND ({expr} IS NULL OR LOWER({expr}) NOT LIKE ?N_V)"),
-            &mut 0),
-
-                        &[text(&format!("%{}%", escape_like(&lower(&val))))],
-                    )
-                }
-                "contains" => {
-                    if val.is_empty() { return Vec::new(); }
-                    self.ids(
-                        &renumber_placeholders(
-            &format!("SELECT c.id AS cid FROM customers c
-                                   JOIN organizations o ON o.id = c.organization_id
-                                  WHERE c.deleted_at IS NULL AND {expr} LIKE ?N_V ESCAPE '\\'"),
-            &mut 0),
-
-                        &[text(&format!("%{}%", escape_like(&val)))],
-                    )
-                }
-                "starts_with" => {
-                    if val.is_empty() { return Vec::new(); }
-                    self.ids(
-                        &renumber_placeholders(
-            &format!("SELECT c.id AS cid FROM customers c
-                                   JOIN organizations o ON o.id = c.organization_id
-                                  WHERE c.deleted_at IS NULL AND {expr} LIKE ?N_V ESCAPE '\\'"),
-            &mut 0),
-
-                        &[text(&format!("{}%", escape_like(&val)))],
-                    )
-                }
-                "ends_with" => {
-                    if val.is_empty() { return Vec::new(); }
-                    self.ids(
-                        &renumber_placeholders(
-            &format!("SELECT c.id AS cid FROM customers c
-                                   JOIN organizations o ON o.id = c.organization_id
-                                  WHERE c.deleted_at IS NULL AND {expr} LIKE ?N_V ESCAPE '\\'"),
-            &mut 0),
-
-                        &[text(&format!("%{}", escape_like(&val)))],
-                    )
-                }
-                _ => Vec::new(),
-            }
+            self.organization_field_ids(field.as_deref().unwrap_or(""), op, &val)
         } else {
             let Some(def_id) = definition_id.filter(|id| *id > 0) else {
                 return Vec::new();
             };
-            match op.as_str() {
-                "is_empty" => self.ids(
-                    "SELECT c.id AS cid FROM customers c
+            self.organization_def_ids(def_id, op, &val, value2, values)
+        }
+    }
+
+    fn organization_field_ids(&self, field: &str, op: &str, val: &str) -> Vec<i64> {
+        let expr = if field == "name" {
+            "o.name"
+        } else {
+            "o.domains"
+        };
+        match op {
+            "is_empty" => self.ids(
+                &format!("SELECT c.id AS cid FROM customers c
+                               LEFT JOIN organizations o ON o.id = c.organization_id
+                              WHERE c.deleted_at IS NULL AND ({expr} IS NULL OR TRIM({expr}) = '')"),
+                &[],
+            ),
+            "is_not_empty" => self.ids(
+                &format!("SELECT c.id AS cid FROM customers c
+                               LEFT JOIN organizations o ON o.id = c.organization_id
+                              WHERE c.deleted_at IS NULL AND ({expr} IS NOT NULL AND TRIM({expr}) <> '')"),
+                &[],
+            ),
+            "equals" => {
+                if val.is_empty() {
+                    return Vec::new();
+                }
+                self.ids(
+                    &renumber_placeholders(
+                        &format!("SELECT c.id AS cid FROM customers c
+                                   JOIN organizations o ON o.id = c.organization_id
+                                  WHERE c.deleted_at IS NULL AND LOWER({expr}) LIKE ?N_V"),
+                        &mut 0,
+                    ),
+                    &[text(&format!("%{}%", escape_like(&lower(val))))],
+                )
+            }
+            "not_equals" => {
+                if val.is_empty() {
+                    return Vec::new();
+                }
+                self.ids(
+                    &renumber_placeholders(
+                        &format!("SELECT c.id AS cid FROM customers c
+                                   LEFT JOIN organizations o ON o.id = c.organization_id
+                                  WHERE c.deleted_at IS NULL
+                                    AND ({expr} IS NULL OR LOWER({expr}) NOT LIKE ?N_V)"),
+                        &mut 0,
+                    ),
+                    &[text(&format!("%{}%", escape_like(&lower(val))))],
+                )
+            }
+            "contains" => {
+                if val.is_empty() {
+                    return Vec::new();
+                }
+                self.ids(
+                    &renumber_placeholders(
+                        &format!("SELECT c.id AS cid FROM customers c
+                                   JOIN organizations o ON o.id = c.organization_id
+                                  WHERE c.deleted_at IS NULL AND {expr} LIKE ?N_V ESCAPE '\\'"),
+                        &mut 0,
+                    ),
+                    &[text(&format!("%{}%", escape_like(val)))],
+                )
+            }
+            "starts_with" => {
+                if val.is_empty() {
+                    return Vec::new();
+                }
+                self.ids(
+                    &renumber_placeholders(
+                        &format!("SELECT c.id AS cid FROM customers c
+                                   JOIN organizations o ON o.id = c.organization_id
+                                  WHERE c.deleted_at IS NULL AND {expr} LIKE ?N_V ESCAPE '\\'"),
+                        &mut 0,
+                    ),
+                    &[text(&format!("{}%", escape_like(val)))],
+                )
+            }
+            "ends_with" => {
+                if val.is_empty() {
+                    return Vec::new();
+                }
+                self.ids(
+                    &renumber_placeholders(
+                        &format!("SELECT c.id AS cid FROM customers c
+                                   JOIN organizations o ON o.id = c.organization_id
+                                  WHERE c.deleted_at IS NULL AND {expr} LIKE ?N_V ESCAPE '\\'"),
+                        &mut 0,
+                    ),
+                    &[text(&format!("%{}", escape_like(val)))],
+                )
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    fn organization_def_ids(
+        &self,
+        def_id: i64,
+        op: &str,
+        val: &str,
+        value2: &Option<String>,
+        values: &[String],
+    ) -> Vec<i64> {
+        match op {
+            "is_empty" => self.ids(
+                "SELECT c.id AS cid FROM customers c
                       WHERE c.deleted_at IS NULL
                         AND (c.organization_id IS NULL OR c.organization_id NOT IN
                              (SELECT op.organization_id FROM organization_properties op
                                WHERE op.definition_id = ?1 AND op.value IS NOT NULL AND op.value <> ''))",
-                    &[integer(def_id)],
-                ),
-                "is_not_empty" => self.ids(
-                    "SELECT c.id AS cid FROM customers c
+                &[integer(def_id)],
+            ),
+            "is_not_empty" => self.ids(
+                "SELECT c.id AS cid FROM customers c
                        JOIN organization_properties op ON op.organization_id = c.organization_id
                       WHERE c.deleted_at IS NULL AND op.definition_id = ?1
                         AND op.value IS NOT NULL AND op.value <> ''",
-                    &[integer(def_id)],
-                ),
-                "equals" => {
-                    if val.is_empty() { return Vec::new(); }
-                    self.ids(
-                        "SELECT c.id AS cid FROM customers c
+                &[integer(def_id)],
+            ),
+            "equals" => {
+                if val.is_empty() {
+                    return Vec::new();
+                }
+                self.ids(
+                    "SELECT c.id AS cid FROM customers c
                            JOIN organization_properties op ON op.organization_id = c.organization_id
                           WHERE c.deleted_at IS NULL AND op.definition_id = ?1
                             AND LOWER(op.value) = LOWER(?2)",
-                        &[integer(def_id), text(&val)],
-                    )
+                    &[integer(def_id), text(val)],
+                )
+            }
+            "not_equals" => {
+                if val.is_empty() {
+                    return Vec::new();
                 }
-                "not_equals" => {
-                    if val.is_empty() { return Vec::new(); }
-                    self.ids(
-                        "SELECT c.id AS cid FROM customers c
+                self.ids(
+                    "SELECT c.id AS cid FROM customers c
                           WHERE c.deleted_at IS NULL
                             AND (c.organization_id IS NULL OR c.organization_id NOT IN
                                  (SELECT op.organization_id FROM organization_properties op
                                    WHERE op.definition_id = ?1 AND LOWER(op.value) = LOWER(?2)))",
-                        &[integer(def_id), text(&val)],
-                    )
+                    &[integer(def_id), text(val)],
+                )
+            }
+            "contains" => {
+                if val.is_empty() {
+                    return Vec::new();
                 }
-                "contains" => {
-                    if val.is_empty() { return Vec::new(); }
-                    self.ids(
-                        "SELECT c.id AS cid FROM customers c
+                self.ids(
+                    "SELECT c.id AS cid FROM customers c
                            JOIN organization_properties op ON op.organization_id = c.organization_id
                           WHERE c.deleted_at IS NULL AND op.definition_id = ?1
                             AND op.value LIKE ?2 ESCAPE '\\'",
-                        &[integer(def_id), text(&format!("%{}%", escape_like(&val)))],
-                    )
+                    &[integer(def_id), text(&format!("%{}%", escape_like(val)))],
+                )
+            }
+            "is_any_of" | "is_none_of" => self.organization_def_list_ids(def_id, op, values),
+            "gt" | "gte" | "lt" | "lte" => self.organization_def_numeric_ids(def_id, op, val, value2),
+            _ => Vec::new(),
+        }
+    }
+
+    fn organization_def_list_ids(&self, def_id: i64, op: &str, values: &[String]) -> Vec<i64> {
+        let list: Vec<String> = values
+            .iter()
+            .map(|s| lower(s))
+            .filter(|s| !s.is_empty())
+            .collect();
+        match op {
+            "is_any_of" => {
+                if list.is_empty() {
+                    return Vec::new();
                 }
-                "is_any_of" => {
-                    let list: Vec<String> = values.iter().map(|s| lower(s)).filter(|s| !s.is_empty()).collect();
-                    if list.is_empty() { return Vec::new(); }
-                    let mut p = vec![integer(def_id)];
-                    p.extend(list.iter().map(|s| text(s)));
-                    self.ids(
-                        &format!("SELECT c.id AS cid FROM customers c
+                let mut p = vec![integer(def_id)];
+                p.extend(list.iter().map(|s| text(s)));
+                self.ids(
+                    &format!("SELECT c.id AS cid FROM customers c
                                     JOIN organization_properties op ON op.organization_id = c.organization_id
                                    WHERE c.deleted_at IS NULL AND op.definition_id = ?1
                                      AND LOWER(op.value) IN ({})", placeholders(list.len())),
-                        &p,
-                    )
+                    &p,
+                )
+            }
+            "is_none_of" => {
+                if list.is_empty() {
+                    return self.all_customer_ids();
                 }
-                "is_none_of" => {
-                    let list: Vec<String> = values.iter().map(|s| lower(s)).filter(|s| !s.is_empty()).collect();
-                    if list.is_empty() { return self.all_customer_ids(); }
-                    let mut p = vec![integer(def_id)];
-                    p.extend(list.iter().map(|s| text(s)));
-                    self.ids(
-                        &format!("SELECT c.id AS cid FROM customers c
+                let mut p = vec![integer(def_id)];
+                p.extend(list.iter().map(|s| text(s)));
+                self.ids(
+                    &format!("SELECT c.id AS cid FROM customers c
                                    WHERE c.deleted_at IS NULL
                                      AND (c.organization_id IS NULL OR c.organization_id NOT IN
                                           (SELECT op.organization_id FROM organization_properties op
                                             WHERE op.definition_id = ?1 AND LOWER(op.value) IN ({})))",
-                                 placeholders(list.len())),
-                        &p,
-                    )
-                }
-                "gt" | "gte" | "lt" | "lte" => {
-                    let (Some(a), b) = (val.parse::<f64>().ok(), value2.as_deref().unwrap_or("").to_string()) else {
-                        return Vec::new();
-                    };
-                    let _ = b;
-                    let op_sql = match op.as_str() {
-                        "gt" => ">",
-                        "gte" => ">=",
-                        "lt" => "<",
-                        _ => "<=",
-                    };
-                    self.ids(
-                        &renumber_placeholders(
-                            &format!("SELECT c.id AS cid FROM customers c
+                             placeholders(list.len())),
+                    &p,
+                )
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    fn organization_def_numeric_ids(
+        &self,
+        def_id: i64,
+        op: &str,
+        val: &str,
+        value2: &Option<String>,
+    ) -> Vec<i64> {
+        let (Some(a), b) = (
+            val.parse::<f64>().ok(),
+            value2.as_deref().unwrap_or("").to_string(),
+        ) else {
+            return Vec::new();
+        };
+        let _ = b;
+        let op_sql = match op {
+            "gt" => ">",
+            "gte" => ">=",
+            "lt" => "<",
+            _ => "<=",
+        };
+        self.ids(
+            &renumber_placeholders(
+                &format!("SELECT c.id AS cid FROM customers c
                                     JOIN organization_properties op ON op.organization_id = c.organization_id
                                    WHERE c.deleted_at IS NULL AND op.definition_id = ?N_D
                                      AND CAST(op.value AS REAL) {op_sql} ?N_V"),
-                            &mut 0),
-                        &[integer(def_id), real(a)],
-                    )
-                }
-                _ => Vec::new(),
-            }
-        }
+                &mut 0,
+            ),
+            &[integer(def_id), real(a)],
+        )
     }
 
     pub(super) fn eval_history_issue(&self, n: &SegmentNode) -> Vec<i64> {
@@ -1373,4 +1259,283 @@ impl<'a> SegmentEngine<'a> {
         );
         self.ids(&sql, &p)
     }
+}
+
+fn customer_ticket_tag_clause(tags: &[String], tag_mode: &str) -> Option<(String, Vec<String>)> {
+    let tags_clean: Vec<String> = tags
+        .iter()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let tag_mode = if tag_mode.is_empty() { "any" } else { tag_mode };
+    if tags_clean.is_empty() {
+        return None;
+    }
+    let ph = (0..tags_clean.len())
+        .map(|i| format!("?N_TG{i}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let clause = if tag_mode == "all" {
+        format!(
+            "(SELECT COUNT(DISTINCT LOWER(tg.name)) FROM conversation_tags ct
+               JOIN tags tg ON tg.id = ct.tag_id
+              WHERE ct.conversation_id = c.id AND LOWER(tg.name) IN ({ph})) = {}",
+            tags_clean.len()
+        )
+    } else if tag_mode == "none" {
+        format!(
+            "NOT EXISTS (SELECT 1 FROM conversation_tags ct
+               JOIN tags tg ON tg.id = ct.tag_id
+              WHERE ct.conversation_id = c.id AND LOWER(tg.name) IN ({ph}))"
+        )
+    } else {
+        format!(
+            "EXISTS (SELECT 1 FROM conversation_tags ct
+               JOIN tags tg ON tg.id = ct.tag_id
+              WHERE ct.conversation_id = c.id AND LOWER(tg.name) IN ({ph}))"
+        )
+    };
+    let params: Vec<String> = tags_clean.iter().map(|t| lower(t)).collect();
+    Some((clause, params))
+}
+
+fn push_ticket_field_filters(n: &SegmentNode, where_clauses: &mut Vec<String>, p: &mut SqlParams) {
+    let SegmentNode::Ticket {
+        statuses,
+        mailbox_ids,
+        assignee_ids,
+        created_within_days,
+        modified_within_days,
+        number_min,
+        number_max,
+        channel,
+        ..
+    } = n
+    else {
+        return;
+    };
+    let statuses: Vec<String> = statuses.iter().filter(|s| !s.is_empty()).cloned().collect();
+    if !statuses.is_empty() {
+        where_clauses.push(format!("c.status IN ({})", placeholders(statuses.len())));
+        p.extend(statuses.iter().map(|s| text(s)));
+    }
+    let mailboxes: Vec<i64> = mailbox_ids.iter().copied().filter(|id| *id > 0).collect();
+    if !mailboxes.is_empty() {
+        where_clauses.push(format!(
+            "c.mailbox_local_id IN ({})",
+            placeholders(mailboxes.len())
+        ));
+        p.extend(mailboxes.iter().map(|id| integer(*id)));
+    }
+    let assignees: Vec<i64> = assignee_ids.clone();
+    if !assignees.is_empty() {
+        let unassigned = assignees.contains(&-1);
+        let listed: Vec<i64> = assignees.iter().copied().filter(|a| *a != -1).collect();
+        if unassigned && !listed.is_empty() {
+            where_clauses.push(format!(
+                "(c.assignee_local_id IS NULL OR c.assignee_local_id IN ({}))",
+                placeholders(listed.len())
+            ));
+            p.extend(listed.iter().map(|id| integer(*id)));
+        } else if unassigned {
+            where_clauses.push("c.assignee_local_id IS NULL".to_string());
+        } else {
+            where_clauses.push(format!(
+                "c.assignee_local_id IN ({})",
+                placeholders(listed.len())
+            ));
+            p.extend(listed.iter().map(|id| integer(*id)));
+        }
+    }
+    if let Some(ch) = channel {
+        let ch = ch.trim();
+        if !ch.is_empty() {
+            where_clauses.push("LOWER(COALESCE(c.source_type, '')) = LOWER(?N_CH)".to_string());
+            p.push(text(ch));
+        }
+    }
+    if let Some(days) = created_within_days.filter(|d| d.is_finite()) {
+        where_clauses.push(
+            "julianday(COALESCE(c.remote_created_at, c.created_at)) >= julianday('now', ?N_CD)"
+                .to_string(),
+        );
+        p.push(text(&format!("-{} days", days.max(0.0) as i64)));
+    }
+    if let Some(days) = modified_within_days.filter(|d| d.is_finite()) {
+        where_clauses.push(
+            "julianday(COALESCE(c.remote_updated_at, c.updated_at, c.created_at)) >= julianday('now', ?N_MD)".to_string());
+        p.push(text(&format!("-{} days", days.max(0.0) as i64)));
+    }
+    if let Some(nmin) = number_min.filter(|d| d.is_finite()) {
+        where_clauses.push("c.number >= ?N_MIN".to_string());
+        p.push(real(nmin));
+    }
+    if let Some(nmax) = number_max.filter(|d| d.is_finite()) {
+        where_clauses.push("c.number <= ?N_MAX".to_string());
+        p.push(real(nmax));
+    }
+}
+
+fn push_ticket_tag_filter(
+    tags: &[String],
+    tag_mode: &str,
+    notes: &mut Vec<String>,
+    where_clauses: &mut Vec<String>,
+    p: &mut SqlParams,
+) {
+    let tags_clean: Vec<String> = tags
+        .iter()
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty())
+        .collect();
+    let tag_mode = if tag_mode.is_empty() { "any" } else { tag_mode };
+    if !tags_clean.is_empty() {
+        let ph = placeholders(tags_clean.len());
+        if tag_mode == "all" {
+            where_clauses.push(format!(
+                "(SELECT COUNT(DISTINCT LOWER(tg.name)) FROM conversation_tags ct
+                       JOIN tags tg ON tg.id = ct.tag_id
+                      WHERE ct.conversation_id = c.id AND LOWER(tg.name) IN ({ph})) = {}",
+                tags_clean.len()
+            ));
+            p.extend(tags_clean.iter().map(|t| text(&lower(t))));
+            if tags_clean.len() > 1 {
+                notes.push(format!(
+                    "Tag mode ALL requires one single conversation carrying all {} tags (conversation-level intersection).",
+                    tags_clean.len()
+                ));
+            }
+        } else if tag_mode == "none" {
+            where_clauses.push(format!(
+                "NOT EXISTS (SELECT 1 FROM conversation_tags ct
+                       JOIN tags tg ON tg.id = ct.tag_id
+                      WHERE ct.conversation_id = c.id AND LOWER(tg.name) IN ({ph}))"
+            ));
+            p.extend(tags_clean.iter().map(|t| text(&lower(t))));
+        } else {
+            where_clauses.push(format!(
+                "EXISTS (SELECT 1 FROM conversation_tags ct
+                       JOIN tags tg ON tg.id = ct.tag_id
+                      WHERE ct.conversation_id = c.id AND LOWER(tg.name) IN ({ph}))"
+            ));
+            p.extend(tags_clean.iter().map(|t| text(&lower(t))));
+        }
+    }
+}
+
+fn push_ticket_ai_attribute_filter(
+    aa: &AiAttrTest,
+    where_clauses: &mut Vec<String>,
+    p: &mut SqlParams,
+    notes: &mut Vec<String>,
+) -> Option<()> {
+    let Some(def) = crate::catalog::AiAttributeKey::parse(&aa.attribute) else {
+        notes.push(format!(
+            "AI attribute '{}' is not in the catalog - condition matched no conversations.",
+            aa.attribute
+        ));
+        return None;
+    };
+    if aa.value.to_lowercase() == "unknown" {
+        if aa.op != "equals" {
+            return None;
+        }
+        where_clauses.push(
+            "NOT EXISTS (SELECT 1 FROM ai_attributes a WHERE a.conversation_id = c.id
+               AND a.attribute = ?N_AA AND a.superseded_at IS NULL)"
+                .to_string(),
+        );
+        p.push(text(&aa.attribute));
+    } else if def.value_type() == crate::catalog::AttributeValueType::Number {
+        let Ok(num) = aa.value.parse::<f64>() else {
+            return None;
+        };
+        let Some(op_sql) = (match aa.op.as_str() {
+            "gt" => Some(">"),
+            "gte" => Some(">="),
+            "lt" => Some("<"),
+            "lte" => Some("<="),
+            _ => None,
+        }) else {
+            return None;
+        };
+        where_clauses.push(format!(
+            "EXISTS (SELECT 1 FROM ai_attributes a WHERE a.conversation_id = c.id
+               AND a.attribute = ?N_AA1 AND a.superseded_at IS NULL
+               AND CAST(a.value AS REAL) {op_sql} ?N_AA2)"
+        ));
+        p.push(text(&aa.attribute));
+        p.push(real(num));
+    } else {
+        push_ticket_ai_text_filter(def, aa, where_clauses, p)?;
+    }
+    notes.push(format!(
+        "AI attribute '{}' {} '{}' evaluated over current local attribute rows (missing = unknown).",
+        def.label(), aa.op, aa.value
+    ));
+    Some(())
+}
+
+fn push_ticket_ai_text_filter(
+    def: crate::catalog::AiAttributeKey,
+    aa: &AiAttrTest,
+    where_clauses: &mut Vec<String>,
+    p: &mut SqlParams,
+) -> Option<()> {
+    match aa.op.as_str() {
+        "equals" => {
+            where_clauses.push(
+                "EXISTS (SELECT 1 FROM ai_attributes a WHERE a.conversation_id = c.id
+                   AND a.attribute = ?N_AA1 AND a.superseded_at IS NULL
+                   AND LOWER(a.value) = LOWER(?N_AA2))"
+                    .to_string(),
+            );
+            p.push(text(&aa.attribute));
+            p.push(text(&aa.value));
+        }
+        "not_equals" => {
+            where_clauses.push(
+                "NOT EXISTS (SELECT 1 FROM ai_attributes a WHERE a.conversation_id = c.id
+                   AND a.attribute = ?N_AA1 AND a.superseded_at IS NULL
+                   AND LOWER(a.value) = LOWER(?N_AA2))"
+                    .to_string(),
+            );
+            p.push(text(&aa.attribute));
+            p.push(text(&aa.value));
+        }
+        "contains" => {
+            where_clauses.push(
+                "EXISTS (SELECT 1 FROM ai_attributes a WHERE a.conversation_id = c.id
+                   AND a.attribute = ?N_AA1 AND a.superseded_at IS NULL
+                   AND a.value LIKE ?N_AA2 ESCAPE '\\')"
+                    .to_string(),
+            );
+            p.push(text(&aa.attribute));
+            p.push(text(&format!("%{}%", escape_like(&aa.value))));
+        }
+        "gt" | "gte" | "lt" | "lte" => {
+            let vocab: Vec<String> = def.values().iter().map(|v| v.to_string()).collect();
+            let Some(idx) = vocab.iter().position(|v| *v == aa.value) else {
+                return None;
+            };
+            let list: Vec<String> = if aa.op == "gt" || aa.op == "gte" {
+                vocab[if aa.op == "gt" { idx + 1 } else { idx }..].to_vec()
+            } else {
+                vocab[..if aa.op == "lt" { idx } else { idx + 1 }].to_vec()
+            };
+            if list.is_empty() {
+                return None;
+            }
+            where_clauses.push(format!(
+                "EXISTS (SELECT 1 FROM ai_attributes a WHERE a.conversation_id = c.id
+                   AND a.attribute = ?N_AA1 AND a.superseded_at IS NULL
+                   AND a.value IN ({}))",
+                placeholders(list.len())
+            ));
+            p.push(text(&aa.attribute));
+            p.extend(list.iter().map(|v| text(v)));
+        }
+        _ => return None,
+    }
+    Some(())
 }

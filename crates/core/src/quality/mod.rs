@@ -431,10 +431,25 @@ pub(crate) fn rebuild_gaps(conn: &Connection, days: i64) -> Result<(usize, usize
         .as_ref()
         .map_err(|e| Error::Other(Box::new(e.clone())))?;
 
-    let mut created = 0;
+    let mut created = 0usize;
     let questions = repeated_questions(conn, days);
+    created += insert_repeated_question_gaps(conn, &questions);
+    created += insert_conflicting_knowledge_gaps(conn);
+    created += insert_missing_steps_gaps(conn, &questions, troubleshooting, step_structure);
+    created += insert_undocumented_cluster_gaps(conn);
 
-    for q in &questions {
+    let total: usize = conn
+        .query_row("SELECT COUNT(*) FROM knowledge_gap_candidates", [], |r| {
+            r.get::<_, i64>(0)
+        })
+        .map(|n| usize::try_from(n).unwrap_or(0))
+        .unwrap_or(0);
+    Ok((total, created))
+}
+
+fn insert_repeated_question_gaps(conn: &Connection, questions: &[RepeatedQuestion]) -> usize {
+    let mut created = 0;
+    for q in questions {
         let hits = knowledge_hits(conn, &q.question);
         if hits == 0 {
             let (first_seen, last_seen) = seen_bounds(conn, &q.conversation_ids);
@@ -478,7 +493,10 @@ pub(crate) fn rebuild_gaps(conn: &Connection, days: i64) -> Result<(usize, usize
             created += usize::from(newly);
         }
     }
+    created
+}
 
+fn insert_conflicting_knowledge_gaps(conn: &Connection) -> usize {
     let docs: Vec<(i64, String)> =
         crate::db::query_rows(conn, "SELECT id, title FROM knowledge_documents", [], |r| {
             Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
@@ -496,6 +514,7 @@ pub(crate) fn rebuild_gaps(conn: &Connection, days: i64) -> Result<(usize, usize
             .collect()
     };
     let mut reported_pairs = std::collections::HashSet::new();
+    let mut created = 0;
     for (i, (a_id, a_title)) in docs.iter().take(500).enumerate() {
         for (b_id, b_title) in docs.iter().take(500).skip(i + 1) {
             let ta = tokens(a_title);
@@ -524,8 +543,17 @@ pub(crate) fn rebuild_gaps(conn: &Connection, days: i64) -> Result<(usize, usize
             }
         }
     }
+    created
+}
 
-    for q in &questions {
+fn insert_missing_steps_gaps(
+    conn: &Connection,
+    questions: &[RepeatedQuestion],
+    troubleshooting: &regex::Regex,
+    step_structure: &regex::Regex,
+) -> usize {
+    let mut created = 0;
+    for q in questions {
         if !troubleshooting.is_match(&q.question) {
             continue;
         }
@@ -552,7 +580,10 @@ pub(crate) fn rebuild_gaps(conn: &Connection, days: i64) -> Result<(usize, usize
             created += usize::from(newly);
         }
     }
+    created
+}
 
+fn insert_undocumented_cluster_gaps(conn: &Connection) -> usize {
     let cluster_rows: Vec<(i64, String, i64)> = crate::db::query_rows(
         conn,
         "SELECT c.id, c.title,
@@ -570,6 +601,7 @@ pub(crate) fn rebuild_gaps(conn: &Connection, days: i64) -> Result<(usize, usize
         },
     )
     .unwrap_or_default();
+    let mut created = 0;
     for (id, title, count) in cluster_rows {
         if knowledge_hits(conn, &title) == 0 {
             let members: Vec<i64> = crate::db::query_rows(
@@ -600,14 +632,7 @@ pub(crate) fn rebuild_gaps(conn: &Connection, days: i64) -> Result<(usize, usize
             created += usize::from(newly);
         }
     }
-
-    let total: usize = conn
-        .query_row("SELECT COUNT(*) FROM knowledge_gap_candidates", [], |r| {
-            r.get::<_, i64>(0)
-        })
-        .map(|n| usize::try_from(n).unwrap_or(0))
-        .unwrap_or(0);
-    Ok((total, created))
+    created
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1298,64 +1323,17 @@ pub(crate) fn compute_qa_deterministic(
     conn: &Connection,
     conversation_id: i64,
 ) -> Result<Option<Value>> {
-    type QaConversationRow = (String, Option<String>, Option<String>, Option<String>, i64);
-    let conv: Option<QaConversationRow> = conn
-        .query_row(
-            "SELECT status, closed_at, COALESCE(remote_created_at, created_at),
-                    first_response_at, activity_history_complete
-             FROM conversations WHERE id = ?1 AND deleted_at IS NULL",
-            params![conversation_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
-        )
-        .ok();
-    let Some((status, closed_at, created_at, first_response_at, history_complete)) = conv else {
+    let Some((status, closed_at, created_at, first_response_at, history_complete)) =
+        qa_conversation_row(conn, conversation_id)
+    else {
         return Ok(None);
     };
     let threads = published_threads(conn, conversation_id);
     let customer: Vec<&ThreadLite> = threads.iter().filter(|t| t.kind == "customer").collect();
     let replies: Vec<&ThreadLite> = threads.iter().filter(|t| t.kind == "reply").collect();
 
-    let mut saw_reply = false;
-    let mut back_and_forth: u32 = 0;
-    for t in &threads {
-        if t.kind == "reply" {
-            saw_reply = true;
-        } else if t.kind == "customer" && saw_reply && !is_closing_acknowledgment(&t.text)? {
-            back_and_forth += 1;
-        }
-    }
-
-    let mut repeated: Vec<Value> = Vec::new();
-    let mut seen_spans = std::collections::HashSet::new();
-    let normalized_customer: Vec<(i64, Vec<String>, String)> = customer
-        .iter()
-        .map(|m| {
-            let words = normalize_span(&m.text);
-            let joined = words.join(" ");
-            (m.thread_id, words, joined)
-        })
-        .collect();
-    for i in 0..normalized_customer.len() {
-        let (tid, words, _) = &normalized_customer[i];
-        if words.len() < 6 {
-            continue;
-        }
-        for start in 0..=(words.len() - 6) {
-            let span = words[start..start + 6].join(" ");
-            if !seen_spans.insert(span.clone()) {
-                continue;
-            }
-            for (_, _, joined_k) in normalized_customer.iter().skip(i + 1) {
-                if joined_k.contains(&span) {
-                    repeated.push(json!({
-                        "thread_id": tid,
-                        "excerpt": cap_chars(&span, 120)
-                    }));
-                    break;
-                }
-            }
-        }
-    }
+    let back_and_forth = qa_back_and_forth(&threads)?;
+    let repeated = qa_repeated_evidence(&customer);
     let repeated_count = repeated.len();
     let repeated_evidence: Vec<Value> = repeated.into_iter().take(5).collect();
 
@@ -1415,6 +1393,73 @@ pub(crate) fn compute_qa_deterministic(
                 if history_complete { "" } else { " (pre-sync history unknown)" })
         ]
     });
+    store_qa_deterministic(conn, conversation_id, &deterministic);
+    Ok(Some(deterministic))
+}
+
+fn qa_conversation_row(
+    conn: &Connection,
+    conversation_id: i64,
+) -> Option<(String, Option<String>, Option<String>, Option<String>, i64)> {
+    conn.query_row(
+        "SELECT status, closed_at, COALESCE(remote_created_at, created_at),
+                first_response_at, activity_history_complete
+         FROM conversations WHERE id = ?1 AND deleted_at IS NULL",
+        params![conversation_id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+    )
+    .ok()
+}
+
+fn qa_back_and_forth(threads: &[ThreadLite]) -> Result<u32> {
+    let mut saw_reply = false;
+    let mut back_and_forth: u32 = 0;
+    for t in threads {
+        if t.kind == "reply" {
+            saw_reply = true;
+        } else if t.kind == "customer" && saw_reply && !is_closing_acknowledgment(&t.text)? {
+            back_and_forth += 1;
+        }
+    }
+    Ok(back_and_forth)
+}
+
+fn qa_repeated_evidence(customer: &[&ThreadLite]) -> Vec<Value> {
+    let mut repeated: Vec<Value> = Vec::new();
+    let mut seen_spans = std::collections::HashSet::new();
+    let normalized_customer: Vec<(i64, Vec<String>, String)> = customer
+        .iter()
+        .map(|m| {
+            let words = normalize_span(&m.text);
+            let joined = words.join(" ");
+            (m.thread_id, words, joined)
+        })
+        .collect();
+    for i in 0..normalized_customer.len() {
+        let (tid, words, _) = &normalized_customer[i];
+        if words.len() < 6 {
+            continue;
+        }
+        for start in 0..=(words.len() - 6) {
+            let span = words[start..start + 6].join(" ");
+            if !seen_spans.insert(span.clone()) {
+                continue;
+            }
+            for (_, _, joined_k) in normalized_customer.iter().skip(i + 1) {
+                if joined_k.contains(&span) {
+                    repeated.push(json!({
+                        "thread_id": tid,
+                        "excerpt": cap_chars(&span, 120)
+                    }));
+                    break;
+                }
+            }
+        }
+    }
+    repeated
+}
+
+fn store_qa_deterministic(conn: &Connection, conversation_id: i64, deterministic: &Value) {
     let updated = conn.execute(
         "UPDATE post_resolution_qa SET deterministic = ?2, computed_at = datetime('now')
          WHERE conversation_id = ?1",
@@ -1430,7 +1475,6 @@ pub(crate) fn compute_qa_deterministic(
             "insert into post_resolution_qa",
         );
     }
-    Ok(Some(deterministic))
 }
 
 fn string_gt(a: &str, b: &str) -> bool {
