@@ -1,3 +1,4 @@
+pub mod budgets;
 pub mod gate;
 pub mod healthcheck;
 pub mod icons;

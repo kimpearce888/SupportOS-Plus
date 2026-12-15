@@ -65,6 +65,10 @@ enum Cmd {
     },
     Gate,
     UnwrapPolicy,
+    Budgets {
+        #[arg(long)]
+        write_baseline: bool,
+    },
 }
 
 fn main() -> anyhow::Result<()> {
@@ -92,6 +96,7 @@ fn main() -> anyhow::Result<()> {
         Cmd::StripComments { check, paths } => run_strip_comments(check, &paths),
         Cmd::Gate => run_gate(),
         Cmd::UnwrapPolicy => run_unwrap_policy(),
+        Cmd::Budgets { write_baseline } => run_budgets(write_baseline),
     }
 }
 
@@ -381,6 +386,14 @@ fn run_gate() -> anyhow::Result<()> {
 
 fn run_unwrap_policy() -> anyhow::Result<()> {
     spp_xtask::unwrap_policy::run(&workspace_root())
+}
+
+fn run_budgets(write_baseline: bool) -> anyhow::Result<()> {
+    if write_baseline {
+        spp_xtask::budgets::write_baseline(&workspace_root())
+    } else {
+        spp_xtask::budgets::run(&workspace_root())
+    }
 }
 
 fn run_healthcheck(db_path: &str) -> anyhow::Result<()> {
