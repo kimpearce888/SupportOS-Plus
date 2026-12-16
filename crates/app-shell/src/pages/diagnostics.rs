@@ -300,47 +300,51 @@ impl DiagnosticsPage {
                 );
                 return;
             }
-            egui::ScrollArea::vertical()
-                .id_salt("diagnostics-event-log")
-                .max_height(360.0)
-                .auto_shrink([false, false])
-                .show_rows(ui, 26.0, events.len(), |ui, range| {
-                    for event in &events[range] {
-                        let tone = match event.level.as_str() {
-                            "error" => BadgeTone::Destructive,
-                            "warn" => BadgeTone::Warning,
-                            _ => BadgeTone::Info,
-                        };
-                        ui.horizontal(|ui| {
-                            ui.monospace(egui::RichText::new(&event.timestamp).size(12.0).weak());
-                            design::status_dot(ui, tone, false);
-                            if !event.service.is_empty() {
-                                design::badge(ui, &event.service, BadgeTone::Neutral);
-                            }
-                            ui.label(
-                                egui::RichText::new(&event.message)
-                                    .size(12.5)
-                                    .color(design::tokens(ui).foreground),
-                            );
-                        });
-                        if event.stack.is_some() || event.context.is_some() {
-                            ui.indent(format!("evt-{}", event.id), |ui| {
-                                if let Some(stack) = &event.stack {
-                                    ui.monospace(egui::RichText::new(stack).size(11.0).weak());
-                                }
-                                if let Some(context) = &event.context {
-                                    ui.monospace(
-                                        egui::RichText::new(context.to_string()).size(11.0).weak(),
-                                    );
-                                }
-                            });
-                        }
-                        ui.add_space(2.0);
-                    }
-                });
+            event_rows_ui(ui, events);
         });
         clear_requested
     }
+}
+
+fn event_rows_ui(ui: &mut egui::Ui, events: &[spp_core::audit::DiagEvent]) {
+    egui::ScrollArea::vertical()
+        .id_salt("diagnostics-event-log")
+        .max_height(360.0)
+        .auto_shrink([false, false])
+        .show_rows(ui, 26.0, events.len(), |ui, range| {
+            for event in &events[range] {
+                let tone = match event.level.as_str() {
+                    "error" => BadgeTone::Destructive,
+                    "warn" => BadgeTone::Warning,
+                    _ => BadgeTone::Info,
+                };
+                ui.horizontal(|ui| {
+                    ui.monospace(egui::RichText::new(&event.timestamp).size(12.0).weak());
+                    design::status_dot(ui, tone, false);
+                    if !event.service.is_empty() {
+                        design::badge(ui, &event.service, BadgeTone::Neutral);
+                    }
+                    ui.label(
+                        egui::RichText::new(&event.message)
+                            .size(12.5)
+                            .color(design::tokens(ui).foreground),
+                    );
+                });
+                if event.stack.is_some() || event.context.is_some() {
+                    ui.indent(format!("evt-{}", event.id), |ui| {
+                        if let Some(stack) = &event.stack {
+                            ui.monospace(egui::RichText::new(stack).size(11.0).weak());
+                        }
+                        if let Some(context) = &event.context {
+                            ui.monospace(
+                                egui::RichText::new(context.to_string()).size(11.0).weak(),
+                            );
+                        }
+                    });
+                }
+                ui.add_space(2.0);
+            }
+        });
 }
 
 fn audit_trail_card_ui(ui: &mut egui::Ui, audit: &[AuditRow]) {

@@ -2,21 +2,6 @@ use super::{Discard, LongFunction};
 
 pub(super) const LONG_FUNCTIONS: &[LongFunction] = &[
     LongFunction {
-        file: "crates/app-shell/src/pages/dashboard.rs",
-        name: "load_dashboard",
-        lines: 296,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/dashboard.rs",
-        name: "ui",
-        lines: 202,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/diagnostics.rs",
-        name: "event_log_card_ui",
-        lines: 110,
-    },
-    LongFunction {
         file: "crates/app-shell/src/pages/inbox/composer.rs",
         name: "composer_pane_ui",
         lines: 121,
@@ -50,51 +35,6 @@ pub(super) const LONG_FUNCTIONS: &[LongFunction] = &[
         file: "crates/app-shell/src/pages/inbox/mod.rs",
         name: "ui",
         lines: 185,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/incidents.rs",
-        name: "ui",
-        lines: 150,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/issue_radar.rs",
-        name: "ui",
-        lines: 129,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/issue_radar.rs",
-        name: "gap_candidate_ui",
-        lines: 124,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/issue_radar.rs",
-        name: "alerts_ui",
-        lines: 117,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/issue_radar.rs",
-        name: "known_ui",
-        lines: 171,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/knowledge/mod.rs",
-        name: "import_ui",
-        lines: 111,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/knowledge/mod.rs",
-        name: "documents_ui",
-        lines: 147,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/knowledge/mod.rs",
-        name: "drafts_ui",
-        lines: 321,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/knowledge/mod.rs",
-        name: "help_center_ui",
-        lines: 209,
     },
     LongFunction {
         file: "crates/app-shell/src/pages/live_chats.rs",

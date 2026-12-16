@@ -669,78 +669,8 @@ impl KnowledgePage {
         egui::CollapsingHeader::new("Import documents")
             .default_open(self.documents.is_empty())
             .show(ui, |ui| {
-                if self.import.files.is_none() {
-                    self.reload_importable();
-                }
-                design::section_title(ui, "Import from the knowledge-import folder");
-                let dir = self
-                    .import
-                    .import_dir
-                    .clone()
-                    .unwrap_or_else(|| "<data dir>/knowledge-import".to_string());
-                design::hint_text(
-                    ui,
-                    &format!(
-                        "Copy documents into {dir} (supported: .md .txt .csv .json .html .pdf .docx). \
-                         For safety, file imports must live inside that folder."
-                    ),
-                );
-                if design::button_with_icon(ui, Icon::Refresh, "Refresh", ButtonVariant::Outline)
-                    .clicked()
-                {
-                    refresh = true;
-                }
-                let files = self.import.files.clone().unwrap_or_default();
-                if files.is_empty() {
-                    design::hint_text(ui, "No importable files in the folder");
-                }
-                for file in files {
-                    ui.horizontal(|ui| {
-                        ui.monospace(
-                            egui::RichText::new(file.clone())
-                                .color(design::tokens(ui).foreground),
-                        );
-                        if design::button(ui, "Import", ButtonVariant::Primary).clicked() {
-                            file_action = Some(file);
-                        }
-                    });
-                }
-                design::divider(ui);
-                design::section_title(ui, "Paste a document");
-                design::form_grid(ui, "knowledge-import-form", |ui| {
-                    let title_label = design::field_label(ui, "Title");
-                    ui.add_sized(
-                        [260.0, design::scale::CONTROL_H],
-                        egui::TextEdit::singleline(&mut self.import.title),
-                    )
-                    .labelled_by(title_label.id);
-                    ui.end_row();
-                    design::field_label(ui, "Visibility");
-                    ui.horizontal(|ui| {
-                        for (value, label) in VISIBILITIES {
-                            let selected = self.import.visibility == value;
-                            if design::chip(ui, selected, label).clicked() {
-                                self.import.visibility = value.to_string();
-                            }
-                        }
-                    });
-                    ui.end_row();
-                    let source_label = design::field_label(ui, "Source name");
-                    ui.add_sized(
-                        [260.0, design::scale::CONTROL_H],
-                        egui::TextEdit::singleline(&mut self.import.source_name),
-                    )
-                    .labelled_by(source_label.id);
-                    ui.end_row();
-                    let content_label = design::field_label(ui, "Content (Markdown)");
-                    ui.add(
-                        egui::TextEdit::multiline(&mut self.import.content)
-                            .desired_rows(4)
-                            .desired_width(f32::INFINITY),
-                    )
-                    .labelled_by(content_label.id);
-                    ui.end_row();
-                });
+                self.importable_files_ui(ui, &mut refresh, &mut file_action);
+                self.paste_document_form_ui(ui);
                 let ready =
                     !self.import.title.trim().is_empty() && !self.import.content.trim().is_empty();
                 if ready {
@@ -760,6 +690,87 @@ impl KnowledgePage {
         if manual_submit {
             self.manual_import_action(db);
         }
+    }
+
+    fn importable_files_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        refresh: &mut bool,
+        file_action: &mut Option<String>,
+    ) {
+        if self.import.files.is_none() {
+            self.reload_importable();
+        }
+        design::section_title(ui, "Import from the knowledge-import folder");
+        let dir = self
+            .import
+            .import_dir
+            .clone()
+            .unwrap_or_else(|| "<data dir>/knowledge-import".to_string());
+        design::hint_text(
+            ui,
+            &format!(
+                "Copy documents into {dir} (supported: .md .txt .csv .json .html .pdf .docx). \
+                 For safety, file imports must live inside that folder."
+            ),
+        );
+        if design::button_with_icon(ui, Icon::Refresh, "Refresh", ButtonVariant::Outline).clicked()
+        {
+            *refresh = true;
+        }
+        let files = self.import.files.clone().unwrap_or_default();
+        if files.is_empty() {
+            design::hint_text(ui, "No importable files in the folder");
+        }
+        for file in files {
+            ui.horizontal(|ui| {
+                ui.monospace(
+                    egui::RichText::new(file.clone()).color(design::tokens(ui).foreground),
+                );
+                if design::button(ui, "Import", ButtonVariant::Primary).clicked() {
+                    *file_action = Some(file);
+                }
+            });
+        }
+        design::divider(ui);
+    }
+
+    fn paste_document_form_ui(&mut self, ui: &mut egui::Ui) {
+        design::section_title(ui, "Paste a document");
+        design::form_grid(ui, "knowledge-import-form", |ui| {
+            let title_label = design::field_label(ui, "Title");
+            ui.add_sized(
+                [260.0, design::scale::CONTROL_H],
+                egui::TextEdit::singleline(&mut self.import.title),
+            )
+            .labelled_by(title_label.id);
+            ui.end_row();
+            design::field_label(ui, "Visibility");
+            ui.horizontal(|ui| {
+                for (value, label) in VISIBILITIES {
+                    let selected = self.import.visibility == value;
+                    if design::chip(ui, selected, label).clicked() {
+                        self.import.visibility = value.to_string();
+                    }
+                }
+            });
+            ui.end_row();
+            let source_label = design::field_label(ui, "Source name");
+            ui.add_sized(
+                [260.0, design::scale::CONTROL_H],
+                egui::TextEdit::singleline(&mut self.import.source_name),
+            )
+            .labelled_by(source_label.id);
+            ui.end_row();
+            let content_label = design::field_label(ui, "Content (Markdown)");
+            ui.add(
+                egui::TextEdit::multiline(&mut self.import.content)
+                    .desired_rows(4)
+                    .desired_width(f32::INFINITY),
+            )
+            .labelled_by(content_label.id);
+            ui.end_row();
+        });
     }
 
     pub(crate) fn open_article(&mut self, db: &DbHandle, id: i64) {
@@ -922,6 +933,10 @@ impl KnowledgePage {
             }
             return None;
         }
+        self.documents_table_ui(ui, db)
+    }
+
+    fn documents_table_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) -> Option<NavRequest> {
         let mut action: Option<(i64, String, &str)> = None;
         let mut read: Option<i64> = None;
         let mut edit: Option<i64> = None;
@@ -966,52 +981,7 @@ impl KnowledgePage {
                     {
                         edit = Some(id);
                     }
-                    let more = design::button_with_icon(
-                        ui,
-                        crate::icons::Icon::ChevronDown,
-                        "More",
-                        ButtonVariant::Ghost,
-                    )
-                    .on_hover_text("re-index, review state, verify, or delete this document");
-                    let popup_id = ui.make_persistent_id(("spp-doc-more", id));
-                    egui::Popup::menu(&more)
-                        .id(popup_id)
-                        .width(220.0)
-                        .show(|ui| {
-                            ui.set_min_width(210.0);
-                            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                            if ui
-                                .button(egui::RichText::new("Re-index").size(13.0))
-                                .on_hover_text(
-                                    "re-embed this document's chunks — resets failed attempts",
-                                )
-                                .clicked()
-                            {
-                                reindex = Some(id);
-                            }
-                            if ui
-                                .button(egui::RichText::new("Mark Reviewed").size(13.0))
-                                .clicked()
-                            {
-                                action = Some((id, str_field(doc, "title"), "reviewed"));
-                            }
-                            if ui
-                                .button(egui::RichText::new("Verify").size(13.0))
-                                .clicked()
-                            {
-                                action = Some((id, str_field(doc, "title"), "verify"));
-                            }
-                            if ui
-                                .button(
-                                    egui::RichText::new(design::DELETE_LABEL)
-                                        .size(13.0)
-                                        .color(design::tokens(ui).destructive),
-                                )
-                                .clicked()
-                            {
-                                action = Some((id, str_field(doc, "title"), "delete"));
-                            }
-                        });
+                    document_more_menu_ui(ui, doc, id, &mut reindex, &mut action);
                 });
             },
         );
@@ -1119,61 +1089,7 @@ impl KnowledgePage {
         ui.add_space(8.0);
 
         if !self.gaps.is_empty() {
-            design::card_titled(ui, "Draft an article from a gap", None, |ui| {
-                let gap_label = self
-                    .gap_pick
-                    .and_then(|id| {
-                        self.gaps
-                            .iter()
-                            .find(|(gid, _)| *gid == id)
-                            .map(|(_, q)| cap_chars(q, 60))
-                    })
-                    .unwrap_or_else(|| "Select a gap…".into());
-                egui::ComboBox::from_id_salt("k2-gap-pick")
-                    .selected_text(gap_label.clone())
-                    .width(ui.available_width() - 140.0)
-                    .show_ui(ui, |ui| {
-                        for (id, question) in &self.gaps {
-                            let label: String = cap_chars(question, 80);
-                            ui.selectable_value(&mut self.gap_pick, Some(*id), label);
-                        }
-                    })
-                    .response
-                    .widget_info(|| {
-                        egui::WidgetInfo::labeled(
-                            egui::Role::Button,
-                            ui.is_enabled(),
-                            format!("gap: {gap_label}"),
-                        )
-                    });
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    if ui
-                        .add_enabled(self.gap_pick.is_some(), egui::Button::new("Draft article"))
-                        .on_hover_text(
-                            "The AI grounds the article in the best resolutions of the gap's \
-                             evidence conversations, with citations. It lands here for review.",
-                        )
-                        .clicked()
-                        && let Some(candidate) = self.gap_pick
-                    {
-                        let payload = format!(r#"{{"candidateId": {candidate}}}"#);
-                        let enqueued = db.with_write(|conn| {
-                            spp_core::jobs::enqueue_on(conn, "ai", "draft_article", &payload, 3, 2)
-                        });
-                        match enqueued {
-                            Ok(_) => {
-                                self.status_message = Some(
-                                    "Article draft requested — it appears in the queue \
-                                         when the model finishes."
-                                        .into(),
-                                );
-                            }
-                            Err(e) => self.error = Some(format!("Could not queue the draft: {e}")),
-                        }
-                    }
-                });
-            });
+            self.gap_draft_card_ui(ui, db);
             ui.add_space(10.0);
         }
 
@@ -1188,6 +1104,79 @@ impl KnowledgePage {
         }
 
         let mut reloaded = false;
+        self.drafts_list_ui(ui);
+
+        let Some(pick) = self.draft_pick else {
+            return;
+        };
+        let Some(draft) = self.drafts.iter().find(|d| d.id == pick).cloned() else {
+            return;
+        };
+        self.draft_detail_card_ui(ui, db, &draft, &mut reloaded);
+        if reloaded {
+            self.reload_drafts(db);
+        }
+    }
+
+    fn gap_draft_card_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        design::card_titled(ui, "Draft an article from a gap", None, |ui| {
+            let gap_label = self
+                .gap_pick
+                .and_then(|id| {
+                    self.gaps
+                        .iter()
+                        .find(|(gid, _)| *gid == id)
+                        .map(|(_, q)| cap_chars(q, 60))
+                })
+                .unwrap_or_else(|| "Select a gap…".into());
+            egui::ComboBox::from_id_salt("k2-gap-pick")
+                .selected_text(gap_label.clone())
+                .width(ui.available_width() - 140.0)
+                .show_ui(ui, |ui| {
+                    for (id, question) in &self.gaps {
+                        let label: String = cap_chars(question, 80);
+                        ui.selectable_value(&mut self.gap_pick, Some(*id), label);
+                    }
+                })
+                .response
+                .widget_info(|| {
+                    egui::WidgetInfo::labeled(
+                        egui::Role::Button,
+                        ui.is_enabled(),
+                        format!("gap: {gap_label}"),
+                    )
+                });
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                if ui
+                    .add_enabled(self.gap_pick.is_some(), egui::Button::new("Draft article"))
+                    .on_hover_text(
+                        "The AI grounds the article in the best resolutions of the gap's \
+                         evidence conversations, with citations. It lands here for review.",
+                    )
+                    .clicked()
+                    && let Some(candidate) = self.gap_pick
+                {
+                    let payload = format!(r#"{{"candidateId": {candidate}}}"#);
+                    let enqueued = db.with_write(|conn| {
+                        spp_core::jobs::enqueue_on(conn, "ai", "draft_article", &payload, 3, 2)
+                    });
+                    match enqueued {
+                        Ok(_) => {
+                            self.status_message = Some(
+                                "Article draft requested — it appears in the queue \
+                                     when the model finishes."
+                                    .into(),
+                            );
+                        }
+                        Err(e) => self.error = Some(format!("Could not queue the draft: {e}")),
+                    }
+                }
+            });
+        });
+    }
+
+    fn drafts_list_ui(&mut self, ui: &mut egui::Ui) {
         for draft in &self.drafts {
             let selected = self.draft_pick == Some(draft.id);
             let status_chip = match draft.status.as_str() {
@@ -1242,190 +1231,154 @@ impl KnowledgePage {
             });
         }
         ui.add_space(8.0);
+    }
 
-        let Some(pick) = self.draft_pick else {
-            return;
-        };
-        let Some(draft) = self.drafts.iter().find(|d| d.id == pick).cloned() else {
-            return;
-        };
+    fn draft_detail_card_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        draft: &spp_core::knowledge_store::ArticleDraftRow,
+        reloaded: &mut bool,
+    ) {
         ui.separator();
         design::card_titled(
             ui,
             &draft.title,
             Some("AI-drafted — review before anything else"),
             |ui| {
-                egui::ScrollArea::vertical()
-                    .id_salt("k2-draft-body")
-                    .max_height(320.0)
-                    .show(ui, |ui| {
-                        ui.label(&draft.body);
-                    });
-                if let Some(err) = &draft.publish_error {
-                    ui.add_space(4.0);
-                    design::error_text(ui, err);
-                }
-                ui.add_space(6.0);
-                let citations = draft
-                    .citations
-                    .as_array()
-                    .map(|a| a.to_vec())
-                    .unwrap_or_default();
-                if !citations.is_empty() {
-                    ui.collapsing(
-                        egui::RichText::new(format!("Citations ({})", citations.len())).small(),
-                        |ui| {
-                            for (i, c) in citations.iter().enumerate() {
-                                let number = c["number"].as_i64().unwrap_or_default();
-                                let subject = c["subject"]
-                                    .as_str()
-                                    .unwrap_or(spp_core::catalog::NO_SUBJECT);
-                                let excerpt = c["excerpt"].as_str().unwrap_or("");
-                                ui.label(
-                                    egui::RichText::new(format!(
-                                        "[^{}] Conversation #{number} — {subject}",
-                                        i + 1
-                                    ))
-                                    .small()
-                                    .strong(),
-                                );
-                                ui.label(
-                                    egui::RichText::new(cap_chars(excerpt, 220))
-                                        .small()
-                                        .color(ui.visuals().weak_text_color()),
-                                );
-                                ui.add_space(4.0);
-                            }
-                        },
-                    );
-                }
-                ui.add_space(6.0);
+                draft_body_ui(ui, draft);
                 if draft.status == "drafted" {
-                    ui.horizontal(|ui| {
-                        if design::button_with_icon(
-                            ui,
-                            Icon::Check,
-                            "Approve",
-                            ButtonVariant::Primary,
-                        )
-                        .on_hover_text(
-                            "Approving unlocks the publish path — it never publishes by itself.",
-                        )
-                        .clicked()
-                        {
-                            let decided = db.with_write(|conn| {
-                                spp_core::knowledge_store::decide_article_draft(
-                                    conn, draft.id, "approved", None,
-                                )
-                            });
-                            match decided {
-                                Some(_) => {
-                                    self.status_message = Some(
-                                        "Draft approved. Publishing needs the explicit publish \
-                                     action below."
-                                            .into(),
-                                    );
-                                    reloaded = true;
-                                }
-                                None => self.error = Some("The draft was already decided.".into()),
-                            }
-                        }
-                        if design::button(ui, "Reject", ButtonVariant::Outline).clicked() {
-                            let decided = db.with_write(|conn| {
-                                spp_core::knowledge_store::decide_article_draft(
-                                    conn, draft.id, "rejected", None,
-                                )
-                            });
-                            match decided {
-                                Some(_) => {
-                                    self.status_message = Some("Draft rejected.".into());
-                                    reloaded = true;
-                                }
-                                None => self.error = Some("The draft was already decided.".into()),
-                            }
-                        }
-                    });
+                    self.draft_decide_ui(ui, db, draft, reloaded);
                 } else if draft.status == "approved" {
-                    ui.separator();
-                    ui.label(egui::RichText::new("Publish to Help Scout (Docs API)").strong());
-                    if self.publish_collection_pick.is_none() && !self.collections.is_empty() {
-                        self.publish_collection_pick = self.collections.first().map(|(id, _)| *id);
-                    }
-                    if self.collections.is_empty() {
-                        design::hint_text(
-                            ui,
-                            "No Help Center collections are synced yet - sync the Help Center \
-                         (top right) or configure a Docs API key in Settings first.",
-                        );
-                    } else {
-                        let collection_label = self
-                            .publish_collection_pick
-                            .and_then(|id| {
-                                self.collections
-                                    .iter()
-                                    .find(|(cid, _)| *cid == id)
-                                    .map(|(_, name)| name.clone())
-                            })
-                            .unwrap_or_else(|| "Select collection…".into());
-                        egui::ComboBox::from_id_salt("k2-publish-collection")
-                            .selected_text(collection_label.clone())
-                            .show_ui(ui, |ui| {
-                                for (id, name) in &self.collections {
-                                    ui.selectable_value(
-                                        &mut self.publish_collection_pick,
-                                        Some(*id),
-                                        name.clone(),
-                                    );
-                                }
-                            })
-                            .response
-                            .widget_info(|| {
-                                egui::WidgetInfo::labeled(
-                                    egui::Role::Button,
-                                    ui.is_enabled(),
-                                    format!("collection: {collection_label}"),
-                                )
-                            });
-                        ui.add_space(4.0);
-                        if ui
-                            .add_enabled(
-                                draft.publish_state != "verified",
-                                egui::Button::new("Publish to Help Center"),
-                            )
-                            .on_hover_text(
-                                "Upserts the draft into the Docs API, publishes the approved text, \
-                             then verifies by re-syncing the article here.",
-                            )
-                            .clicked()
-                            && let Some(collection) = self.publish_collection_pick
-                        {
-                            let payload = serde_json::json!({
-                                "draftId": draft.id,
-                                "collectionLocalId": collection,
-                            })
-                            .to_string();
-                            let enqueued = db.with_write(|conn| {
-                                spp_core::jobs::enqueue(conn, "publish_article_draft", &payload)
-                            });
-                            match enqueued {
-                                Ok(_) => {
-                                    self.status_message = Some(
-                                        "Publishing — upsert draft, publish, verify re-sync…"
-                                            .into(),
-                                    );
-                                    reloaded = true;
-                                }
-                                Err(e) => {
-                                    self.error = Some(format!("Could not queue the publish: {e}"))
-                                }
-                            }
-                        }
-                    }
+                    self.draft_publish_ui(ui, db, draft, reloaded);
                 }
             },
         );
-        if reloaded {
-            self.reload_drafts(db);
+    }
+
+    fn draft_decide_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        draft: &spp_core::knowledge_store::ArticleDraftRow,
+        reloaded: &mut bool,
+    ) {
+        ui.horizontal(|ui| {
+            if design::button_with_icon(ui, Icon::Check, "Approve", ButtonVariant::Primary)
+                .on_hover_text("Approving unlocks the publish path — it never publishes by itself.")
+                .clicked()
+            {
+                let decided = db.with_write(|conn| {
+                    spp_core::knowledge_store::decide_article_draft(
+                        conn, draft.id, "approved", None,
+                    )
+                });
+                match decided {
+                    Some(_) => {
+                        self.status_message = Some(
+                            "Draft approved. Publishing needs the explicit publish \
+                         action below."
+                                .into(),
+                        );
+                        *reloaded = true;
+                    }
+                    None => self.error = Some("The draft was already decided.".into()),
+                }
+            }
+            if design::button(ui, "Reject", ButtonVariant::Outline).clicked() {
+                let decided = db.with_write(|conn| {
+                    spp_core::knowledge_store::decide_article_draft(
+                        conn, draft.id, "rejected", None,
+                    )
+                });
+                match decided {
+                    Some(_) => {
+                        self.status_message = Some("Draft rejected.".into());
+                        *reloaded = true;
+                    }
+                    None => self.error = Some("The draft was already decided.".into()),
+                }
+            }
+        });
+    }
+
+    fn draft_publish_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        draft: &spp_core::knowledge_store::ArticleDraftRow,
+        reloaded: &mut bool,
+    ) {
+        ui.separator();
+        ui.label(egui::RichText::new("Publish to Help Scout (Docs API)").strong());
+        if self.publish_collection_pick.is_none() && !self.collections.is_empty() {
+            self.publish_collection_pick = self.collections.first().map(|(id, _)| *id);
+        }
+        if self.collections.is_empty() {
+            design::hint_text(
+                ui,
+                "No Help Center collections are synced yet - sync the Help Center \
+             (top right) or configure a Docs API key in Settings first.",
+            );
+        } else {
+            let collection_label = self
+                .publish_collection_pick
+                .and_then(|id| {
+                    self.collections
+                        .iter()
+                        .find(|(cid, _)| *cid == id)
+                        .map(|(_, name)| name.clone())
+                })
+                .unwrap_or_else(|| "Select collection…".into());
+            egui::ComboBox::from_id_salt("k2-publish-collection")
+                .selected_text(collection_label.clone())
+                .show_ui(ui, |ui| {
+                    for (id, name) in &self.collections {
+                        ui.selectable_value(
+                            &mut self.publish_collection_pick,
+                            Some(*id),
+                            name.clone(),
+                        );
+                    }
+                })
+                .response
+                .widget_info(|| {
+                    egui::WidgetInfo::labeled(
+                        egui::Role::Button,
+                        ui.is_enabled(),
+                        format!("collection: {collection_label}"),
+                    )
+                });
+            ui.add_space(4.0);
+            if ui
+                .add_enabled(
+                    draft.publish_state != "verified",
+                    egui::Button::new("Publish to Help Center"),
+                )
+                .on_hover_text(
+                    "Upserts the draft into the Docs API, publishes the approved text, \
+                 then verifies by re-syncing the article here.",
+                )
+                .clicked()
+                && let Some(collection) = self.publish_collection_pick
+            {
+                let payload = serde_json::json!({
+                    "draftId": draft.id,
+                    "collectionLocalId": collection,
+                })
+                .to_string();
+                let enqueued = db.with_write(|conn| {
+                    spp_core::jobs::enqueue(conn, "publish_article_draft", &payload)
+                });
+                match enqueued {
+                    Ok(_) => {
+                        self.status_message =
+                            Some("Publishing — upsert draft, publish, verify re-sync…".into());
+                        *reloaded = true;
+                    }
+                    Err(e) => self.error = Some(format!("Could not queue the publish: {e}")),
+                }
+            }
         }
     }
 
@@ -1472,22 +1425,7 @@ impl KnowledgePage {
             self.reload_all(db);
         }
 
-        egui::Grid::new("docs-stats")
-            .num_columns(3)
-            .spacing(egui::vec2(10.0, 10.0))
-            .show(ui, |ui| {
-                design::metric_card(ui, "collections", &self.stats.collections.to_string(), None);
-                design::metric_card(
-                    ui,
-                    "articles",
-                    &self.stats.articles.to_string(),
-                    Some(&format!(
-                        "published {} · draft {} · internal {}",
-                        self.stats.published, self.stats.draft, self.stats.internal
-                    )),
-                );
-                design::metric_card(ui, "views", &self.stats.views.to_string(), None);
-            });
+        docs_stats_grid_ui(ui, &self.stats);
         design::divider(ui);
 
         if let Some(id) = self.reader {
@@ -1495,6 +1433,28 @@ impl KnowledgePage {
             return;
         }
 
+        self.collection_status_filters_ui(ui, db);
+        self.search_row_ui(ui, db);
+        design::divider(ui);
+
+        if !self.query_gaps.is_empty() || self.stale_docs_tracked > 0 {
+            self.knowledge_gaps_card_ui(ui);
+            ui.add_space(8.0);
+        }
+
+        if self.articles.is_empty() {
+            design::empty_state(
+                ui,
+                Icon::BookOpen,
+                "No articles match",
+                "Adjust the collection, status, or search terms.",
+            );
+            return;
+        }
+        self.articles_table_ui(ui, db);
+    }
+
+    fn collection_status_filters_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         ui.horizontal(|ui| {
             design::field_label(ui, "Collection");
             let collection_label = self
@@ -1552,6 +1512,9 @@ impl KnowledgePage {
                 self.reload_docs(db);
             }
         });
+    }
+
+    fn search_row_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         ui.horizontal(|ui| {
             let mut search = self.search_edit.clone();
             let response = ui.add_sized(
@@ -1589,49 +1552,38 @@ impl KnowledgePage {
                 }
             }
         });
-        design::divider(ui);
+    }
 
-        if !self.query_gaps.is_empty() || self.stale_docs_tracked > 0 {
-            design::card_titled(
-                ui,
-                "Knowledge gaps (tracked)",
-                Some(
-                    "zero-hit searches recorded as gaps; stale count from the tracked freshness rows",
-                ),
-                |ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        if self.query_gaps.is_empty() {
-                            design::hint_text(ui, "No zero-hit searches recorded");
-                        }
-                        for (q, hits) in &self.query_gaps {
-                            design::badge(ui, &format!("{q} ×{hits}"), BadgeTone::Warning);
-                        }
-                    });
-                    if self.stale_docs_tracked > 0 {
-                        ui.add_space(4.0);
-                        design::badge(
-                            ui,
-                            &format!(
-                                "{} stale doc(s) tracked — re-ingest to refresh",
-                                self.stale_docs_tracked
-                            ),
-                            BadgeTone::Warning,
-                        );
+    fn knowledge_gaps_card_ui(&mut self, ui: &mut egui::Ui) {
+        design::card_titled(
+            ui,
+            "Knowledge gaps (tracked)",
+            Some("zero-hit searches recorded as gaps; stale count from the tracked freshness rows"),
+            |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    if self.query_gaps.is_empty() {
+                        design::hint_text(ui, "No zero-hit searches recorded");
                     }
-                },
-            );
-            ui.add_space(8.0);
-        }
+                    for (q, hits) in &self.query_gaps {
+                        design::badge(ui, &format!("{q} ×{hits}"), BadgeTone::Warning);
+                    }
+                });
+                if self.stale_docs_tracked > 0 {
+                    ui.add_space(4.0);
+                    design::badge(
+                        ui,
+                        &format!(
+                            "{} stale doc(s) tracked — re-ingest to refresh",
+                            self.stale_docs_tracked
+                        ),
+                        BadgeTone::Warning,
+                    );
+                }
+            },
+        );
+    }
 
-        if self.articles.is_empty() {
-            design::empty_state(
-                ui,
-                Icon::BookOpen,
-                "No articles match",
-                "Adjust the collection, status, or search terms.",
-            );
-            return;
-        }
+    fn articles_table_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         let mut open: Option<i64> = None;
         let articles = &self.articles;
         design::data_table(
@@ -1847,6 +1799,126 @@ impl KnowledgePage {
             self.save_doc_edit(db);
         }
     }
+}
+
+fn document_more_menu_ui(
+    ui: &mut egui::Ui,
+    doc: &Value,
+    id: i64,
+    reindex: &mut Option<i64>,
+    action: &mut Option<(i64, String, &str)>,
+) {
+    let more = design::button_with_icon(
+        ui,
+        crate::icons::Icon::ChevronDown,
+        "More",
+        ButtonVariant::Ghost,
+    )
+    .on_hover_text("re-index, review state, verify, or delete this document");
+    let popup_id = ui.make_persistent_id(("spp-doc-more", id));
+    egui::Popup::menu(&more)
+        .id(popup_id)
+        .width(220.0)
+        .show(|ui| {
+            ui.set_min_width(210.0);
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            if ui
+                .button(egui::RichText::new("Re-index").size(13.0))
+                .on_hover_text("re-embed this document's chunks — resets failed attempts")
+                .clicked()
+            {
+                *reindex = Some(id);
+            }
+            if ui
+                .button(egui::RichText::new("Mark Reviewed").size(13.0))
+                .clicked()
+            {
+                *action = Some((id, str_field(doc, "title"), "reviewed"));
+            }
+            if ui
+                .button(egui::RichText::new("Verify").size(13.0))
+                .clicked()
+            {
+                *action = Some((id, str_field(doc, "title"), "verify"));
+            }
+            if ui
+                .button(
+                    egui::RichText::new(design::DELETE_LABEL)
+                        .size(13.0)
+                        .color(design::tokens(ui).destructive),
+                )
+                .clicked()
+            {
+                *action = Some((id, str_field(doc, "title"), "delete"));
+            }
+        });
+}
+
+fn draft_body_ui(ui: &mut egui::Ui, draft: &spp_core::knowledge_store::ArticleDraftRow) {
+    egui::ScrollArea::vertical()
+        .id_salt("k2-draft-body")
+        .max_height(320.0)
+        .show(ui, |ui| {
+            ui.label(&draft.body);
+        });
+    if let Some(err) = &draft.publish_error {
+        ui.add_space(4.0);
+        design::error_text(ui, err);
+    }
+    ui.add_space(6.0);
+    let citations = draft
+        .citations
+        .as_array()
+        .map(|a| a.to_vec())
+        .unwrap_or_default();
+    if !citations.is_empty() {
+        ui.collapsing(
+            egui::RichText::new(format!("Citations ({})", citations.len())).small(),
+            |ui| {
+                for (i, c) in citations.iter().enumerate() {
+                    let number = c["number"].as_i64().unwrap_or_default();
+                    let subject = c["subject"]
+                        .as_str()
+                        .unwrap_or(spp_core::catalog::NO_SUBJECT);
+                    let excerpt = c["excerpt"].as_str().unwrap_or("");
+                    ui.label(
+                        egui::RichText::new(format!(
+                            "[^{}] Conversation #{number} — {subject}",
+                            i + 1
+                        ))
+                        .small()
+                        .strong(),
+                    );
+                    ui.label(
+                        egui::RichText::new(cap_chars(excerpt, 220))
+                            .small()
+                            .color(ui.visuals().weak_text_color()),
+                    );
+                    ui.add_space(4.0);
+                }
+            },
+        );
+    }
+    ui.add_space(6.0);
+}
+
+fn docs_stats_grid_ui(ui: &mut egui::Ui, stats: &DocsStats) {
+    egui::Grid::new("docs-stats")
+        .num_columns(3)
+        .spacing(egui::vec2(10.0, 10.0))
+        .show(ui, |ui| {
+            design::metric_card(ui, "collections", &stats.collections.to_string(), None);
+            design::metric_card(
+                ui,
+                "articles",
+                &stats.articles.to_string(),
+                Some(&format!(
+                    "published {} · draft {} · internal {}",
+                    stats.published, stats.draft, stats.internal
+                )),
+            );
+            design::metric_card(ui, "views", &stats.views.to_string(), None);
+        });
 }
 
 fn article_blocks(spans: &[spp_core::richtext::Span]) -> Vec<(usize, &[spp_core::richtext::Span])> {

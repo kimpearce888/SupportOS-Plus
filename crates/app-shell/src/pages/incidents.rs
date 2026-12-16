@@ -468,6 +468,11 @@ impl IncidentsPage {
             ui.add_space(design::scale::space::SP2);
         }
 
+        self.incidents_list_ui(ui, db);
+        self.detail_panel_ui(ui, db)
+    }
+
+    fn incidents_list_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         let rows = self.rows.clone();
         let mut pick: Option<i64> = None;
         if rows.is_empty() {
@@ -502,7 +507,9 @@ impl IncidentsPage {
                 ),
             );
         }
+    }
 
+    fn detail_panel_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) -> Option<NavRequest> {
         let detail = self.detail.clone();
         let title = detail
             .as_ref()
@@ -541,30 +548,7 @@ impl IncidentsPage {
                 }
                 ui.add_space(design::scale::space::SP2);
 
-                for (label, key) in [
-                    ("Description", "description"),
-                    ("Customer-safe summary", "customer_safe_explanation"),
-                    ("Workaround", "workaround"),
-                    ("Resolution", "resolution"),
-                ] {
-                    let mut save_clicked = false;
-                    {
-                        let slot = self.edit_slot(key);
-                        design::card_titled(ui, label, None, |ui| {
-                            ui.add_sized(
-                                [ui.available_width(), 70.0],
-                                egui::TextEdit::multiline(slot).hint_text("not set — type to add"),
-                            );
-                            save_clicked =
-                                design::button(ui, "Save", ButtonVariant::Secondary).clicked();
-                        });
-                    }
-                    if save_clicked {
-                        let value = self.edit_slot(key).clone();
-                        self.save_field(db, key, &value);
-                    }
-                    ui.add_space(design::scale::space::SP2);
-                }
+                self.workspace_text_cards(ui, db);
 
                 ui.columns(2, |columns| {
                     let nav = self.linked_column_ui(&mut columns[0], db, t);
@@ -577,6 +561,32 @@ impl IncidentsPage {
         );
         self.panel_open = panel_open;
         panel_nav
+    }
+
+    fn workspace_text_cards(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        for (label, key) in [
+            ("Description", "description"),
+            ("Customer-safe summary", "customer_safe_explanation"),
+            ("Workaround", "workaround"),
+            ("Resolution", "resolution"),
+        ] {
+            let mut save_clicked = false;
+            {
+                let slot = self.edit_slot(key);
+                design::card_titled(ui, label, None, |ui| {
+                    ui.add_sized(
+                        [ui.available_width(), 70.0],
+                        egui::TextEdit::multiline(slot).hint_text("not set — type to add"),
+                    );
+                    save_clicked = design::button(ui, "Save", ButtonVariant::Secondary).clicked();
+                });
+            }
+            if save_clicked {
+                let value = self.edit_slot(key).clone();
+                self.save_field(db, key, &value);
+            }
+            ui.add_space(design::scale::space::SP2);
+        }
     }
 
     fn filter_controls(&mut self, ui: &mut egui::Ui, db: &DbHandle) {

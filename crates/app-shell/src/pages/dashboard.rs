@@ -123,44 +123,62 @@ fn name_counts(
         .unwrap_or_default()
 }
 
-#[must_use]
-pub(crate) fn load_dashboard(conn: &Connection, scope: &DashboardScope) -> DashboardData {
-    let now = scope.today.unwrap_or_else(jiff::Timestamp::now);
-    let from = spp_core::business_hours::iso_days_ago_at(scope.days, now);
-    let to = spp_core::business_hours::now_iso_millis_at(now);
+const FIRST_REPLY_JOIN: &str = "LEFT JOIN (SELECT conversation_id, MIN(created_at) AS first_reply FROM conversation_threads WHERE type = 'reply' AND state = 'published' AND deleted_at IS NULL GROUP BY conversation_id) fr ON fr.conversation_id = c.id";
 
-    let mailbox_in = if scope.mailbox_ids.is_empty() {
-        String::new()
-    } else {
-        format!(
-            " AND c.mailbox_local_id IN ({})",
-            scope
-                .mailbox_ids
-                .iter()
-                .map(|id| id.to_string())
-                .collect::<Vec<_>>()
-                .join(", ")
-        )
-    };
-    let conv_channel = scope
-        .channel
-        .as_ref()
-        .map(|_| " AND c.type = ?3".to_string())
-        .unwrap_or_default();
-    let rating_channel = scope
-        .channel
-        .as_ref()
-        .map(|_| " AND c.type = ?3".to_string())
-        .unwrap_or_default();
+struct DashboardQuery {
+    from: String,
+    to: String,
+    channel: Option<String>,
+    mailbox_in: String,
+    conv_channel: String,
+    rating_channel: String,
+}
 
-    let range_params = |with_channel: bool| -> Vec<rusqlite::types::Value> {
-        let mut p = vec![from.clone().into(), to.clone().into()];
-        if with_channel && let Some(c) = &scope.channel {
+impl DashboardQuery {
+    fn new(scope: &DashboardScope, from: String, to: String) -> Self {
+        let mailbox_in = if scope.mailbox_ids.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " AND c.mailbox_local_id IN ({})",
+                scope
+                    .mailbox_ids
+                    .iter()
+                    .map(|id| id.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        };
+        Self {
+            from,
+            to,
+            channel: scope.channel.clone(),
+            mailbox_in,
+            conv_channel: scope
+                .channel
+                .as_ref()
+                .map(|_| " AND c.type = ?3".to_string())
+                .unwrap_or_default(),
+            rating_channel: scope
+                .channel
+                .as_ref()
+                .map(|_| " AND c.type = ?3".to_string())
+                .unwrap_or_default(),
+        }
+    }
+
+    fn range_params(&self, with_channel: bool) -> Vec<rusqlite::types::Value> {
+        let mut p = vec![self.from.clone().into(), self.to.clone().into()];
+        if with_channel && let Some(c) = &self.channel {
             p.push(c.clone().into());
         }
         p
-    };
+    }
+}
 
+fn conversation_counts(conn: &Connection, q: &DashboardQuery) -> (i64, i64, i64, i64, i64, i64) {
+    let mailbox_in = q.mailbox_in.as_str();
+    let conv_channel = q.conv_channel.as_str();
     let counts_sql = format!(
         "SELECT
           COALESCE(SUM(CASE WHEN c.created_at >= ?1 AND c.created_at <= ?2 THEN 1 ELSE 0 END), 0),
@@ -171,44 +189,43 @@ pub(crate) fn load_dashboard(conn: &Connection, scope: &DashboardScope) -> Dashb
           COALESCE(SUM(CASE WHEN c.status IN ('active','pending') AND (julianday(?2) - COALESCE(julianday(c.updated_at), julianday(c.created_at))) >= 7 AND c.deleted_at IS NULL THEN 1 ELSE 0 END), 0)
          FROM conversations c WHERE c.deleted_at IS NULL{mailbox_in}{conv_channel}"
     );
-    let (
-        new_conversations,
-        active_conversations,
-        pending_conversations,
-        closed_conversations,
-        unassigned,
-        backlog,
-    ): (i64, i64, i64, i64, i64, i64) = conn
-        .query_row(
-            &counts_sql,
-            rusqlite::params_from_iter(range_params(scope.channel.is_some())),
-            |r| {
-                Ok((
-                    r.get(0)?,
-                    r.get(1)?,
-                    r.get(2)?,
-                    r.get(3)?,
-                    r.get(4)?,
-                    r.get(5)?,
-                ))
-            },
-        )
-        .unwrap_or((0, 0, 0, 0, 0, 0));
+    conn.query_row(
+        &counts_sql,
+        rusqlite::params_from_iter(q.range_params(q.channel.is_some())),
+        |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+            ))
+        },
+    )
+    .unwrap_or((0, 0, 0, 0, 0, 0))
+}
 
-    let replies_sent: i64 = conn
-        .query_row(
-            &format!(
-                "SELECT COUNT(*) FROM conversation_threads t
-                 JOIN conversations c ON c.id = t.conversation_id
-                 WHERE t.type = 'reply' AND t.state = 'published' AND t.deleted_at IS NULL
-                   AND t.created_at >= ?1 AND t.created_at <= ?2{mailbox_in}{conv_channel}"
-            ),
-            rusqlite::params_from_iter(range_params(scope.channel.is_some())),
-            |r| r.get(0),
-        )
-        .unwrap_or(0);
+fn replies_sent_count(conn: &Connection, q: &DashboardQuery) -> i64 {
+    let mailbox_in = q.mailbox_in.as_str();
+    let conv_channel = q.conv_channel.as_str();
+    conn.query_row(
+        &format!(
+            "SELECT COUNT(*) FROM conversation_threads t
+             JOIN conversations c ON c.id = t.conversation_id
+             WHERE t.type = 'reply' AND t.state = 'published' AND t.deleted_at IS NULL
+               AND t.created_at >= ?1 AND t.created_at <= ?2{mailbox_in}{conv_channel}"
+        ),
+        rusqlite::params_from_iter(q.range_params(q.channel.is_some())),
+        |r| r.get(0),
+    )
+    .unwrap_or(0)
+}
 
-    let first_reply_join = "LEFT JOIN (SELECT conversation_id, MIN(created_at) AS first_reply FROM conversation_threads WHERE type = 'reply' AND state = 'published' AND deleted_at IS NULL GROUP BY conversation_id) fr ON fr.conversation_id = c.id";
+fn response_averages(conn: &Connection, q: &DashboardQuery) -> (Option<f64>, Option<f64>) {
+    let mailbox_in = q.mailbox_in.as_str();
+    let conv_channel = q.conv_channel.as_str();
+    let first_reply_join = FIRST_REPLY_JOIN;
     let first_response_avg_min: Option<f64> = conn
         .query_row(
             &format!(
@@ -217,7 +234,7 @@ pub(crate) fn load_dashboard(conn: &Connection, scope: &DashboardScope) -> Dashb
                  {first_reply_join}
                  WHERE c.created_at >= ?1 AND c.created_at <= ?2 AND c.deleted_at IS NULL{mailbox_in}{conv_channel}"
             ),
-            rusqlite::params_from_iter(range_params(scope.channel.is_some())),
+            rusqlite::params_from_iter(q.range_params(q.channel.is_some())),
             |r| r.get(0),
         )
         .unwrap_or(None);
@@ -228,26 +245,42 @@ pub(crate) fn load_dashboard(conn: &Connection, scope: &DashboardScope) -> Dashb
                  FROM conversations c
                  WHERE c.closed_at IS NOT NULL AND c.closed_at >= ?1 AND c.closed_at <= ?2 AND c.deleted_at IS NULL{mailbox_in}{conv_channel}"
             ),
-            rusqlite::params_from_iter(range_params(scope.channel.is_some())),
+            rusqlite::params_from_iter(q.range_params(q.channel.is_some())),
             |r| r.get(0),
         )
         .unwrap_or(None);
+    (first_response_avg_min, resolution_avg_min)
+}
 
-    let (great, okay, not_good): (i64, i64, i64) = conn
-        .query_row(
-            &format!(
-                "SELECT
-                   COALESCE(SUM(CASE WHEN r.rating = 'great' THEN 1 ELSE 0 END), 0),
-                   COALESCE(SUM(CASE WHEN r.rating = 'okay' THEN 1 ELSE 0 END), 0),
-                   COALESCE(SUM(CASE WHEN r.rating = 'not-good' THEN 1 ELSE 0 END), 0)
-                 FROM ratings r LEFT JOIN conversations c ON c.id = r.conversation_id
-                 WHERE r.remote_created_at >= ?1 AND r.remote_created_at <= ?2{mailbox_in}{rating_channel}"
-            ),
-            rusqlite::params_from_iter(range_params(scope.channel.is_some())),
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        )
-        .unwrap_or((0, 0, 0));
+fn ratings_counts(conn: &Connection, q: &DashboardQuery) -> (i64, i64, i64) {
+    let mailbox_in = q.mailbox_in.as_str();
+    let rating_channel = q.rating_channel.as_str();
+    conn.query_row(
+        &format!(
+            "SELECT
+               COALESCE(SUM(CASE WHEN r.rating = 'great' THEN 1 ELSE 0 END), 0),
+               COALESCE(SUM(CASE WHEN r.rating = 'okay' THEN 1 ELSE 0 END), 0),
+               COALESCE(SUM(CASE WHEN r.rating = 'not-good' THEN 1 ELSE 0 END), 0)
+             FROM ratings r LEFT JOIN conversations c ON c.id = r.conversation_id
+             WHERE r.remote_created_at >= ?1 AND r.remote_created_at <= ?2{mailbox_in}{rating_channel}"
+        ),
+        rusqlite::params_from_iter(q.range_params(q.channel.is_some())),
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )
+    .unwrap_or((0, 0, 0))
+}
 
+fn conversation_breakdowns(
+    conn: &Connection,
+    q: &DashboardQuery,
+) -> (
+    Vec<NameCount>,
+    Vec<NameCount>,
+    Vec<NameCount>,
+    Vec<NameCount>,
+) {
+    let mailbox_in = q.mailbox_in.as_str();
+    let conv_channel = q.conv_channel.as_str();
     let by_mailbox = name_counts(
         conn,
         &format!(
@@ -256,7 +289,7 @@ pub(crate) fn load_dashboard(conn: &Connection, scope: &DashboardScope) -> Dashb
              WHERE c.deleted_at IS NULL AND c.created_at >= ?1 AND c.created_at <= ?2{conv_channel}
              GROUP BY m.name ORDER BY count DESC"
         ),
-        range_params(scope.channel.is_some()),
+        q.range_params(q.channel.is_some()),
     );
     let by_tag = name_counts(
         conn,
@@ -268,7 +301,7 @@ pub(crate) fn load_dashboard(conn: &Connection, scope: &DashboardScope) -> Dashb
              WHERE c.deleted_at IS NULL AND c.created_at >= ?1 AND c.created_at <= ?2{mailbox_in}{conv_channel}
              GROUP BY t.name ORDER BY count DESC LIMIT 12"
         ),
-        range_params(scope.channel.is_some()),
+        q.range_params(q.channel.is_some()),
     );
     let by_agent = name_counts(
         conn,
@@ -278,7 +311,7 @@ pub(crate) fn load_dashboard(conn: &Connection, scope: &DashboardScope) -> Dashb
              WHERE c.deleted_at IS NULL AND c.created_at >= ?1 AND c.created_at <= ?2{mailbox_in}{conv_channel}
              GROUP BY u.id ORDER BY count DESC"
         ),
-        range_params(scope.channel.is_some()),
+        q.range_params(q.channel.is_some()),
     );
     let by_team = name_counts(
         conn,
@@ -291,109 +324,143 @@ pub(crate) fn load_dashboard(conn: &Connection, scope: &DashboardScope) -> Dashb
              WHERE c.deleted_at IS NULL AND c.created_at >= ?1 AND c.created_at <= ?2{mailbox_in}{conv_channel}
              GROUP BY tm.id ORDER BY count DESC"
         ),
-        range_params(scope.channel.is_some()),
+        q.range_params(q.channel.is_some()),
     );
+    (by_mailbox, by_tag, by_agent, by_team)
+}
 
-    let daily_new: Vec<DailyPoint> = conn
-        .prepare(&format!(
-            "SELECT date(c.created_at) AS date, COUNT(*) AS value FROM conversations c
-             WHERE c.deleted_at IS NULL AND c.created_at >= ?1 AND c.created_at <= ?2{mailbox_in}{conv_channel}
-             GROUP BY date(c.created_at) ORDER BY date"
-        ))
-        .and_then(|mut stmt| {
-            stmt.query_map(
-                rusqlite::params_from_iter(range_params(scope.channel.is_some())),
-                |r| {
-                    Ok(DailyPoint {
-                        date: r.get(0)?,
-                        value: r.get(1)?,
-                    })
-                },
-            )
-            .map(|rows| rows.filter_map(|r| r.ok()).collect())
-        })
-        .unwrap_or_default();
+fn daily_new_series(conn: &Connection, q: &DashboardQuery) -> Vec<DailyPoint> {
+    let mailbox_in = q.mailbox_in.as_str();
+    let conv_channel = q.conv_channel.as_str();
+    conn.prepare(&format!(
+        "SELECT date(c.created_at) AS date, COUNT(*) AS value FROM conversations c
+         WHERE c.deleted_at IS NULL AND c.created_at >= ?1 AND c.created_at <= ?2{mailbox_in}{conv_channel}
+         GROUP BY date(c.created_at) ORDER BY date"
+    ))
+    .and_then(|mut stmt| {
+        stmt.query_map(
+            rusqlite::params_from_iter(q.range_params(q.channel.is_some())),
+            |r| {
+                Ok(DailyPoint {
+                    date: r.get(0)?,
+                    value: r.get(1)?,
+                })
+            },
+        )
+        .map(|rows| rows.filter_map(|r| r.ok()).collect())
+    })
+    .unwrap_or_default()
+}
 
-    let by_channel = name_counts(
+fn channel_breakdown(conn: &Connection, q: &DashboardQuery) -> Vec<NameCount> {
+    let mailbox_in = q.mailbox_in.as_str();
+    name_counts(
         conn,
         &format!(
             "SELECT COALESCE(c.type, 'unknown') AS channel, COUNT(*) AS count FROM conversations c
              WHERE c.deleted_at IS NULL AND c.created_at >= ?1 AND c.created_at <= ?2{mailbox_in}
              GROUP BY COALESCE(c.type, 'unknown') ORDER BY count DESC"
         ),
-        range_params(false),
-    );
+        q.range_params(false),
+    )
+}
 
-    let channel_metrics: Vec<ChannelMetric> = conn
-        .prepare(&format!(
-            "SELECT COALESCE(c.type, 'unknown') AS channel, COUNT(*) AS count,
-                    AVG((julianday(fr.first_reply) - julianday(COALESCE(c.first_customer_message_at, c.created_at))) * 1440) AS first_response_avg_min,
-                    AVG((julianday(c.closed_at) - julianday(COALESCE(c.first_customer_message_at, c.created_at))) * 1440) AS resolution_avg_min
-             FROM conversations c
-             {first_reply_join}
-             WHERE c.deleted_at IS NULL AND c.created_at >= ?1 AND c.created_at <= ?2{mailbox_in}
-             GROUP BY COALESCE(c.type, 'unknown') ORDER BY count DESC"
-        ))
-        .and_then(|mut stmt| {
-            stmt.query_map(rusqlite::params_from_iter(range_params(false)), |r| {
-                Ok(ChannelMetric {
-                    channel: r.get::<_, Option<String>>(0)?.unwrap_or_else(|| "unknown".into()),
-                    count: r.get(1)?,
-                    first_response_avg_min: r.get::<_, Option<f64>>(2)?.map(round_min),
-                    resolution_avg_min: r.get::<_, Option<f64>>(3)?.map(round_min),
-                })
+fn channel_metrics_rows(conn: &Connection, q: &DashboardQuery) -> Vec<ChannelMetric> {
+    let mailbox_in = q.mailbox_in.as_str();
+    let first_reply_join = FIRST_REPLY_JOIN;
+    conn.prepare(&format!(
+        "SELECT COALESCE(c.type, 'unknown') AS channel, COUNT(*) AS count,
+                AVG((julianday(fr.first_reply) - julianday(COALESCE(c.first_customer_message_at, c.created_at))) * 1440) AS first_response_avg_min,
+                AVG((julianday(c.closed_at) - julianday(COALESCE(c.first_customer_message_at, c.created_at))) * 1440) AS resolution_avg_min
+         FROM conversations c
+         {first_reply_join}
+         WHERE c.deleted_at IS NULL AND c.created_at >= ?1 AND c.created_at <= ?2{mailbox_in}
+         GROUP BY COALESCE(c.type, 'unknown') ORDER BY count DESC"
+    ))
+    .and_then(|mut stmt| {
+        stmt.query_map(rusqlite::params_from_iter(q.range_params(false)), |r| {
+            Ok(ChannelMetric {
+                channel: r.get::<_, Option<String>>(0)?.unwrap_or_else(|| "unknown".into()),
+                count: r.get(1)?,
+                first_response_avg_min: r.get::<_, Option<f64>>(2)?.map(round_min),
+                resolution_avg_min: r.get::<_, Option<f64>>(3)?.map(round_min),
             })
-            .map(|rows| rows.filter_map(|r| r.ok()).collect())
         })
-        .unwrap_or_default();
+        .map(|rows| rows.filter_map(|r| r.ok()).collect())
+    })
+    .unwrap_or_default()
+}
 
-    let cmp_channel_join = scope
-        .channel
-        .as_ref()
-        .map(|_| " AND c.type = ?3")
-        .unwrap_or("");
-    let cmp_channel_sub = scope
+fn mailbox_comparison_rows(conn: &Connection, q: &DashboardQuery) -> Vec<MailboxComparison> {
+    let mailbox_in = q.mailbox_in.as_str();
+    let first_reply_join = FIRST_REPLY_JOIN;
+    let cmp_channel_join = q.channel.as_ref().map(|_| " AND c.type = ?3").unwrap_or("");
+    let cmp_channel_sub = q
         .channel
         .as_ref()
         .map(|_| " AND c2.type = ?3")
         .unwrap_or("");
-    let mailbox_comparison: Vec<MailboxComparison> = conn
-        .prepare(&format!(
-            "SELECT m.id AS mailbox_id, m.name AS name,
-                    COALESCE(SUM(CASE WHEN c.created_at >= ?1 AND c.created_at <= ?2 THEN 1 ELSE 0 END), 0) AS new_conversations,
-                    COALESCE(SUM(CASE WHEN c.status = 'active' AND c.deleted_at IS NULL THEN 1 ELSE 0 END), 0) AS active_conversations,
-                    COALESCE(SUM(CASE WHEN c.closed_at IS NOT NULL AND c.closed_at >= ?1 AND c.closed_at <= ?2 THEN 1 ELSE 0 END), 0) AS closed_conversations,
-                    COALESCE(SUM(CASE WHEN c.status IN ('active','pending') AND (julianday(?2) - COALESCE(julianday(c.updated_at), julianday(c.created_at))) >= 7 AND c.deleted_at IS NULL THEN 1 ELSE 0 END), 0) AS backlog,
-                    AVG((julianday(fr.first_reply) - julianday(COALESCE(c.first_customer_message_at, c.created_at))) * 1440) AS first_response_avg_min,
-                    AVG((julianday(c.closed_at) - julianday(COALESCE(c.first_customer_message_at, c.created_at))) * 1440) AS resolution_avg_min,
-                    (SELECT COUNT(*) FROM ratings r JOIN conversations c2 ON c2.id = r.conversation_id
-                      WHERE c2.mailbox_local_id = m.id AND r.rating = 'great' AND r.remote_created_at >= ?1 AND r.remote_created_at <= ?2{cmp_channel_sub}) AS great_ratings,
-                    (SELECT COUNT(*) FROM ratings r JOIN conversations c2 ON c2.id = r.conversation_id
-                      WHERE c2.mailbox_local_id = m.id AND r.remote_created_at >= ?1 AND r.remote_created_at <= ?2{cmp_channel_sub}) AS total_ratings
-             FROM mailboxes m
-             LEFT JOIN conversations c ON c.mailbox_local_id = m.id AND c.deleted_at IS NULL{cmp_channel_join}
-             {first_reply_join}
-             WHERE 1 = 1{mailbox_in}
-             GROUP BY m.id, m.name ORDER BY new_conversations DESC"
-        ))
-        .and_then(|mut stmt| {
-            stmt.query_map(rusqlite::params_from_iter(range_params(scope.channel.is_some())), |r| {
-                Ok(MailboxComparison {
-                    mailbox_id: r.get(0)?,
-                    name: r.get(1)?,
-                    new_conversations: r.get(2)?,
-                    active_conversations: r.get(3)?,
-                    closed_conversations: r.get(4)?,
-                    backlog: r.get(5)?,
-                    first_response_avg_min: r.get::<_, Option<f64>>(6)?.map(round_min),
-                    resolution_avg_min: r.get::<_, Option<f64>>(7)?.map(round_min),
-                    great_ratings: r.get(8)?,
-                    total_ratings: r.get(9)?,
-                })
+    conn.prepare(&format!(
+        "SELECT m.id AS mailbox_id, m.name AS name,
+                COALESCE(SUM(CASE WHEN c.created_at >= ?1 AND c.created_at <= ?2 THEN 1 ELSE 0 END), 0) AS new_conversations,
+                COALESCE(SUM(CASE WHEN c.status = 'active' AND c.deleted_at IS NULL THEN 1 ELSE 0 END), 0) AS active_conversations,
+                COALESCE(SUM(CASE WHEN c.closed_at IS NOT NULL AND c.closed_at >= ?1 AND c.closed_at <= ?2 THEN 1 ELSE 0 END), 0) AS closed_conversations,
+                COALESCE(SUM(CASE WHEN c.status IN ('active','pending') AND (julianday(?2) - COALESCE(julianday(c.updated_at), julianday(c.created_at))) >= 7 AND c.deleted_at IS NULL THEN 1 ELSE 0 END), 0) AS backlog,
+                AVG((julianday(fr.first_reply) - julianday(COALESCE(c.first_customer_message_at, c.created_at))) * 1440) AS first_response_avg_min,
+                AVG((julianday(c.closed_at) - julianday(COALESCE(c.first_customer_message_at, c.created_at))) * 1440) AS resolution_avg_min,
+                (SELECT COUNT(*) FROM ratings r JOIN conversations c2 ON c2.id = r.conversation_id
+                  WHERE c2.mailbox_local_id = m.id AND r.rating = 'great' AND r.remote_created_at >= ?1 AND r.remote_created_at <= ?2{cmp_channel_sub}) AS great_ratings,
+                (SELECT COUNT(*) FROM ratings r JOIN conversations c2 ON c2.id = r.conversation_id
+                  WHERE c2.mailbox_local_id = m.id AND r.remote_created_at >= ?1 AND r.remote_created_at <= ?2{cmp_channel_sub}) AS total_ratings
+         FROM mailboxes m
+         LEFT JOIN conversations c ON c.mailbox_local_id = m.id AND c.deleted_at IS NULL{cmp_channel_join}
+         {first_reply_join}
+         WHERE 1 = 1{mailbox_in}
+         GROUP BY m.id, m.name ORDER BY new_conversations DESC"
+    ))
+    .and_then(|mut stmt| {
+        stmt.query_map(rusqlite::params_from_iter(q.range_params(q.channel.is_some())), |r| {
+            Ok(MailboxComparison {
+                mailbox_id: r.get(0)?,
+                name: r.get(1)?,
+                new_conversations: r.get(2)?,
+                active_conversations: r.get(3)?,
+                closed_conversations: r.get(4)?,
+                backlog: r.get(5)?,
+                first_response_avg_min: r.get::<_, Option<f64>>(6)?.map(round_min),
+                resolution_avg_min: r.get::<_, Option<f64>>(7)?.map(round_min),
+                great_ratings: r.get(8)?,
+                total_ratings: r.get(9)?,
             })
-            .map(|rows| rows.filter_map(|r| r.ok()).collect())
         })
-        .unwrap_or_default();
+        .map(|rows| rows.filter_map(|r| r.ok()).collect())
+    })
+    .unwrap_or_default()
+}
+
+#[must_use]
+pub(crate) fn load_dashboard(conn: &Connection, scope: &DashboardScope) -> DashboardData {
+    let now = scope.today.unwrap_or_else(jiff::Timestamp::now);
+    let from = spp_core::business_hours::iso_days_ago_at(scope.days, now);
+    let to = spp_core::business_hours::now_iso_millis_at(now);
+    let q = DashboardQuery::new(scope, from.clone(), to.clone());
+
+    let (
+        new_conversations,
+        active_conversations,
+        pending_conversations,
+        closed_conversations,
+        unassigned,
+        backlog,
+    ) = conversation_counts(conn, &q);
+    let replies_sent = replies_sent_count(conn, &q);
+    let (first_response_avg_min, resolution_avg_min) = response_averages(conn, &q);
+    let (great, okay, not_good) = ratings_counts(conn, &q);
+    let (by_mailbox, by_tag, by_agent, by_team) = conversation_breakdowns(conn, &q);
+    let daily_new = daily_new_series(conn, &q);
+    let by_channel = channel_breakdown(conn, &q);
+    let channel_metrics = channel_metrics_rows(conn, &q);
+    let mailbox_comparison = mailbox_comparison_rows(conn, &q);
 
     DashboardData {
         range_from: from,
@@ -523,6 +590,31 @@ impl DashboardPage {
             },
         );
 
+        self.filters_card(ui, db);
+
+        if let Some(err) = &self.error {
+            design::error_note(ui, err);
+        }
+
+        let data = match &self.data {
+            Some(d) => d,
+            None => {
+                ui.spinner();
+                return;
+            }
+        };
+
+        let width = ui.available_width();
+        let gap = 10.0;
+        kpi_grid(ui, data, width, gap);
+        trend_panels(ui, &self.radar, data, width, gap);
+        breakdown_rows(ui, data, width, gap);
+        channel_metrics_table(ui, &data.channel_metrics);
+        ui.add_space(gap);
+        comparison_table(ui, &data.mailbox_comparison);
+    }
+
+    fn filters_card(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         design::card(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
@@ -568,138 +660,6 @@ impl DashboardPage {
             });
         });
         ui.add_space(10.0);
-
-        if let Some(err) = &self.error {
-            design::error_note(ui, err);
-        }
-
-        let data = match &self.data {
-            Some(d) => d,
-            None => {
-                ui.spinner();
-                return;
-            }
-        };
-
-        let width = ui.available_width();
-        let gap = 10.0;
-
-        let kpi_cols = if width >= 1400.0 {
-            6
-        } else if width >= 900.0 {
-            4
-        } else if width >= 620.0 {
-            3
-        } else {
-            2
-        };
-        let card_w = ((width - gap * (kpi_cols - 1) as f32) / kpi_cols as f32).floor();
-        let metrics: [(&str, i64); 12] = [
-            ("New", data.new_conversations),
-            ("Active", data.active_conversations),
-            ("Pending", data.pending_conversations),
-            ("Closed", data.closed_conversations),
-            ("Unassigned", data.unassigned),
-            ("Backlog (7d stale)", data.backlog),
-            ("Replies sent", data.replies_sent),
-            (
-                "First response (min)",
-                data.first_response_avg_min.unwrap_or(0),
-            ),
-            ("Resolution avg (min)", data.resolution_avg_min.unwrap_or(0)),
-            ("Great ratings", data.ratings_great),
-            ("Okay ratings", data.ratings_okay),
-            ("Not-good ratings", data.ratings_not_good),
-        ];
-        egui::Grid::new("dashboard-metrics")
-            .num_columns(kpi_cols)
-            .spacing(egui::vec2(gap, gap))
-            .show(ui, |ui| {
-                for row in metrics.chunks(kpi_cols) {
-                    for (label, value) in row {
-                        design::metric_card_w(ui, label, &value.to_string(), None, card_w);
-                    }
-                    ui.end_row();
-                }
-            });
-        ui.add_space(gap);
-
-        let points = daily_new_points(data);
-        let range_hint = format!(
-            "{} → {} · {} points",
-            iso_date_only(&data.range_from),
-            iso_date_only(&data.range_to),
-            points.len()
-        );
-        let range_from = iso_date_only(&data.range_from);
-        let range_to = iso_date_only(&data.range_to);
-        if width >= 1000.0 {
-            let chart_w = ((width - gap) * 0.62).floor();
-            let radar_w = (width - chart_w - gap).floor();
-            ui.horizontal_top(|ui| {
-                ui.spacing_mut().item_spacing.x = gap;
-                let chart = design::card_titled_exact(
-                    ui,
-                    "New conversations per day",
-                    Some(&range_hint),
-                    chart_w,
-                    None,
-                    |ui| {
-                        chart_body(ui, &points, range_from.as_ref(), range_to.as_ref());
-                    },
-                );
-                let chart_h = chart.response.rect.height();
-                radar_panel(ui, &self.radar, radar_w, Some(chart_h));
-            });
-        } else {
-            design::card_titled_exact(
-                ui,
-                "New conversations per day",
-                Some(&range_hint),
-                width,
-                None,
-                |ui| {
-                    chart_body(ui, &points, range_from.as_ref(), range_to.as_ref());
-                },
-            );
-            ui.add_space(gap);
-            radar_panel(ui, &self.radar, width, None);
-        }
-        ui.add_space(gap);
-
-        let breakdown_cols = if width >= 900.0 {
-            3
-        } else if width >= 560.0 {
-            2
-        } else {
-            1
-        };
-        let breakdown_w =
-            ((width - gap * (breakdown_cols - 1) as f32) / breakdown_cols as f32).floor();
-        let breakdown_cards: [(&str, &[NameCount], &str); 5] = [
-            ("By mailbox", &data.by_mailbox, ""),
-            ("By tag", &data.by_tag, ""),
-            ("By channel", &data.by_channel, CHANNEL_NOTE),
-            ("By agent", &data.by_agent, ""),
-            ("By team", &data.by_team, ""),
-        ];
-        for (i, row) in breakdown_cards.chunks(breakdown_cols).enumerate() {
-            if i > 0 {
-                ui.add_space(gap);
-            }
-            ui.horizontal_top(|ui| {
-                ui.spacing_mut().item_spacing.x = gap;
-                for (title, rows, note) in row {
-                    breakdown(ui, title, note, rows, breakdown_w);
-                }
-            });
-        }
-        ui.add_space(gap);
-
-        channel_metrics_table(ui, &data.channel_metrics);
-        ui.add_space(gap);
-
-        comparison_table(ui, &data.mailbox_comparison);
     }
 }
 
@@ -714,6 +674,129 @@ pub(crate) fn iso_date_only(iso: &str) -> std::borrow::Cow<'_, str> {
         Some((date, _)) => std::borrow::Cow::Borrowed(date),
         None => std::borrow::Cow::Borrowed(iso),
     }
+}
+
+fn kpi_grid(ui: &mut egui::Ui, data: &DashboardData, width: f32, gap: f32) {
+    let kpi_cols = if width >= 1400.0 {
+        6
+    } else if width >= 900.0 {
+        4
+    } else if width >= 620.0 {
+        3
+    } else {
+        2
+    };
+    let card_w = ((width - gap * (kpi_cols - 1) as f32) / kpi_cols as f32).floor();
+    let metrics: [(&str, i64); 12] = [
+        ("New", data.new_conversations),
+        ("Active", data.active_conversations),
+        ("Pending", data.pending_conversations),
+        ("Closed", data.closed_conversations),
+        ("Unassigned", data.unassigned),
+        ("Backlog (7d stale)", data.backlog),
+        ("Replies sent", data.replies_sent),
+        (
+            "First response (min)",
+            data.first_response_avg_min.unwrap_or(0),
+        ),
+        ("Resolution avg (min)", data.resolution_avg_min.unwrap_or(0)),
+        ("Great ratings", data.ratings_great),
+        ("Okay ratings", data.ratings_okay),
+        ("Not-good ratings", data.ratings_not_good),
+    ];
+    egui::Grid::new("dashboard-metrics")
+        .num_columns(kpi_cols)
+        .spacing(egui::vec2(gap, gap))
+        .show(ui, |ui| {
+            for row in metrics.chunks(kpi_cols) {
+                for (label, value) in row {
+                    design::metric_card_w(ui, label, &value.to_string(), None, card_w);
+                }
+                ui.end_row();
+            }
+        });
+    ui.add_space(gap);
+}
+
+fn trend_panels(
+    ui: &mut egui::Ui,
+    radar: &[serde_json::Value],
+    data: &DashboardData,
+    width: f32,
+    gap: f32,
+) {
+    let points = daily_new_points(data);
+    let range_hint = format!(
+        "{} → {} · {} points",
+        iso_date_only(&data.range_from),
+        iso_date_only(&data.range_to),
+        points.len()
+    );
+    let range_from = iso_date_only(&data.range_from);
+    let range_to = iso_date_only(&data.range_to);
+    if width >= 1000.0 {
+        let chart_w = ((width - gap) * 0.62).floor();
+        let radar_w = (width - chart_w - gap).floor();
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = gap;
+            let chart = design::card_titled_exact(
+                ui,
+                "New conversations per day",
+                Some(&range_hint),
+                chart_w,
+                None,
+                |ui| {
+                    chart_body(ui, &points, range_from.as_ref(), range_to.as_ref());
+                },
+            );
+            let chart_h = chart.response.rect.height();
+            radar_panel(ui, radar, radar_w, Some(chart_h));
+        });
+    } else {
+        design::card_titled_exact(
+            ui,
+            "New conversations per day",
+            Some(&range_hint),
+            width,
+            None,
+            |ui| {
+                chart_body(ui, &points, range_from.as_ref(), range_to.as_ref());
+            },
+        );
+        ui.add_space(gap);
+        radar_panel(ui, radar, width, None);
+    }
+    ui.add_space(gap);
+}
+
+fn breakdown_rows(ui: &mut egui::Ui, data: &DashboardData, width: f32, gap: f32) {
+    let breakdown_cols = if width >= 900.0 {
+        3
+    } else if width >= 560.0 {
+        2
+    } else {
+        1
+    };
+    let breakdown_w = ((width - gap * (breakdown_cols - 1) as f32) / breakdown_cols as f32).floor();
+    let breakdown_cards: [(&str, &[NameCount], &str); 5] = [
+        ("By mailbox", &data.by_mailbox, ""),
+        ("By tag", &data.by_tag, ""),
+        ("By channel", &data.by_channel, CHANNEL_NOTE),
+        ("By agent", &data.by_agent, ""),
+        ("By team", &data.by_team, ""),
+    ];
+    for (i, row) in breakdown_cards.chunks(breakdown_cols).enumerate() {
+        if i > 0 {
+            ui.add_space(gap);
+        }
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = gap;
+            for (title, rows, note) in row {
+                breakdown(ui, title, note, rows, breakdown_w);
+            }
+        });
+    }
+    ui.add_space(gap);
 }
 
 fn chart_body(ui: &mut egui::Ui, points: &[chart::Point], range_from: &str, range_to: &str) {

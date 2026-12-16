@@ -344,41 +344,7 @@ impl IssueRadarPage {
             "Issue Radar",
             Some("AI-derived alerts, clusters, and known issues"),
             |ui| {
-                if crate::design::button(ui, "Cluster now", crate::design::ButtonVariant::Outline)
-                    .on_hover_text(
-                        "group the last 14 days of conversations into issue clusters \
-                     through the Classify role (needs a routed AI endpoint)",
-                    )
-                    .clicked()
-                {
-                    let feature_on = db.with_read(|conn| {
-                        spp_core::ai_hub::ai_feature_enabled(conn, "issue_clustering")
-                    });
-                    if !feature_on {
-                        self.error = Some(
-                            "issue clustering is disabled — enable it in AI Center \
-                             (Features & kill switches)."
-                                .into(),
-                        );
-                    } else {
-                        match db.with_write(|conn| {
-                            spp_core::jobs::enqueue_on(conn, "ai", "cluster_issues", "{}", 3, 2)
-                        }) {
-                            Ok(_) => {
-                                self.error = None;
-                                self.notice = Some(
-                                    "clustering queued — reload clusters in a few seconds \
-                                     to see what landed."
-                                        .into(),
-                                );
-                            }
-                            Err(e) => {
-                                self.notice = None;
-                                self.error = Some(format!("could not queue clustering: {e}"));
-                            }
-                        }
-                    }
-                }
+                self.cluster_now_button(ui, db);
                 if crate::design::button(
                     ui,
                     "Reload clusters",
@@ -389,49 +355,7 @@ impl IssueRadarPage {
                     self.reload(db);
                     self.notice = None;
                 }
-                if crate::design::button(ui, "Detect gaps now", crate::design::ButtonVariant::Outline)
-                    .on_hover_text(
-                        "rebuild friction findings and 'asked often, documented nowhere' gap candidates \
-                         from the last 90 days (deterministic, no model needed)",
-                    )
-                    .clicked()
-                {
-                    let feature_on = db.with_read(|conn| {
-                        spp_core::ai_hub::ai_feature_enabled(conn, "gap_detection")
-                    });
-                    if !feature_on {
-                        self.error = Some(
-                            "gap detection is disabled — enable it in AI Center \
-                             (Features & kill switches)."
-                                .into(),
-                        );
-                    } else {
-                        match db
-                            .with_write(|conn| {
-                                spp_core::jobs::enqueue_on(
-                                    conn,
-                                    "ai",
-                                    "rebuild_gaps",
-                                    "{}",
-                                    3,
-                                    2,
-                                )
-                            })
-                        {
-                            Ok(_) => {
-                                self.error = None;
-                                self.notice = Some(
-                                    "gap detection queued — reload in a few seconds to see what landed."
-                                        .into(),
-                                );
-                            }
-                            Err(e) => {
-                                self.notice = None;
-                                self.error = Some(format!("could not queue gap detection: {e}"));
-                            }
-                        }
-                    }
-                }
+                self.detect_gaps_button(ui, db);
             },
         );
         if self.failed_ai_jobs > 0 {
@@ -463,6 +387,79 @@ impl IssueRadarPage {
             Tab::Known => self.known_ui(ui, db, &mut nav),
         }
         nav
+    }
+
+    fn cluster_now_button(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        if crate::design::button(ui, "Cluster now", crate::design::ButtonVariant::Outline)
+            .on_hover_text(
+                "group the last 14 days of conversations into issue clusters \
+             through the Classify role (needs a routed AI endpoint)",
+            )
+            .clicked()
+        {
+            let feature_on =
+                db.with_read(|conn| spp_core::ai_hub::ai_feature_enabled(conn, "issue_clustering"));
+            if !feature_on {
+                self.error = Some(
+                    "issue clustering is disabled — enable it in AI Center \
+                     (Features & kill switches)."
+                        .into(),
+                );
+            } else {
+                match db.with_write(|conn| {
+                    spp_core::jobs::enqueue_on(conn, "ai", "cluster_issues", "{}", 3, 2)
+                }) {
+                    Ok(_) => {
+                        self.error = None;
+                        self.notice = Some(
+                            "clustering queued — reload clusters in a few seconds \
+                             to see what landed."
+                                .into(),
+                        );
+                    }
+                    Err(e) => {
+                        self.notice = None;
+                        self.error = Some(format!("could not queue clustering: {e}"));
+                    }
+                }
+            }
+        }
+    }
+
+    fn detect_gaps_button(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        if crate::design::button(ui, "Detect gaps now", crate::design::ButtonVariant::Outline)
+            .on_hover_text(
+                "rebuild friction findings and 'asked often, documented nowhere' gap candidates \
+                 from the last 90 days (deterministic, no model needed)",
+            )
+            .clicked()
+        {
+            let feature_on =
+                db.with_read(|conn| spp_core::ai_hub::ai_feature_enabled(conn, "gap_detection"));
+            if !feature_on {
+                self.error = Some(
+                    "gap detection is disabled — enable it in AI Center \
+                     (Features & kill switches)."
+                        .into(),
+                );
+            } else {
+                match db.with_write(|conn| {
+                    spp_core::jobs::enqueue_on(conn, "ai", "rebuild_gaps", "{}", 3, 2)
+                }) {
+                    Ok(_) => {
+                        self.error = None;
+                        self.notice = Some(
+                            "gap detection queued — reload in a few seconds to see what landed."
+                                .into(),
+                        );
+                    }
+                    Err(e) => {
+                        self.notice = None;
+                        self.error = Some(format!("could not queue gap detection: {e}"));
+                    }
+                }
+            }
+        }
     }
 
     fn gaps_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, nav: &mut Option<NavRequest>) {
@@ -585,22 +582,7 @@ impl IssueRadarPage {
                     .and_then(|e| e.as_str())
             })
             .unwrap_or_default();
-        let t = design::tokens(ui);
-        ui.horizontal(|ui| {
-            design::badge(ui, &format!("{count}×"), BadgeTone::Warning);
-            ui.label(
-                egui::RichText::new(query)
-                    .size(design::scale::text::BODY)
-                    .strong()
-                    .color(t.foreground),
-            );
-            let tone = match status {
-                "approved" => BadgeTone::Success,
-                "rejected" => BadgeTone::Neutral,
-                _ => BadgeTone::Info,
-            };
-            design::badge(ui, status, tone);
-        });
+        gap_candidate_header_ui(ui, query, count, status);
         if !explanation.is_empty() {
             design::hint_text(ui, explanation);
         }
@@ -610,192 +592,55 @@ impl IssueRadarPage {
             .map(|a| a.iter().filter_map(|v| v.as_i64()).take(5).collect())
             .unwrap_or_default();
         if !examples.is_empty() {
-            let numbers: Vec<(i64, i64)> = db.with_read(|conn| {
-                examples
-                    .iter()
-                    .filter_map(|id| {
-                        conn.query_row(
-                            "SELECT number FROM conversations WHERE id = ?1",
-                            rusqlite::params![id],
-                            |r| r.get::<_, i64>(0),
-                        )
-                        .ok()
-                        .map(|n| (*id, n))
-                    })
-                    .collect()
-            });
-            if !numbers.is_empty() {
-                ui.horizontal(|ui| {
-                    design::hint_text(ui, "examples:");
-                    for (local_id, number) in numbers {
-                        let label = ui.add(
-                            egui::Label::new(
-                                egui::RichText::new(format!("#{number}"))
-                                    .size(design::scale::text::SMALL)
-                                    .color(design::tokens(ui).primary),
-                            )
-                            .sense(egui::Sense::click()),
-                        );
-                        if label.hovered() {
-                            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                        }
-                        if label.clicked() && nav.is_none() {
-                            *nav = Some(NavRequest::OpenConversation(local_id));
-                        }
-                    }
-                });
-            }
+            gap_examples_ui(ui, db, &examples, nav);
         }
         if status == "open" {
-            ui.horizontal(|ui| {
-                if design::button(ui, "Approve", ButtonVariant::Outline).clicked() {
-                    let decided = db
-                        .with_write(|conn| {
-                            spp_core::quality::decide_gap(conn, id, "approved", None, None)
-                        })
-                        .is_some();
-                    if decided {
-                        self.notice =
-                            Some("candidate approved — decisions survive rebuilds.".into());
-                        self.reload(db);
-                    } else {
-                        self.error = Some("approve failed — see Diagnostics.".into());
-                    }
-                }
-                let reject_id = format!("gap-reject-{id}");
-                if design::armed_danger_button(ui, &reject_id, "Reject", "Confirm Reject?") {
-                    let decided = db
-                        .with_write(|conn| {
-                            spp_core::quality::decide_gap(conn, id, "rejected", None, None)
-                        })
-                        .is_some();
-                    if decided {
-                        self.notice = Some("candidate rejected.".into());
-                        self.reload(db);
-                    } else {
-                        self.error = Some("reject failed — see Diagnostics.".into());
-                    }
-                }
-            });
+            self.gap_decision_buttons_ui(ui, db, id);
         }
+    }
+
+    fn gap_decision_buttons_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, id: i64) {
+        ui.horizontal(|ui| {
+            if design::button(ui, "Approve", ButtonVariant::Outline).clicked() {
+                let decided = db
+                    .with_write(|conn| {
+                        spp_core::quality::decide_gap(conn, id, "approved", None, None)
+                    })
+                    .is_some();
+                if decided {
+                    self.notice = Some("candidate approved — decisions survive rebuilds.".into());
+                    self.reload(db);
+                } else {
+                    self.error = Some("approve failed — see Diagnostics.".into());
+                }
+            }
+            let reject_id = format!("gap-reject-{id}");
+            if design::armed_danger_button(ui, &reject_id, "Reject", "Confirm Reject?") {
+                let decided = db
+                    .with_write(|conn| {
+                        spp_core::quality::decide_gap(conn, id, "rejected", None, None)
+                    })
+                    .is_some();
+                if decided {
+                    self.notice = Some("candidate rejected.".into());
+                    self.reload(db);
+                } else {
+                    self.error = Some("reject failed — see Diagnostics.".into());
+                }
+            }
+        });
     }
 
     fn alerts_ui(&mut self, ui: &mut egui::Ui, nav: &mut Option<NavRequest>) {
         let radar = self.radar.clone();
-        design::card_titled(
-            ui,
-            &format!("{} radar alert(s)", radar.len()),
-            Some("AI-derived from local conversation data"),
-            |ui| {
-                if radar.is_empty() {
-                    design::empty_state(
-                        ui,
-                        Icon::Target,
-                        "No alerts",
-                        "No AI-derived alerts for the current data.",
-                    );
-                } else {
-                    for alert in &radar {
-                        let title = str_field(alert, "title");
-                        let severity = str_field(alert, "severity");
-                        let count = alert
-                            .get("conversation_ids")
-                            .and_then(|v| v.as_array())
-                            .map_or(0, Vec::len);
-                        let tone = if severity == "critical" {
-                            BadgeTone::Destructive
-                        } else {
-                            BadgeTone::Warning
-                        };
-                        ui.horizontal(|ui| {
-                            design::badge(ui, &severity, tone);
-                            ui.label(
-                                egui::RichText::new(format!("{title} · {count} conversations"))
-                                    .size(design::scale::text::CONTROL)
-                                    .color(design::tokens(ui).foreground),
-                            );
-                            if let Some(conv_id) = alert
-                                .get("conversation_ids")
-                                .and_then(|v| v.as_array())
-                                .and_then(|a| a.first())
-                                .and_then(|v| v.as_i64())
-                                && nav.is_none()
-                                && design::button(ui, "Open", ButtonVariant::Ghost)
-                                    .on_hover_text("open the first conversation behind this alert")
-                                    .clicked()
-                            {
-                                *nav = Some(NavRequest::OpenConversation(conv_id));
-                            }
-                        });
-                        ui.add_space(design::scale::space::SP2);
-                    }
-                }
-            },
-        );
+        radar_alerts_card_ui(ui, &radar, nav);
         ui.add_space(design::scale::space::SP2);
         let sla = self.sla.clone();
         let Some(sla) = sla else {
             ui.spinner();
             return;
         };
-        design::card_titled(
-            ui,
-            &format!(
-                "SLA: {} breached · {} at risk",
-                sla.total_breached, sla.total_at_risk
-            ),
-            None,
-            |ui| {
-                if sla.alerts.is_empty() {
-                    design::empty_state(
-                        ui,
-                        Icon::Clock,
-                        "No SLA alerts",
-                        "No conversations are breaching or at risk right now.",
-                    );
-                } else {
-                    egui::ScrollArea::vertical()
-                        .id_salt("issue-radar-sla-scroll")
-                        .show(ui, |ui| {
-                            for alert in &sla.alerts {
-                                let state = alert.state.as_str();
-                                let line = format!(
-                                    "#{} {} · {} · {}",
-                                    alert.number,
-                                    alert.subject.clone().unwrap_or_default(),
-                                    alert.mailbox_name,
-                                    state
-                                );
-                                if state == "breached" {
-                                    design::callout(ui, CalloutRole::Err, &line);
-                                } else {
-                                    design::callout(ui, CalloutRole::Warn, &line);
-                                }
-                                ui.add_space(design::scale::space::SP1);
-                                if nav.is_none() {
-                                    let open = ui.add(
-                                        egui::Label::new(
-                                            egui::RichText::new("open →")
-                                                .size(design::scale::text::SMALL)
-                                                .color(design::tokens(ui).primary),
-                                        )
-                                        .sense(egui::Sense::click()),
-                                    );
-                                    if open.hovered() {
-                                        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                                    }
-                                    if open.clicked() {
-                                        *nav = Some(NavRequest::OpenConversation(
-                                            alert.conversation_id,
-                                        ));
-                                    }
-                                }
-                                ui.add_space(design::scale::space::SP2);
-                            }
-                        });
-                }
-            },
-        );
+        sla_card_ui(ui, &sla, nav);
     }
 
     fn clusters_ui(&mut self, ui: &mut egui::Ui, nav: &mut Option<NavRequest>) {
@@ -882,123 +727,7 @@ impl IssueRadarPage {
         }
         egui::ScrollArea::vertical().show(ui, |ui| {
             for issue in &known {
-                design::card_titled(ui, &issue.title, None, |ui| {
-                    let t = design::tokens(ui);
-                    ui.horizontal(|ui| {
-                        design::badge(ui, issue.status.as_str(), BadgeTone::Neutral);
-                        ui.label(
-                            egui::RichText::new(format!(
-                                "{} conversations",
-                                issue.conversation_count
-                            ))
-                            .size(design::scale::text::META_HALF)
-                            .color(t.muted_foreground),
-                        );
-                    });
-                    if let Some(symptoms) = &issue.symptoms {
-                        design::hint_text(ui, symptoms.as_str());
-                    }
-                    if let Some(workaround) = &issue.workaround {
-                        ui.label(
-                            egui::RichText::new(format!("workaround: {workaround}"))
-                                .size(design::scale::text::CONTROL)
-                                .color(t.foreground),
-                        );
-                    }
-                    ui.add_space(design::scale::space::SP1);
-                    ui.horizontal(|ui| {
-                        design::field_label(ui, "Status");
-                        let statuses = spp_core::intelligence_features::KNOWN_ISSUE_STATUSES;
-                        let active = statuses
-                            .iter()
-                            .position(|s| *s == issue.status)
-                            .unwrap_or(usize::MAX);
-                        if let Some(i) = design::segmented(
-                            ui,
-                            &format!("known-status-{}", issue.id),
-                            &statuses,
-                            active,
-                        ) && statuses[i] != issue.status
-                        {
-                            self.set_known_status(db, issue.id, statuses[i]);
-                        }
-                    });
-                    ui.add_space(design::scale::space::SP1);
-                    let links = db.with_read(|conn| load_known_links(conn, issue.id));
-                    if !links.is_empty() {
-                        ui.horizontal(|ui| {
-                            design::hint_text(ui, "evidence:");
-                            for (conv_id, number) in &links {
-                                let chip = ui.add(
-                                    egui::Label::new(
-                                        egui::RichText::new(format!("#{number}"))
-                                            .size(design::scale::text::SMALL)
-                                            .color(design::tokens(ui).primary),
-                                    )
-                                    .sense(egui::Sense::click()),
-                                );
-                                if chip.hovered() {
-                                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                                }
-                                if chip.clicked() && nav.is_none() {
-                                    *nav = Some(NavRequest::OpenConversation(*conv_id));
-                                }
-                                if design::chip(ui, false, "×")
-                                    .on_hover_text("unlink this conversation")
-                                    .clicked()
-                                {
-                                    self.unlink_known(db, issue.id, *conv_id);
-                                }
-                            }
-                        });
-                    }
-                    if self.link_known_target == Some(issue.id) {
-                        ui.horizontal(|ui| {
-                            design::field_label(ui, "Link conversation");
-                            ui.add_sized(
-                                [120.0, design::scale::CONTROL_H],
-                                egui::TextEdit::singleline(&mut self.link_conversation_id),
-                            )
-                            .on_hover_text("local conversation id");
-                            if design::button(ui, "Link", ButtonVariant::Secondary).clicked() {
-                                self.link_known(db, issue.id);
-                            }
-                            if design::button(ui, "Done", ButtonVariant::Ghost).clicked() {
-                                self.link_known_target = None;
-                                self.link_conversation_id.clear();
-                            }
-                        });
-                    }
-                    ui.add_space(design::scale::space::SP1);
-                    ui.horizontal(|ui| {
-                        if design::button(ui, design::EDIT_LABEL, ButtonVariant::Secondary)
-                            .clicked()
-                        {
-                            self.edit_known = Some((
-                                issue.id,
-                                issue.title.clone(),
-                                issue.symptoms.clone().unwrap_or_default(),
-                                issue.workaround.clone().unwrap_or_default(),
-                            ));
-                        }
-                        if self.link_known_target.is_none()
-                            && design::button(ui, "Link…", ButtonVariant::Ghost).clicked()
-                        {
-                            self.link_known_target = Some(issue.id);
-                            self.link_conversation_id.clear();
-                        }
-                        if design::button(ui, design::DELETE_LABEL, ButtonVariant::Ghost)
-                            .on_hover_text("delete this known issue and its links")
-                            .clicked()
-                            && nav.is_none()
-                        {
-                            *nav = Some(NavRequest::Confirm(ConfirmRequest::delete_known_issue(
-                                issue.id,
-                                issue.title.as_str(),
-                            )));
-                        }
-                    });
-                });
+                self.known_issue_card_ui(ui, db, issue, nav);
                 ui.add_space(design::scale::space::SP2);
             }
         });
@@ -1029,6 +758,129 @@ impl IssueRadarPage {
                 });
             });
         }
+    }
+
+    fn known_issue_card_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        issue: &KnownIssueRow,
+        nav: &mut Option<NavRequest>,
+    ) {
+        design::card_titled(ui, &issue.title, None, |ui| {
+            known_issue_summary_ui(ui, issue);
+            self.known_issue_status_ui(ui, db, issue);
+            self.known_issue_links_ui(ui, db, issue, nav);
+            self.known_issue_actions_ui(ui, issue, nav);
+        });
+    }
+
+    fn known_issue_status_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, issue: &KnownIssueRow) {
+        ui.add_space(design::scale::space::SP1);
+        ui.horizontal(|ui| {
+            design::field_label(ui, "Status");
+            let statuses = spp_core::intelligence_features::KNOWN_ISSUE_STATUSES;
+            let active = statuses
+                .iter()
+                .position(|s| *s == issue.status)
+                .unwrap_or(usize::MAX);
+            if let Some(i) =
+                design::segmented(ui, &format!("known-status-{}", issue.id), &statuses, active)
+                && statuses[i] != issue.status
+            {
+                self.set_known_status(db, issue.id, statuses[i]);
+            }
+        });
+        ui.add_space(design::scale::space::SP1);
+    }
+
+    fn known_issue_links_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        issue: &KnownIssueRow,
+        nav: &mut Option<NavRequest>,
+    ) {
+        let links = db.with_read(|conn| load_known_links(conn, issue.id));
+        if !links.is_empty() {
+            ui.horizontal(|ui| {
+                design::hint_text(ui, "evidence:");
+                for (conv_id, number) in &links {
+                    let chip = ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(format!("#{number}"))
+                                .size(design::scale::text::SMALL)
+                                .color(design::tokens(ui).primary),
+                        )
+                        .sense(egui::Sense::click()),
+                    );
+                    if chip.hovered() {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                    }
+                    if chip.clicked() && nav.is_none() {
+                        *nav = Some(NavRequest::OpenConversation(*conv_id));
+                    }
+                    if design::chip(ui, false, "×")
+                        .on_hover_text("unlink this conversation")
+                        .clicked()
+                    {
+                        self.unlink_known(db, issue.id, *conv_id);
+                    }
+                }
+            });
+        }
+        if self.link_known_target == Some(issue.id) {
+            ui.horizontal(|ui| {
+                design::field_label(ui, "Link conversation");
+                ui.add_sized(
+                    [120.0, design::scale::CONTROL_H],
+                    egui::TextEdit::singleline(&mut self.link_conversation_id),
+                )
+                .on_hover_text("local conversation id");
+                if design::button(ui, "Link", ButtonVariant::Secondary).clicked() {
+                    self.link_known(db, issue.id);
+                }
+                if design::button(ui, "Done", ButtonVariant::Ghost).clicked() {
+                    self.link_known_target = None;
+                    self.link_conversation_id.clear();
+                }
+            });
+        }
+    }
+
+    fn known_issue_actions_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        issue: &KnownIssueRow,
+        nav: &mut Option<NavRequest>,
+    ) {
+        ui.add_space(design::scale::space::SP1);
+        ui.horizontal(|ui| {
+            if design::button(ui, design::EDIT_LABEL, ButtonVariant::Secondary).clicked() {
+                self.edit_known = Some((
+                    issue.id,
+                    issue.title.clone(),
+                    issue.symptoms.clone().unwrap_or_default(),
+                    issue.workaround.clone().unwrap_or_default(),
+                ));
+            }
+            if self.link_known_target.is_none()
+                && design::button(ui, "Link…", ButtonVariant::Ghost).clicked()
+            {
+                self.link_known_target = Some(issue.id);
+                self.link_conversation_id.clear();
+            }
+            if design::button(ui, design::DELETE_LABEL, ButtonVariant::Ghost)
+                .on_hover_text("delete this known issue and its links")
+                .clicked()
+                && nav.is_none()
+            {
+                *nav = Some(NavRequest::Confirm(ConfirmRequest::delete_known_issue(
+                    issue.id,
+                    issue.title.as_str(),
+                )));
+            }
+        });
     }
 
     fn set_known_status(&mut self, db: &DbHandle, id: i64, status: &str) {
@@ -1160,6 +1012,207 @@ impl IssueRadarPage {
                 self.create(db);
             }
         });
+    }
+}
+
+fn gap_candidate_header_ui(ui: &mut egui::Ui, query: &str, count: i64, status: &str) {
+    let t = design::tokens(ui);
+    ui.horizontal(|ui| {
+        design::badge(ui, &format!("{count}×"), BadgeTone::Warning);
+        ui.label(
+            egui::RichText::new(query)
+                .size(design::scale::text::BODY)
+                .strong()
+                .color(t.foreground),
+        );
+        let tone = match status {
+            "approved" => BadgeTone::Success,
+            "rejected" => BadgeTone::Neutral,
+            _ => BadgeTone::Info,
+        };
+        design::badge(ui, status, tone);
+    });
+}
+
+fn gap_examples_ui(
+    ui: &mut egui::Ui,
+    db: &DbHandle,
+    examples: &[i64],
+    nav: &mut Option<NavRequest>,
+) {
+    let numbers: Vec<(i64, i64)> = db.with_read(|conn| {
+        examples
+            .iter()
+            .filter_map(|id| {
+                conn.query_row(
+                    "SELECT number FROM conversations WHERE id = ?1",
+                    rusqlite::params![id],
+                    |r| r.get::<_, i64>(0),
+                )
+                .ok()
+                .map(|n| (*id, n))
+            })
+            .collect()
+    });
+    if !numbers.is_empty() {
+        ui.horizontal(|ui| {
+            design::hint_text(ui, "examples:");
+            for (local_id, number) in numbers {
+                let label = ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(format!("#{number}"))
+                            .size(design::scale::text::SMALL)
+                            .color(design::tokens(ui).primary),
+                    )
+                    .sense(egui::Sense::click()),
+                );
+                if label.hovered() {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                }
+                if label.clicked() && nav.is_none() {
+                    *nav = Some(NavRequest::OpenConversation(local_id));
+                }
+            }
+        });
+    }
+}
+
+fn radar_alerts_card_ui(
+    ui: &mut egui::Ui,
+    radar: &[serde_json::Value],
+    nav: &mut Option<NavRequest>,
+) {
+    design::card_titled(
+        ui,
+        &format!("{} radar alert(s)", radar.len()),
+        Some("AI-derived from local conversation data"),
+        |ui| {
+            if radar.is_empty() {
+                design::empty_state(
+                    ui,
+                    Icon::Target,
+                    "No alerts",
+                    "No AI-derived alerts for the current data.",
+                );
+            } else {
+                for alert in radar {
+                    let title = str_field(alert, "title");
+                    let severity = str_field(alert, "severity");
+                    let count = alert
+                        .get("conversation_ids")
+                        .and_then(|v| v.as_array())
+                        .map_or(0, Vec::len);
+                    let tone = if severity == "critical" {
+                        BadgeTone::Destructive
+                    } else {
+                        BadgeTone::Warning
+                    };
+                    ui.horizontal(|ui| {
+                        design::badge(ui, &severity, tone);
+                        ui.label(
+                            egui::RichText::new(format!("{title} · {count} conversations"))
+                                .size(design::scale::text::CONTROL)
+                                .color(design::tokens(ui).foreground),
+                        );
+                        if let Some(conv_id) = alert
+                            .get("conversation_ids")
+                            .and_then(|v| v.as_array())
+                            .and_then(|a| a.first())
+                            .and_then(|v| v.as_i64())
+                            && nav.is_none()
+                            && design::button(ui, "Open", ButtonVariant::Ghost)
+                                .on_hover_text("open the first conversation behind this alert")
+                                .clicked()
+                        {
+                            *nav = Some(NavRequest::OpenConversation(conv_id));
+                        }
+                    });
+                    ui.add_space(design::scale::space::SP2);
+                }
+            }
+        },
+    );
+}
+
+fn sla_card_ui(ui: &mut egui::Ui, sla: &spp_core::sla::SlaAlerts, nav: &mut Option<NavRequest>) {
+    design::card_titled(
+        ui,
+        &format!(
+            "SLA: {} breached · {} at risk",
+            sla.total_breached, sla.total_at_risk
+        ),
+        None,
+        |ui| {
+            if sla.alerts.is_empty() {
+                design::empty_state(
+                    ui,
+                    Icon::Clock,
+                    "No SLA alerts",
+                    "No conversations are breaching or at risk right now.",
+                );
+            } else {
+                egui::ScrollArea::vertical()
+                    .id_salt("issue-radar-sla-scroll")
+                    .show(ui, |ui| {
+                        for alert in &sla.alerts {
+                            let state = alert.state.as_str();
+                            let line = format!(
+                                "#{} {} · {} · {}",
+                                alert.number,
+                                alert.subject.clone().unwrap_or_default(),
+                                alert.mailbox_name,
+                                state
+                            );
+                            if state == "breached" {
+                                design::callout(ui, CalloutRole::Err, &line);
+                            } else {
+                                design::callout(ui, CalloutRole::Warn, &line);
+                            }
+                            ui.add_space(design::scale::space::SP1);
+                            if nav.is_none() {
+                                let open = ui.add(
+                                    egui::Label::new(
+                                        egui::RichText::new("open →")
+                                            .size(design::scale::text::SMALL)
+                                            .color(design::tokens(ui).primary),
+                                    )
+                                    .sense(egui::Sense::click()),
+                                );
+                                if open.hovered() {
+                                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                                }
+                                if open.clicked() {
+                                    *nav =
+                                        Some(NavRequest::OpenConversation(alert.conversation_id));
+                                }
+                            }
+                            ui.add_space(design::scale::space::SP2);
+                        }
+                    });
+            }
+        },
+    );
+}
+
+fn known_issue_summary_ui(ui: &mut egui::Ui, issue: &KnownIssueRow) {
+    let t = design::tokens(ui);
+    ui.horizontal(|ui| {
+        design::badge(ui, issue.status.as_str(), BadgeTone::Neutral);
+        ui.label(
+            egui::RichText::new(format!("{} conversations", issue.conversation_count))
+                .size(design::scale::text::META_HALF)
+                .color(t.muted_foreground),
+        );
+    });
+    if let Some(symptoms) = &issue.symptoms {
+        design::hint_text(ui, symptoms.as_str());
+    }
+    if let Some(workaround) = &issue.workaround {
+        ui.label(
+            egui::RichText::new(format!("workaround: {workaround}"))
+                .size(design::scale::text::CONTROL)
+                .color(t.foreground),
+        );
     }
 }
 
