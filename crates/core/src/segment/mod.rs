@@ -608,6 +608,17 @@ pub struct SegmentEngine<'a> {
     conn: &'a Connection,
 }
 
+type CustomerRowSummary = (
+    i64,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    i64,
+    i64,
+    Option<String>,
+);
+
 impl<'a> SegmentEngine<'a> {
     pub fn new(conn: &'a Connection) -> Self {
         Self { conn }
@@ -917,19 +928,7 @@ impl<'a> SegmentEngine<'a> {
         .collect()
     }
 
-    fn customer_row_summary(
-        &self,
-        cid: i64,
-    ) -> Option<(
-        i64,
-        Option<String>,
-        Option<String>,
-        Option<String>,
-        Option<String>,
-        i64,
-        i64,
-        Option<String>,
-    )> {
+    fn customer_row_summary(&self, cid: i64) -> Option<CustomerRowSummary> {
         self.conn
             .query_row(
                 "SELECT c.id, c.remote_id, c.first_name, c.last_name, c.job_title,

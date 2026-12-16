@@ -543,10 +543,10 @@ impl<'a> SegmentEngine<'a> {
 
         push_ticket_field_filters(n, &mut where_clauses, &mut p);
         push_ticket_tag_filter(tags, tag_mode, notes, &mut where_clauses, &mut p);
-        if let Some(aa) = ai_attribute {
-            if push_ticket_ai_attribute_filter(aa, &mut where_clauses, &mut p, notes).is_none() {
-                return Vec::new();
-            }
+        if let Some(aa) = ai_attribute
+            && push_ticket_ai_attribute_filter(aa, &mut where_clauses, &mut p, notes).is_none()
+        {
+            return Vec::new();
         }
         if self
             .push_ticket_custom_field_filters(custom_fields, &mut where_clauses, &mut p, notes)
@@ -1450,14 +1450,12 @@ fn push_ticket_ai_attribute_filter(
         let Ok(num) = aa.value.parse::<f64>() else {
             return None;
         };
-        let Some(op_sql) = (match aa.op.as_str() {
-            "gt" => Some(">"),
-            "gte" => Some(">="),
-            "lt" => Some("<"),
-            "lte" => Some("<="),
-            _ => None,
-        }) else {
-            return None;
+        let op_sql = match aa.op.as_str() {
+            "gt" => ">",
+            "gte" => ">=",
+            "lt" => "<",
+            "lte" => "<=",
+            _ => return None,
         };
         where_clauses.push(format!(
             "EXISTS (SELECT 1 FROM ai_attributes a WHERE a.conversation_id = c.id
@@ -1515,9 +1513,7 @@ fn push_ticket_ai_text_filter(
         }
         "gt" | "gte" | "lt" | "lte" => {
             let vocab: Vec<String> = def.values().iter().map(|v| v.to_string()).collect();
-            let Some(idx) = vocab.iter().position(|v| *v == aa.value) else {
-                return None;
-            };
+            let idx = vocab.iter().position(|v| *v == aa.value)?;
             let list: Vec<String> = if aa.op == "gt" || aa.op == "gte" {
                 vocab[if aa.op == "gt" { idx + 1 } else { idx }..].to_vec()
             } else {

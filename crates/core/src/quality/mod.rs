@@ -1397,10 +1397,9 @@ pub(crate) fn compute_qa_deterministic(
     Ok(Some(deterministic))
 }
 
-fn qa_conversation_row(
-    conn: &Connection,
-    conversation_id: i64,
-) -> Option<(String, Option<String>, Option<String>, Option<String>, i64)> {
+type QaConversationRow = (String, Option<String>, Option<String>, Option<String>, i64);
+
+fn qa_conversation_row(conn: &Connection, conversation_id: i64) -> Option<QaConversationRow> {
     conn.query_row(
         "SELECT status, closed_at, COALESCE(remote_created_at, created_at),
                 first_response_at, activity_history_complete
