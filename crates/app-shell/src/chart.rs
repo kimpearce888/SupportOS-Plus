@@ -59,118 +59,10 @@ pub(crate) fn line_chart_axes(
     paint_frame(ui, rect, t);
     if let Some(scaled) = scale_points(points, rect) {
         paint_grid(ui, rect, t);
-        let fill = t.chart_accent.gamma_multiply(0.16);
         let baseline_y = plot_inner(rect).max.y;
-        ui.painter()
-            .add(egui::Shape::Mesh(std::sync::Arc::new(area_fill_mesh(
-                &scaled, baseline_y, fill,
-            ))));
-        let endpoints = [scaled[0], scaled[scaled.len() - 1]];
-        ui.painter().add(egui::Shape::line(
-            scaled.clone(),
-            egui::Stroke::new(2.0, t.chart_accent),
-        ));
-        for point in endpoints {
-            ui.painter().circle_filled(point, 3.0, t.chart_accent);
-        }
-        let first = points.first().map(|p| p[1]).unwrap_or_default();
-        let last = points.last().map(|p| p[1]).unwrap_or_default();
-
-        let max_y = points
-            .iter()
-            .map(|p| p[1])
-            .fold(f64::NEG_INFINITY, f64::max);
-        let min_y = points.iter().map(|p| p[1]).fold(f64::INFINITY, f64::min);
-        let axis_font = egui::FontId::proportional(10.5);
-        ui.painter().text(
-            rect.left_top() + egui::vec2(8.0, 5.0),
-            egui::Align2::LEFT_TOP,
-            format_y(max_y),
-            axis_font.clone(),
-            t.muted_foreground,
-        );
-        ui.painter().text(
-            rect.left_bottom() + egui::vec2(8.0, -18.0),
-            egui::Align2::LEFT_TOP,
-            format_y(min_y),
-            axis_font.clone(),
-            t.muted_foreground,
-        );
-
-        if let Some((xa, xb)) = x_endpoints {
-            ui.painter().text(
-                rect.left_bottom() + egui::vec2(8.0, -5.0),
-                egui::Align2::LEFT_BOTTOM,
-                xa,
-                axis_font.clone(),
-                t.muted_foreground,
-            );
-            ui.painter().text(
-                rect.right_bottom() + egui::vec2(-8.0, -5.0),
-                egui::Align2::RIGHT_BOTTOM,
-                xb,
-                axis_font,
-                t.muted_foreground,
-            );
-        }
-
-        let caption = if points.len() > 1 {
-            format!("First {first} → Latest {last}")
-        } else {
-            format!("Single day: {first}")
-        };
-        ui.painter().text(
-            rect.right_top() + egui::vec2(-8.0, 5.0),
-            egui::Align2::RIGHT_TOP,
-            caption,
-            egui::FontId::proportional(11.5),
-            t.muted_foreground,
-        );
-
-        if let Some(pos) = response.hover_pos()
-            && let Some((idx, nearest)) = scaled.iter().enumerate().min_by(|a, b| {
-                (a.1.x - pos.x)
-                    .abs()
-                    .partial_cmp(&(b.1.x - pos.x).abs())
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            })
-            && rect.contains(*nearest)
-        {
-            ui.painter().line_segment(
-                [
-                    egui::pos2(nearest.x, rect.min.y + 6.0),
-                    egui::pos2(nearest.x, baseline_y),
-                ],
-                egui::Stroke::new(1.0, t.faint),
-            );
-            let value = points[idx][1];
-            let x_note = x_endpoints
-                .as_ref()
-                .map(|(xa, xb)| interpolate_x_note(xa, xb, idx, points.len()))
-                .unwrap_or_default();
-            let bubble = if x_note.is_empty() {
-                format!("{label} · {}", format_y(value))
-            } else {
-                format!("{label} · {x_note} · {}", format_y(value))
-            };
-            let anchor = if nearest.x > rect.center().x {
-                egui::pos2(nearest.x - 8.0, rect.min.y + 6.0)
-            } else {
-                egui::pos2(nearest.x + 8.0, rect.min.y + 6.0)
-            };
-            let align = if nearest.x > rect.center().x {
-                egui::Align2::RIGHT_TOP
-            } else {
-                egui::Align2::LEFT_TOP
-            };
-            ui.painter().text(
-                anchor,
-                align,
-                bubble,
-                egui::FontId::proportional(11.0),
-                t.foreground,
-            );
-        }
+        paint_series(ui, t, &scaled, baseline_y);
+        paint_axis_labels(ui, rect, t, points, x_endpoints);
+        paint_hover(ui, &response, t, points, &scaled, x_endpoints, label);
     } else {
         ui.painter().text(
             rect.center(),
@@ -181,6 +73,138 @@ pub(crate) fn line_chart_axes(
         );
     }
     rect
+}
+
+fn paint_series(ui: &mut egui::Ui, t: &Tokens, scaled: &[egui::Pos2], baseline_y: f32) {
+    let fill = t.chart_accent.gamma_multiply(0.16);
+    ui.painter()
+        .add(egui::Shape::Mesh(std::sync::Arc::new(area_fill_mesh(
+            scaled, baseline_y, fill,
+        ))));
+    let endpoints = [scaled[0], scaled[scaled.len() - 1]];
+    ui.painter().add(egui::Shape::line(
+        scaled.to_vec(),
+        egui::Stroke::new(2.0, t.chart_accent),
+    ));
+    for point in endpoints {
+        ui.painter().circle_filled(point, 3.0, t.chart_accent);
+    }
+}
+
+fn paint_axis_labels(
+    ui: &mut egui::Ui,
+    rect: egui::Rect,
+    t: &Tokens,
+    points: &[Point],
+    x_endpoints: Option<(&str, &str)>,
+) {
+    let first = points.first().map(|p| p[1]).unwrap_or_default();
+    let last = points.last().map(|p| p[1]).unwrap_or_default();
+    let max_y = points
+        .iter()
+        .map(|p| p[1])
+        .fold(f64::NEG_INFINITY, f64::max);
+    let min_y = points.iter().map(|p| p[1]).fold(f64::INFINITY, f64::min);
+    let axis_font = egui::FontId::proportional(10.5);
+    ui.painter().text(
+        rect.left_top() + egui::vec2(8.0, 5.0),
+        egui::Align2::LEFT_TOP,
+        format_y(max_y),
+        axis_font.clone(),
+        t.muted_foreground,
+    );
+    ui.painter().text(
+        rect.left_bottom() + egui::vec2(8.0, -18.0),
+        egui::Align2::LEFT_TOP,
+        format_y(min_y),
+        axis_font.clone(),
+        t.muted_foreground,
+    );
+    if let Some((xa, xb)) = x_endpoints {
+        ui.painter().text(
+            rect.left_bottom() + egui::vec2(8.0, -5.0),
+            egui::Align2::LEFT_BOTTOM,
+            xa,
+            axis_font.clone(),
+            t.muted_foreground,
+        );
+        ui.painter().text(
+            rect.right_bottom() + egui::vec2(-8.0, -5.0),
+            egui::Align2::RIGHT_BOTTOM,
+            xb,
+            axis_font,
+            t.muted_foreground,
+        );
+    }
+    let caption = if points.len() > 1 {
+        format!("First {first} → Latest {last}")
+    } else {
+        format!("Single day: {first}")
+    };
+    ui.painter().text(
+        rect.right_top() + egui::vec2(-8.0, 5.0),
+        egui::Align2::RIGHT_TOP,
+        caption,
+        egui::FontId::proportional(11.5),
+        t.muted_foreground,
+    );
+}
+
+fn paint_hover(
+    ui: &mut egui::Ui,
+    response: &egui::Response,
+    t: &Tokens,
+    points: &[Point],
+    scaled: &[egui::Pos2],
+    x_endpoints: Option<(&str, &str)>,
+    label: &str,
+) {
+    let rect = response.rect;
+    let baseline_y = plot_inner(rect).max.y;
+    if let Some(pos) = response.hover_pos()
+        && let Some((idx, nearest)) = scaled.iter().enumerate().min_by(|a, b| {
+            (a.1.x - pos.x)
+                .abs()
+                .partial_cmp(&(b.1.x - pos.x).abs())
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
+        && rect.contains(*nearest)
+    {
+        ui.painter().line_segment(
+            [
+                egui::pos2(nearest.x, rect.min.y + 6.0),
+                egui::pos2(nearest.x, baseline_y),
+            ],
+            egui::Stroke::new(1.0, t.faint),
+        );
+        let value = points[idx][1];
+        let x_note = x_endpoints
+            .as_ref()
+            .map(|(xa, xb)| interpolate_x_note(xa, xb, idx, points.len()))
+            .unwrap_or_default();
+        let bubble = if x_note.is_empty() {
+            format!("{label} · {}", format_y(value))
+        } else {
+            format!("{label} · {x_note} · {}", format_y(value))
+        };
+        let anchor = if nearest.x > rect.center().x {
+            egui::pos2(nearest.x - 8.0, rect.min.y + 6.0)
+        } else {
+            egui::pos2(nearest.x + 8.0, rect.min.y + 6.0)
+        };
+        let align = if nearest.x > rect.center().x {
+            egui::Align2::RIGHT_TOP
+        } else {
+            egui::Align2::LEFT_TOP
+        };
+        ui.painter().text(
+            anchor,
+            align,
+            bubble,
+            egui::FontId::proportional(11.0),
+            t.foreground,
+        );
+    }
 }
 
 fn format_y(v: f64) -> String {

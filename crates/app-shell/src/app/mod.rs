@@ -266,15 +266,25 @@ impl ShellApp {
     }
 
     fn execute_confirmed(&mut self, action: DestructiveAction) {
-        let (label, verb, outcome): (&str, &str, spp_core::Result<()>) = match action {
-            DestructiveAction::DeleteAutomationRule { id } => {
-                let outcome = self
-                    .db
-                    .with_write(|conn| spp_core::automation::delete_rule(conn, id))
-                    .map(|_| ());
-                self.automation.invalidate();
-                ("automation rule", "deleted", outcome)
-            }
+        let (label, verb, outcome) = self.confirmed_outcome(action);
+        match outcome {
+            Ok(()) => self.toasts.success(format!("{label} {verb}")),
+            Err(e) => self
+                .toasts
+                .error(format!("Could not delete the {label}: {e}")),
+        }
+    }
+
+    fn confirmed_outcome(
+        &mut self,
+        action: DestructiveAction,
+    ) -> (&'static str, &'static str, spp_core::Result<()>) {
+        match action {
+            DestructiveAction::DeleteAutomationRule { id } => (
+                "automation rule",
+                "deleted",
+                self.delete_automation_rule(id),
+            ),
             DestructiveAction::DeleteKnowledgeDoc { id } => (
                 "knowledge document",
                 "deleted",
@@ -294,17 +304,7 @@ impl ShellApp {
                 ("connector", "deleted", self.connectors.delete(&self.db, id))
             }
             DestructiveAction::DeleteIncident { id } => {
-                let outcome = self
-                    .db
-                    .with_write(|conn| spp_core::intelligence_features::delete_incident(conn, id))
-                    .and_then(|removed| {
-                        removed
-                            .then_some(())
-                            .ok_or_else(|| spp_core::Error::Config("incident not found".into()))
-                    });
-                self.incidents.invalidate();
-                self.incidents.close_panel();
-                ("incident", "deleted", outcome)
+                ("incident", "deleted", self.delete_incident(id))
             }
             DestructiveAction::DeleteSegment { id } => (
                 "segment",
@@ -320,39 +320,13 @@ impl ShellApp {
                 self.reports.delete_saved_report(&self.db, id),
             ),
             DestructiveAction::DeleteOrganization { id } => {
-                let outcome = self
-                    .db
-                    .with_write(|conn| spp_core::people_store::delete_organization(conn, id))
-                    .and_then(|removed| {
-                        removed
-                            .ok_or_else(|| spp_core::Error::Config("organization not found".into()))
-                    });
-                self.organizations.invalidate();
-                ("organization", "deleted", outcome)
+                ("organization", "deleted", self.delete_organization(id))
             }
             DestructiveAction::DeleteGraphNode { id } => {
-                let outcome = self
-                    .db
-                    .with_write(|conn| spp_core::reports::delete_graph_node(conn, id))
-                    .and_then(|removed| {
-                        removed
-                            .ok_or_else(|| spp_core::Error::Config("graph node not found".into()))
-                    });
-                self.reports.invalidate();
-                ("graph node", "deleted", outcome)
+                ("graph node", "deleted", self.delete_graph_node(id))
             }
             DestructiveAction::DeleteKnownIssue { id } => {
-                let outcome = self
-                    .db
-                    .with_write(|conn| {
-                        spp_core::intelligence_features::delete_known_issue(conn, id)
-                    })
-                    .and_then(|removed| {
-                        removed
-                            .ok_or_else(|| spp_core::Error::Config("known issue not found".into()))
-                    });
-                self.issue_radar.invalidate();
-                ("known issue", "deleted", outcome)
+                ("known issue", "deleted", self.delete_known_issue(id))
             }
             DestructiveAction::RemoveFromDnc { customer_id } => (
                 "do-not-contact entry",
@@ -379,13 +353,63 @@ impl ShellApp {
                 self.operations
                     .delete_saved_reply(&self.db, mailbox_remote_id, remote_id),
             ),
-        };
-        match outcome {
-            Ok(()) => self.toasts.success(format!("{label} {verb}")),
-            Err(e) => self
-                .toasts
-                .error(format!("Could not delete the {label}: {e}")),
         }
+    }
+
+    fn delete_automation_rule(&mut self, id: i64) -> spp_core::Result<()> {
+        let outcome = self
+            .db
+            .with_write(|conn| spp_core::automation::delete_rule(conn, id))
+            .map(|_| ());
+        self.automation.invalidate();
+        outcome
+    }
+
+    fn delete_incident(&mut self, id: i64) -> spp_core::Result<()> {
+        let outcome = self
+            .db
+            .with_write(|conn| spp_core::intelligence_features::delete_incident(conn, id))
+            .and_then(|removed| {
+                removed
+                    .then_some(())
+                    .ok_or_else(|| spp_core::Error::Config("incident not found".into()))
+            });
+        self.incidents.invalidate();
+        self.incidents.close_panel();
+        outcome
+    }
+
+    fn delete_organization(&mut self, id: i64) -> spp_core::Result<()> {
+        let outcome = self
+            .db
+            .with_write(|conn| spp_core::people_store::delete_organization(conn, id))
+            .and_then(|removed| {
+                removed.ok_or_else(|| spp_core::Error::Config("organization not found".into()))
+            });
+        self.organizations.invalidate();
+        outcome
+    }
+
+    fn delete_graph_node(&mut self, id: i64) -> spp_core::Result<()> {
+        let outcome = self
+            .db
+            .with_write(|conn| spp_core::reports::delete_graph_node(conn, id))
+            .and_then(|removed| {
+                removed.ok_or_else(|| spp_core::Error::Config("graph node not found".into()))
+            });
+        self.reports.invalidate();
+        outcome
+    }
+
+    fn delete_known_issue(&mut self, id: i64) -> spp_core::Result<()> {
+        let outcome = self
+            .db
+            .with_write(|conn| spp_core::intelligence_features::delete_known_issue(conn, id))
+            .and_then(|removed| {
+                removed.ok_or_else(|| spp_core::Error::Config("known issue not found".into()))
+            });
+        self.issue_radar.invalidate();
+        outcome
     }
 
     fn shell_ui(&mut self, ui: &mut egui::Ui) {
@@ -484,57 +508,7 @@ impl ShellApp {
 
     fn sidebar_ui(&mut self, ui: &mut egui::Ui) {
         let t = design::tokens(ui);
-        ui.horizontal(|ui| {
-            let (id, rect) = ui.allocate_space(egui::vec2(26.0, 26.0));
-            ui.painter()
-                .rect_filled(rect, egui::CornerRadius::same(7), t.primary);
-            ui.painter().text(
-                rect.center(),
-                egui::Align2::CENTER_CENTER,
-                "S+",
-                egui::FontId::proportional(12.0),
-                t.primary_foreground,
-            );
-            ui.advance_cursor_after_rect(rect);
-            let _ = id;
-            ui.label(
-                egui::RichText::new("SupportOS+")
-                    .size(14.5)
-                    .strong()
-                    .color(t.foreground),
-            );
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let v = format!("v{}", env!("CARGO_PKG_VERSION"));
-                let galley = egui::WidgetText::from(
-                    egui::RichText::new(v.as_str())
-                        .size(design::scale::text::META)
-                        .color(t.muted_foreground),
-                )
-                .into_galley(
-                    ui,
-                    Some(egui::TextWrapMode::Extend),
-                    f32::INFINITY,
-                    egui::TextStyle::Small,
-                );
-                let pad = egui::vec2(6.0, 2.0);
-                let size = galley.size() + 2.0 * pad;
-                let (vid, vrect) = ui.allocate_space(size);
-                ui.painter().rect_filled(
-                    vrect,
-                    egui::CornerRadius::same(design::scale::radius::BADGE),
-                    t.muted,
-                );
-                ui.painter().galley(
-                    egui::pos2(
-                        vrect.min.x + pad.x,
-                        vrect.center().y - galley.size().y / 2.0,
-                    ),
-                    galley,
-                    t.muted_foreground,
-                );
-                let _ = vid;
-            });
-        });
+        Self::sidebar_header_row(ui, t);
         ui.add_space(design::scale::space::SP3);
 
         if self.dialog.is_none() && palette_trigger(ui).clicked() {
@@ -597,6 +571,60 @@ impl ShellApp {
                         }
                     });
             });
+    }
+
+    fn sidebar_header_row(ui: &mut egui::Ui, t: &design::Tokens) {
+        ui.horizontal(|ui| {
+            let (id, rect) = ui.allocate_space(egui::vec2(26.0, 26.0));
+            ui.painter()
+                .rect_filled(rect, egui::CornerRadius::same(7), t.primary);
+            ui.painter().text(
+                rect.center(),
+                egui::Align2::CENTER_CENTER,
+                "S+",
+                egui::FontId::proportional(12.0),
+                t.primary_foreground,
+            );
+            ui.advance_cursor_after_rect(rect);
+            let _ = id;
+            ui.label(
+                egui::RichText::new("SupportOS+")
+                    .size(14.5)
+                    .strong()
+                    .color(t.foreground),
+            );
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let v = format!("v{}", env!("CARGO_PKG_VERSION"));
+                let galley = egui::WidgetText::from(
+                    egui::RichText::new(v.as_str())
+                        .size(design::scale::text::META)
+                        .color(t.muted_foreground),
+                )
+                .into_galley(
+                    ui,
+                    Some(egui::TextWrapMode::Extend),
+                    f32::INFINITY,
+                    egui::TextStyle::Small,
+                );
+                let pad = egui::vec2(6.0, 2.0);
+                let size = galley.size() + 2.0 * pad;
+                let (vid, vrect) = ui.allocate_space(size);
+                ui.painter().rect_filled(
+                    vrect,
+                    egui::CornerRadius::same(design::scale::radius::BADGE),
+                    t.muted,
+                );
+                ui.painter().galley(
+                    egui::pos2(
+                        vrect.min.x + pad.x,
+                        vrect.center().y - galley.size().y / 2.0,
+                    ),
+                    galley,
+                    t.muted_foreground,
+                );
+                let _ = vid;
+            });
+        });
     }
 
     fn header_ui(&mut self, ui: &mut egui::Ui) {
@@ -844,39 +872,49 @@ impl ShellApp {
 
         let bus = self.bus.clone();
         let sync = self.sync.clone();
-        let nav = match self.page {
+        let nav = self.host_page(ui, &bus, sync.as_ref());
+        if let Some(nav) = nav {
+            self.apply_nav(nav);
+        }
+
+        self.toasts.ui(ui.ctx());
+    }
+
+    fn host_page(
+        &mut self,
+        ui: &mut egui::Ui,
+        bus: &EventBus,
+        sync: Option<&Arc<SyncEngine>>,
+    ) -> Option<NavRequest> {
+        match self.page {
             PageKey::Inbox => {
                 design::host_inbox_page(ui, |ui| {
-                    self.inbox.ui(ui, &self.db, &bus, sync.as_ref());
+                    self.inbox.ui(ui, &self.db, bus, sync);
                     None
                 })
                 .inner
             }
             PageKey::Dashboard => {
                 design::host_standard_page(ui, |ui| {
-                    self.dashboard.ui(ui, &self.db, sync.as_ref());
+                    self.dashboard.ui(ui, &self.db, sync);
                     None
                 })
                 .inner
             }
             PageKey::Customers => {
-                design::host_standard_page(ui, |ui| self.customers.ui(ui, &self.db, sync.as_ref()))
-                    .inner
+                design::host_standard_page(ui, |ui| self.customers.ui(ui, &self.db, sync)).inner
             }
             PageKey::Knowledge => {
-                design::host_standard_page(ui, |ui| self.knowledge.ui(ui, &self.db, sync.as_ref()))
-                    .inner
+                design::host_standard_page(ui, |ui| self.knowledge.ui(ui, &self.db, sync)).inner
             }
             PageKey::Reports => {
-                design::host_standard_page(ui, |ui| self.reports.ui(ui, &self.db, sync.as_ref()))
-                    .inner
+                design::host_standard_page(ui, |ui| self.reports.ui(ui, &self.db, sync)).inner
             }
             PageKey::LiveChats => {
                 design::host_standard_page(ui, |ui| self.live_chats.ui(ui, &self.db)).inner
             }
             PageKey::Operations => {
-                design::host_standard_page(ui, |ui| self.operations.ui(ui, &self.db, &self.bus))
-                    .inner
+                design::host_standard_page(ui, |ui| self.operations.ui(ui, &self.db, bus)).inner
             }
             PageKey::AiCenter => {
                 design::host_standard_page(ui, |ui| self.ai_center.ui(ui, &self.db)).inner
@@ -885,8 +923,19 @@ impl ShellApp {
                 design::host_standard_page(ui, |ui| self.automation.ui(ui, &self.db)).inner
             }
             PageKey::Connectors => {
-                design::host_standard_page(ui, |ui| self.connectors.ui(ui, &self.db, &bus)).inner
+                design::host_standard_page(ui, |ui| self.connectors.ui(ui, &self.db, bus)).inner
             }
+            key => self.host_page_tail(ui, key, sync),
+        }
+    }
+
+    fn host_page_tail(
+        &mut self,
+        ui: &mut egui::Ui,
+        page: PageKey,
+        sync: Option<&Arc<SyncEngine>>,
+    ) -> Option<NavRequest> {
+        match page {
             PageKey::CustomObjects => {
                 design::host_standard_page(ui, |ui| self.custom_objects.ui(ui, &self.db)).inner
             }
@@ -906,16 +955,13 @@ impl ShellApp {
             }
             PageKey::Onboarding => {
                 design::host_standard_page(ui, |ui| {
-                    self.onboarding.ui(ui, &self.db, sync.as_ref());
+                    self.onboarding.ui(ui, &self.db, sync);
                     None
                 })
                 .inner
             }
             PageKey::Organizations => {
-                design::host_standard_page(ui, |ui| {
-                    self.organizations.ui(ui, &self.db, sync.as_ref())
-                })
-                .inner
+                design::host_standard_page(ui, |ui| self.organizations.ui(ui, &self.db, sync)).inner
             }
             PageKey::Outreach => {
                 design::host_standard_page(ui, |ui| self.outreach.ui(ui, &self.db)).inner
@@ -934,7 +980,7 @@ impl ShellApp {
             }
             PageKey::SyncHealth => {
                 design::host_standard_page(ui, |ui| {
-                    self.sync_health.ui(ui, &self.db, sync.as_ref());
+                    self.sync_health.ui(ui, &self.db, sync);
                     None
                 })
                 .inner
@@ -946,12 +992,8 @@ impl ShellApp {
                 })
                 .inner
             }
-        };
-        if let Some(nav) = nav {
-            self.apply_nav(nav);
+            _ => None,
         }
-
-        self.toasts.ui(ui.ctx());
     }
 }
 
@@ -1006,47 +1048,20 @@ impl ShellApp {
 
 #[cfg(feature = "ui-screenshot")]
 fn seed_fixture_for_screenshots(conn: &mut rusqlite::Connection) -> spp_core::error::Result<()> {
-    use spp_core::error::Result;
-    let seed_conv = |conn: &rusqlite::Connection,
-                     id: i64,
-                     remote: i64,
-                     subject: &str,
-                     status: &str,
-                     channel: &str,
-                     mailbox: i64,
-                     assignee: i64,
-                     customer: i64,
-                     days_ago: i64|
-     -> Result<()> {
-        conn.execute(
-            "INSERT INTO conversations (id, remote_id, number, subject, preview, status, type,
-                 mailbox_local_id, assignee_local_id, customer_local_id, priority,
-                 created_at, updated_at, closed_at, first_customer_message_at, local_created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
-                 CASE WHEN ?9 = 0 THEN NULL ELSE ?9 END,
-                 ?10, 'none',
-                 strftime('%Y-%m-%dT%H:%M:%fZ','now', printf('-%d day', ?11)),
-                 strftime('%Y-%m-%dT%H:%M:%fZ','now', printf('-%d day', ?11)),
-                 CASE WHEN ?6 = 'closed'
-                      THEN strftime('%Y-%m-%dT%H:%M:%fZ','now', printf('-%d day', ?11)) ELSE NULL END,
-                 strftime('%Y-%m-%dT%H:%M:%fZ','now', printf('-%d day', ?11)),
-                 strftime('%Y-%m-%dT%H:%M:%fZ','now', printf('-%d day', ?11)))",
-            rusqlite::params![
-                id,
-                remote,
-                500 + id,
-                subject,
-                format!("{subject} preview"),
-                status,
-                channel,
-                mailbox,
-                assignee,
-                customer,
-                days_ago,
-            ],
-        )?;
-        Ok(())
-    };
+    seed_fixture_reference(conn)?;
+    seed_fixture_conversations(conn)?;
+    seed_fixture_threads(conn)?;
+    seed_fixture_docs(conn)?;
+    seed_fixture_notifications(conn)?;
+    spp_core::log_failure(
+        spp_core::search::rebuild_indexes(conn),
+        "rebuild the search indexes",
+    );
+    Ok(())
+}
+
+#[cfg(feature = "ui-screenshot")]
+fn seed_fixture_reference(conn: &mut rusqlite::Connection) -> spp_core::error::Result<()> {
     conn.execute(
         "INSERT INTO users (id, remote_id, first_name, last_name, email, mention)
          VALUES (5, 505, 'Ada', 'Lovelace', 'ada@example.com', 'ada'),
@@ -1071,7 +1086,55 @@ fn seed_fixture_for_screenshots(conn: &mut rusqlite::Connection) -> spp_core::er
                 (10, 'adac@example.com', 'work')",
         [],
     )?;
-    seed_conv(
+    Ok(())
+}
+
+#[cfg(feature = "ui-screenshot")]
+fn seed_fixture_conv(
+    conn: &rusqlite::Connection,
+    id: i64,
+    remote: i64,
+    subject: &str,
+    status: &str,
+    channel: &str,
+    mailbox: i64,
+    assignee: i64,
+    customer: i64,
+    days_ago: i64,
+) -> spp_core::error::Result<()> {
+    conn.execute(
+        "INSERT INTO conversations (id, remote_id, number, subject, preview, status, type,
+             mailbox_local_id, assignee_local_id, customer_local_id, priority,
+             created_at, updated_at, closed_at, first_customer_message_at, local_created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
+             CASE WHEN ?9 = 0 THEN NULL ELSE ?9 END,
+             ?10, 'none',
+             strftime('%Y-%m-%dT%H:%M:%fZ','now', printf('-%d day', ?11)),
+             strftime('%Y-%m-%dT%H:%M:%fZ','now', printf('-%d day', ?11)),
+             CASE WHEN ?6 = 'closed'
+                  THEN strftime('%Y-%m-%dT%H:%M:%fZ','now', printf('-%d day', ?11)) ELSE NULL END,
+             strftime('%Y-%m-%dT%H:%M:%fZ','now', printf('-%d day', ?11)),
+             strftime('%Y-%m-%dT%H:%M:%fZ','now', printf('-%d day', ?11)))",
+        rusqlite::params![
+            id,
+            remote,
+            500 + id,
+            subject,
+            format!("{subject} preview"),
+            status,
+            channel,
+            mailbox,
+            assignee,
+            customer,
+            days_ago,
+        ],
+    )?;
+    Ok(())
+}
+
+#[cfg(feature = "ui-screenshot")]
+fn seed_fixture_conversations(conn: &mut rusqlite::Connection) -> spp_core::error::Result<()> {
+    seed_fixture_conv(
         conn,
         1,
         1001,
@@ -1083,7 +1146,7 @@ fn seed_fixture_for_screenshots(conn: &mut rusqlite::Connection) -> spp_core::er
         9,
         0,
     )?;
-    seed_conv(
+    seed_fixture_conv(
         conn,
         2,
         1002,
@@ -1095,7 +1158,7 @@ fn seed_fixture_for_screenshots(conn: &mut rusqlite::Connection) -> spp_core::er
         10,
         0,
     )?;
-    seed_conv(
+    seed_fixture_conv(
         conn,
         3,
         1003,
@@ -1107,7 +1170,7 @@ fn seed_fixture_for_screenshots(conn: &mut rusqlite::Connection) -> spp_core::er
         9,
         1,
     )?;
-    seed_conv(
+    seed_fixture_conv(
         conn,
         4,
         1004,
@@ -1119,7 +1182,7 @@ fn seed_fixture_for_screenshots(conn: &mut rusqlite::Connection) -> spp_core::er
         10,
         2,
     )?;
-    seed_conv(
+    seed_fixture_conv(
         conn,
         5,
         1005,
@@ -1131,6 +1194,11 @@ fn seed_fixture_for_screenshots(conn: &mut rusqlite::Connection) -> spp_core::er
         9,
         3,
     )?;
+    Ok(())
+}
+
+#[cfg(feature = "ui-screenshot")]
+fn seed_fixture_threads(conn: &mut rusqlite::Connection) -> spp_core::error::Result<()> {
     conn.execute(
         "INSERT INTO conversation_threads (conversation_id, type, body_text, from_type, state,
              created_by_customer_id, created_at)
@@ -1156,6 +1224,11 @@ fn seed_fixture_for_screenshots(conn: &mut rusqlite::Connection) -> spp_core::er
         "INSERT INTO conversation_tags (conversation_id, tag_id) VALUES (1, 1), (2, 2)",
         [],
     )?;
+    Ok(())
+}
+
+#[cfg(feature = "ui-screenshot")]
+fn seed_fixture_docs(conn: &mut rusqlite::Connection) -> spp_core::error::Result<()> {
     conn.execute(
         "INSERT OR IGNORE INTO docs_collections (id, remote_id, name, slug)
          VALUES (1, 1, 'Guides', 'guides')",
@@ -1172,6 +1245,11 @@ fn seed_fixture_for_screenshots(conn: &mut rusqlite::Connection) -> spp_core::er
                  strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
         [],
     )?;
+    Ok(())
+}
+
+#[cfg(feature = "ui-screenshot")]
+fn seed_fixture_notifications(conn: &mut rusqlite::Connection) -> spp_core::error::Result<()> {
     spp_core::log_failure(
         spp_core::notifications::record_notification(
             conn,
@@ -1229,10 +1307,6 @@ fn seed_fixture_for_screenshots(conn: &mut rusqlite::Connection) -> spp_core::er
             },
         ),
         "record the notification",
-    );
-    spp_core::log_failure(
-        spp_core::search::rebuild_indexes(conn),
-        "rebuild the search indexes",
     );
     Ok(())
 }

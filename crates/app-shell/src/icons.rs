@@ -181,6 +181,50 @@ impl Paint<'_> {
 
     fn draw(&self, icon: Icon) {
         match icon {
+            Icon::Dashboard
+            | Icon::Inbox
+            | Icon::Activity
+            | Icon::Users
+            | Icon::BarChart
+            | Icon::Target => self.draw_workspace_icons(icon),
+            Icon::Building | Icon::BookOpen | Icon::Boxes | Icon::Zap => {
+                self.draw_catalog_icons(icon)
+            }
+            Icon::Sparkles | Icon::Megaphone | Icon::Bell | Icon::Search | Icon::ShareGraph => {
+                self.draw_engagement_icons(icon)
+            }
+            Icon::Plug
+            | Icon::HeartPulse
+            | Icon::Sliders
+            | Icon::Compass
+            | Icon::Terminal
+            | Icon::Sun
+            | Icon::Moon => self.draw_system_icons(icon),
+            Icon::Check
+            | Icon::X
+            | Icon::ChevronDown
+            | Icon::ChevronRight
+            | Icon::Plus
+            | Icon::Send
+            | Icon::Refresh
+            | Icon::Filter
+            | Icon::Clock
+            | Icon::Mail
+            | Icon::Star => self.draw_action_icons(icon),
+            Icon::ExternalLink
+            | Icon::AlertCircle
+            | Icon::Info
+            | Icon::Pencil
+            | Icon::Trash
+            | Icon::Tag
+            | Icon::Eye
+            | Icon::Download
+            | Icon::AlertTriangle => self.draw_utility_icons(icon),
+        }
+    }
+
+    fn draw_workspace_icons(&self, icon: Icon) {
+        match icon {
             Icon::Dashboard => {
                 self.rect(3.0, 3.0, 7.5, 9.5, 1.5);
                 self.rect(14.5, 3.0, 6.5, 6.5, 1.5);
@@ -226,6 +270,22 @@ impl Paint<'_> {
                 b.push([13.5, 20.5]);
                 self.line(&b);
             }
+            Icon::BarChart => {
+                self.line(&[[6.0, 20.0], [6.0, 12.0]]);
+                self.line(&[[12.0, 20.0], [12.0, 4.5]]);
+                self.line(&[[18.0, 20.0], [18.0, 9.5]]);
+            }
+            Icon::Target => {
+                self.circle([12.0, 12.0], 8.5);
+                self.circle([12.0, 12.0], 4.8);
+                self.dot([12.0, 12.0], 1.3);
+            }
+            _ => {}
+        }
+    }
+
+    fn draw_catalog_icons(&self, icon: Icon) {
+        match icon {
             Icon::Building => {
                 let mut t = vec![[4.5, 21.0], [4.5, 4.0]];
                 t.extend(self.quad([4.5, 3.0], [5.0, 3.0], [5.5, 3.0]));
@@ -265,21 +325,6 @@ impl Paint<'_> {
                 r.extend(self.quad([18.0, 19.0], [14.0, 17.5], [12.0, 20.0]));
                 self.line(&r);
             }
-            Icon::BarChart => {
-                self.line(&[[6.0, 20.0], [6.0, 12.0]]);
-                self.line(&[[12.0, 20.0], [12.0, 4.5]]);
-                self.line(&[[18.0, 20.0], [18.0, 9.5]]);
-            }
-            Icon::Target => {
-                self.circle([12.0, 12.0], 8.5);
-                self.circle([12.0, 12.0], 4.8);
-                self.dot([12.0, 12.0], 1.3);
-            }
-            Icon::AlertTriangle => {
-                self.poly(&[[12.0, 3.5], [21.0, 19.0], [3.0, 19.0]], false);
-                self.line(&[[12.0, 9.0], [12.0, 14.0]]);
-                self.dot([12.0, 17.0], 0.7);
-            }
             Icon::Boxes => {
                 self.rect(3.0, 3.0, 7.5, 7.5, 1.5);
                 self.rect(13.5, 3.0, 7.5, 7.5, 1.5);
@@ -298,6 +343,12 @@ impl Paint<'_> {
                     false,
                 );
             }
+            _ => {}
+        }
+    }
+
+    fn draw_engagement_icons(&self, icon: Icon) {
+        match icon {
             Icon::Sparkles => {
                 self.poly(
                     &[
@@ -359,6 +410,12 @@ impl Paint<'_> {
                 self.line(&[[8.8, 10.8], [15.2, 6.4]]);
                 self.line(&[[8.8, 13.2], [15.2, 17.6]]);
             }
+            _ => {}
+        }
+    }
+
+    fn draw_system_icons(&self, icon: Icon) {
+        match icon {
             Icon::Plug => {
                 self.line(&[[9.5, 2.5], [9.5, 7.5]]);
                 self.line(&[[14.5, 2.5], [14.5, 7.5]]);
@@ -432,6 +489,12 @@ impl Paint<'_> {
                 path.extend(self.quad([14.5, 3.5], [20.5, 13.5], [20.5, 13.5]));
                 self.line(&path);
             }
+            _ => {}
+        }
+    }
+
+    fn draw_action_icons(&self, icon: Icon) {
+        match icon {
             Icon::Check => {
                 self.line(&[[5.0, 13.0], [9.8, 17.5], [19.0, 6.5]]);
             }
@@ -493,6 +556,28 @@ impl Paint<'_> {
             Icon::Mail => {
                 self.rect(3.0, 5.0, 18.0, 14.0, 2.0);
                 self.line(&[[3.6, 7.0], [12.0, 13.0], [20.4, 7.0]]);
+            }
+            Icon::Star => {
+                let mut star = Vec::new();
+                let (cx, cy) = (12.0f32, 12.0f32);
+                for i in 0..10u16 {
+                    let a =
+                        -90.0f32.to_radians() + f32::from(i) * std::f32::consts::FRAC_PI_2 / 2.5;
+                    let r = if i % 2 == 0 { 9.0 } else { 3.8 };
+                    star.push([cx + a.cos() * r, cy + a.sin() * r]);
+                }
+                self.poly(&star, false);
+            }
+            _ => {}
+        }
+    }
+
+    fn draw_utility_icons(&self, icon: Icon) {
+        match icon {
+            Icon::AlertTriangle => {
+                self.poly(&[[12.0, 3.5], [21.0, 19.0], [3.0, 19.0]], false);
+                self.line(&[[12.0, 9.0], [12.0, 14.0]]);
+                self.dot([12.0, 17.0], 0.7);
             }
             Icon::ExternalLink => {
                 self.line(&[
@@ -562,17 +647,7 @@ impl Paint<'_> {
                 self.line(&[[7.5, 11.0], [12.0, 15.5], [16.5, 11.0]]);
                 self.line(&[[4.5, 19.5], [19.5, 19.5]]);
             }
-            Icon::Star => {
-                let mut star = Vec::new();
-                let (cx, cy) = (12.0f32, 12.0f32);
-                for i in 0..10u16 {
-                    let a =
-                        -90.0f32.to_radians() + f32::from(i) * std::f32::consts::FRAC_PI_2 / 2.5;
-                    let r = if i % 2 == 0 { 9.0 } else { 3.8 };
-                    star.push([cx + a.cos() * r, cy + a.sin() * r]);
-                }
-                self.poly(&star, false);
-            }
+            _ => {}
         }
     }
 }

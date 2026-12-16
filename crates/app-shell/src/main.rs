@@ -19,20 +19,7 @@ fn main() {
     };
     let _lock = lock;
 
-    let db_path = data_dir.join(spp_core::config::DB_FILE_NAME);
-    let db = match spp_shell::open_db(&db_path) {
-        Ok(db) => db,
-        Err(e) => {
-            tracing::error!(error = %e, path = %db_path.display(), "failed to open SQLite DB");
-            spp_shell::fatal::fatal(&data_dir, "failed to open SQLite DB", &e);
-            std::process::exit(1);
-        }
-    };
-    tracing::info!(path = %db_path.display(), "database ready (all migrations applied)");
-    tracing::info!(
-        sandboxed = spp_core::knowledge_store::parse_sandbox_enabled(),
-        "pdf/docx parse sandbox"
-    );
+    let db = open_database(&data_dir);
 
     if let Some(level) = db.with_read(|conn| {
         spp_core::settings::get_string(conn, "log_level")
@@ -45,55 +32,15 @@ fn main() {
     let bus = spp_core::event_bus::EventBus::default();
     let boot = spp_shell::build_boot_services(&db, &bus);
 
-    let vector_index = {
-        let enabled = db
-            .with_read(|conn| {
-                spp_core::settings::get_bool(
-                    conn,
-                    spp_core::settings::VECTOR_INDEX_ENABLED_KEY,
-                    true,
-                )
-            })
-            .unwrap_or(true);
-        std::sync::Arc::new(spp_core::vectorstore_sqlitevec::VectorIndex::new(
-            data_dir.clone(),
-            enabled,
-        ))
-    };
-    let workers = match spp_shell::workers_host::WorkersHost::start(
-        db.clone(),
-        Some(boot.engine.clone()),
-        boot.provider.clone(),
-        bus.clone(),
-        data_dir.clone(),
-        Some(vector_index.clone()),
-    ) {
-        Ok(host) => host,
-        Err(e) => {
-            tracing::error!(error = %e, "failed to start background workers");
-            spp_shell::fatal::fatal(&data_dir, "failed to start background workers", &e);
-            std::process::exit(1);
-        }
-    };
+    let vector_index = build_vector_index(&data_dir, &db);
+    let _workers = start_workers(&db, &boot, &bus, &data_dir, &vector_index);
     tracing::info!(
         "background workers started (job loop, adaptive auto-sync, maintenance, \
          stale-job sweep, notification/customer-event/intelligence sweeps, \
          connector refresh timers)"
     );
-    let _workers = workers;
 
-    let env = spp_core::config::load_env_config();
-    let redirect_uri = env.helpscout.redirect_uri.clone();
-    let configured_port = std::env::var("SPP_LOOPBACK_PORT")
-        .ok()
-        .and_then(|p| p.parse::<u16>().ok().filter(|p| *p > 0))
-        .or_else(|| spp_core::loopback::port_from_redirect_uri(&redirect_uri))
-        .unwrap_or(0);
-    let _loopback = spp_core::loopback::LoopbackListener::start(
-        db.clone(),
-        boot.handle.clone(),
-        configured_port,
-    );
+    let _loopback = start_loopback(&db, &boot);
 
     let options = spp_shell::ShellOptions {
         db,
@@ -123,4 +70,75 @@ fn main() {
         spp_shell::fatal::fatal(&data_dir, "shell failed", &e);
         std::process::exit(1);
     }
+}
+
+fn open_database(data_dir: &std::path::Path) -> spp_core::db::DbHandle {
+    let db_path = data_dir.join(spp_core::config::DB_FILE_NAME);
+    let db = match spp_shell::open_db(&db_path) {
+        Ok(db) => db,
+        Err(e) => {
+            tracing::error!(error = %e, path = %db_path.display(), "failed to open SQLite DB");
+            spp_shell::fatal::fatal(data_dir, "failed to open SQLite DB", &e);
+            std::process::exit(1);
+        }
+    };
+    tracing::info!(path = %db_path.display(), "database ready (all migrations applied)");
+    tracing::info!(
+        sandboxed = spp_core::knowledge_store::parse_sandbox_enabled(),
+        "pdf/docx parse sandbox"
+    );
+    db
+}
+
+fn build_vector_index(
+    data_dir: &std::path::Path,
+    db: &spp_core::db::DbHandle,
+) -> std::sync::Arc<spp_core::vectorstore_sqlitevec::VectorIndex> {
+    let enabled = db
+        .with_read(|conn| {
+            spp_core::settings::get_bool(conn, spp_core::settings::VECTOR_INDEX_ENABLED_KEY, true)
+        })
+        .unwrap_or(true);
+    std::sync::Arc::new(spp_core::vectorstore_sqlitevec::VectorIndex::new(
+        data_dir.to_path_buf(),
+        enabled,
+    ))
+}
+
+fn start_workers(
+    db: &spp_core::db::DbHandle,
+    boot: &spp_shell::BootServices,
+    bus: &spp_core::event_bus::EventBus,
+    data_dir: &std::path::Path,
+    vector_index: &std::sync::Arc<spp_core::vectorstore_sqlitevec::VectorIndex>,
+) -> spp_shell::workers_host::WorkersHost {
+    match spp_shell::workers_host::WorkersHost::start(
+        db.clone(),
+        Some(boot.engine.clone()),
+        boot.provider.clone(),
+        bus.clone(),
+        data_dir.to_path_buf(),
+        Some(vector_index.clone()),
+    ) {
+        Ok(host) => host,
+        Err(e) => {
+            tracing::error!(error = %e, "failed to start background workers");
+            spp_shell::fatal::fatal(data_dir, "failed to start background workers", &e);
+            std::process::exit(1);
+        }
+    }
+}
+
+fn start_loopback(
+    db: &spp_core::db::DbHandle,
+    boot: &spp_shell::BootServices,
+) -> spp_core::loopback::LoopbackListener {
+    let env = spp_core::config::load_env_config();
+    let redirect_uri = env.helpscout.redirect_uri.clone();
+    let configured_port = std::env::var("SPP_LOOPBACK_PORT")
+        .ok()
+        .and_then(|p| p.parse::<u16>().ok().filter(|p| *p > 0))
+        .or_else(|| spp_core::loopback::port_from_redirect_uri(&redirect_uri))
+        .unwrap_or(0);
+    spp_core::loopback::LoopbackListener::start(db.clone(), boot.handle.clone(), configured_port)
 }

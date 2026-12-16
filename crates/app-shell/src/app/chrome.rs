@@ -151,6 +151,15 @@ pub(super) fn nav_row(
         galley,
         fg,
     );
+    nav_row_badge(ui, t, rect, badge);
+    nav_row_focus(ui, t, rect, &response);
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, key.label())
+    });
+    response.clicked()
+}
+
+fn nav_row_badge(ui: &mut egui::Ui, t: &design::Tokens, rect: egui::Rect, badge: Option<u32>) {
     if let Some(count) = badge {
         let text = if count > 99 {
             "99+".to_string()
@@ -189,6 +198,14 @@ pub(super) fn nav_row(
             t.primary_foreground,
         );
     }
+}
+
+fn nav_row_focus(
+    ui: &mut egui::Ui,
+    t: &design::Tokens,
+    rect: egui::Rect,
+    response: &egui::Response,
+) {
     if response.has_focus() {
         ui.painter().rect_stroke(
             rect.expand(2.0),
@@ -202,10 +219,6 @@ pub(super) fn nav_row(
     {
         ui.ctx().set_cursor_icon(cursor);
     }
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, key.label())
-    });
-    response.clicked()
 }
 
 pub(super) fn palette_trigger(ui: &mut egui::Ui) -> egui::Response {

@@ -2,56 +2,6 @@ use super::{Discard, LongFunction};
 
 pub(super) const LONG_FUNCTIONS: &[LongFunction] = &[
     LongFunction {
-        file: "crates/app-shell/src/app/chrome.rs",
-        name: "nav_row",
-        lines: 113,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/app/mod.rs",
-        name: "execute_confirmed",
-        lines: 122,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/app/mod.rs",
-        name: "sidebar_ui",
-        lines: 116,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/app/mod.rs",
-        name: "ui_pass",
-        lines: 157,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/app/mod.rs",
-        name: "seed_fixture_for_screenshots",
-        lines: 231,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/chart.rs",
-        name: "line_chart_axes",
-        lines: 137,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/design/mod.rs",
-        name: "metric_tile",
-        lines: 113,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/design/mod.rs",
-        name: "message_card_with",
-        lines: 110,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/icons.rs",
-        name: "draw",
-        lines: 396,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/main.rs",
-        name: "main",
-        lines: 126,
-    },
-    LongFunction {
         file: "crates/app-shell/src/pages/ai_center/mod.rs",
         name: "copilot_ui",
         lines: 176,
@@ -345,16 +295,6 @@ pub(super) const LONG_FUNCTIONS: &[LongFunction] = &[
         file: "crates/app-shell/src/pages/sync_health.rs",
         name: "ui",
         lines: 267,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/palette.rs",
-        name: "ui",
-        lines: 150,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/palette.rs",
-        name: "palette_hit_row",
-        lines: 117,
     },
     LongFunction {
         file: "crates/core/src/ai_attributes/extraction.rs",

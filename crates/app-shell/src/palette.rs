@@ -249,85 +249,101 @@ impl CommandPalette {
                     }),
             )
             .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    let (id, rect) = ui.allocate_space(egui::vec2(17.0, 17.0));
-                    crate::icons::Icon::Search.paint_at(ui.painter(), rect, icon_muted);
-                    ui.advance_cursor_after_rect(rect);
-                    let _ = id;
-                    let mut query = self.query.clone();
-                    let response = ui.add_sized(
-                        [ui.available_width(), 30.0],
-                        egui::TextEdit::singleline(&mut query)
-                            .hint_text("search tickets, customers, knowledge, issues…"),
-                    );
-                    if self.wants_focus {
-                        response.request_focus();
-                        self.wants_focus = false;
-                    }
-                    if response.changed() {
-                        self.query = query.clone();
-                        query_changed = true;
-                    }
-                    let take =
-                        response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                    self.query_committed = take;
-                    if take && (query_changed || take_hits(&self.hits).is_empty()) {
-                        response.request_focus();
-                    }
-                });
+                query_changed = self.palette_query_row(ui, icon_muted);
                 let take = self.query_committed;
                 ui.add_space(6.0);
-                let hits = take_hits(&self.hits);
-                if hits.is_empty() {
-                    crate::design::empty_state(
-                        ui,
-                        crate::icons::Icon::Search,
-                        if self.query.trim().is_empty() {
-                            "Type to search"
-                        } else {
-                            "No hits"
-                        },
-                        if self.query.trim().is_empty() {
-                            "Search tickets, customers, knowledge, and issues."
-                        } else {
-                            "Nothing matches — try a shorter query."
-                        },
-                    );
-                } else {
-                    egui::ScrollArea::vertical()
-                        .id_salt("palette-hits")
-                        .show_rows(ui, PALETTE_ROW_HEIGHT, hits.len(), |ui, range| {
-                            for (idx, hit) in hits[range.clone()].iter().enumerate() {
-                                let global_idx = range.start + idx;
-                                let selected = self.selected == global_idx;
-                                if palette_hit_row(ui, hit, selected).clicked() {
-                                    nav = href_to_nav(&hit.href);
-                                    self.open = false;
-                                }
-                            }
-                        });
-                    ui.add_space(4.0);
-                    crate::design::hint_text(ui, "↑ ↓ to move · Enter to open · Esc to close");
-                }
-                if take
-                    && !query_changed
-                    && let Some(hit) = hits.get(self.selected)
-                {
-                    nav = href_to_nav(&hit.href);
-                    self.open = false;
-                }
-                if ui.input(|i| i.key_pressed(egui::Key::ArrowDown)) {
-                    self.selected = move_selection(self.selected, hits.len(), 1);
-                }
-                if ui.input(|i| i.key_pressed(egui::Key::ArrowUp)) {
-                    self.selected = move_selection(self.selected, hits.len(), -1);
-                }
+                nav = self.palette_hits_section(ui, take, query_changed);
             });
         if let Some(win) = &win {
             self.last_window_rect = win.response.rect;
         }
         if query_changed {
             self.run_search(db);
+        }
+        nav
+    }
+
+    fn palette_query_row(&mut self, ui: &mut egui::Ui, icon_muted: egui::Color32) -> bool {
+        let mut query_changed = false;
+        ui.horizontal(|ui| {
+            let (id, rect) = ui.allocate_space(egui::vec2(17.0, 17.0));
+            crate::icons::Icon::Search.paint_at(ui.painter(), rect, icon_muted);
+            ui.advance_cursor_after_rect(rect);
+            let _ = id;
+            let mut query = self.query.clone();
+            let response = ui.add_sized(
+                [ui.available_width(), 30.0],
+                egui::TextEdit::singleline(&mut query)
+                    .hint_text("search tickets, customers, knowledge, issues…"),
+            );
+            if self.wants_focus {
+                response.request_focus();
+                self.wants_focus = false;
+            }
+            if response.changed() {
+                self.query = query.clone();
+                query_changed = true;
+            }
+            let take = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            self.query_committed = take;
+            if take && (query_changed || take_hits(&self.hits).is_empty()) {
+                response.request_focus();
+            }
+        });
+        query_changed
+    }
+
+    fn palette_hits_section(
+        &mut self,
+        ui: &mut egui::Ui,
+        take: bool,
+        query_changed: bool,
+    ) -> Option<NavRequest> {
+        let mut nav = None;
+        let hits: Vec<PaletteHit> = take_hits(&self.hits).to_vec();
+        if hits.is_empty() {
+            crate::design::empty_state(
+                ui,
+                crate::icons::Icon::Search,
+                if self.query.trim().is_empty() {
+                    "Type to search"
+                } else {
+                    "No hits"
+                },
+                if self.query.trim().is_empty() {
+                    "Search tickets, customers, knowledge, and issues."
+                } else {
+                    "Nothing matches — try a shorter query."
+                },
+            );
+        } else {
+            egui::ScrollArea::vertical()
+                .id_salt("palette-hits")
+                .show_rows(ui, PALETTE_ROW_HEIGHT, hits.len(), |ui, range| {
+                    for (idx, hit) in hits[range.clone()].iter().enumerate() {
+                        let global_idx = range.start + idx;
+                        let selected = self.selected == global_idx;
+                        if palette_hit_row(ui, hit, selected).clicked() {
+                            nav = href_to_nav(&hit.href);
+                            self.open = false;
+                        }
+                    }
+                });
+            ui.add_space(4.0);
+            crate::design::hint_text(ui, "↑ ↓ to move · Enter to open · Esc to close");
+        }
+        if take
+            && !query_changed
+            && let Some(hit) = hits.get(self.selected)
+        {
+            nav = href_to_nav(&hit.href);
+            self.open = false;
+        }
+        if ui.input(|i| i.key_pressed(egui::Key::ArrowDown)) {
+            self.selected = move_selection(self.selected, hits.len(), 1);
+        }
+        if ui.input(|i| i.key_pressed(egui::Key::ArrowUp)) {
+            self.selected = move_selection(self.selected, hits.len(), -1);
         }
         nav
     }
@@ -369,6 +385,38 @@ fn palette_hit_row(ui: &mut egui::Ui, hit: &PaletteHit, selected: bool) -> egui:
         rect.width() - 96.0,
         egui::TextStyle::Button,
     );
+    let badge_rect = palette_hit_badge(ui, t, hit, rect, title_line_center);
+    ui.painter().galley(
+        egui::pos2(
+            badge_rect.max.x + 10.0,
+            title_line_center - title.size().y / 2.0,
+        ),
+        title,
+        if selected {
+            t.selection_foreground
+        } else {
+            t.foreground
+        },
+    );
+    palette_hit_snippet(ui, t, rect, selected, hit);
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(
+            egui::Role::Button,
+            ui.is_enabled(),
+            selected,
+            hit.title.clone(),
+        )
+    });
+    response
+}
+
+fn palette_hit_badge(
+    ui: &mut egui::Ui,
+    t: &crate::design::Tokens,
+    hit: &PaletteHit,
+    rect: egui::Rect,
+    title_line_center: f32,
+) -> egui::Rect {
     let scope_galley = egui::WidgetText::from(
         egui::RichText::new(hit.scope.as_str())
             .size(11.0)
@@ -402,18 +450,16 @@ fn palette_hit_row(ui: &mut egui::Ui, hit: &PaletteHit, selected: bool) -> egui:
         scope_galley,
         t.info_foreground,
     );
-    ui.painter().galley(
-        egui::pos2(
-            badge_rect.max.x + 10.0,
-            title_line_center - title.size().y / 2.0,
-        ),
-        title,
-        if selected {
-            t.selection_foreground
-        } else {
-            t.foreground
-        },
-    );
+    badge_rect
+}
+
+fn palette_hit_snippet(
+    ui: &mut egui::Ui,
+    t: &crate::design::Tokens,
+    rect: egui::Rect,
+    selected: bool,
+    hit: &PaletteHit,
+) {
     if !hit.snippet.is_empty() {
         let snippet_fg = if selected {
             t.selection_foreground
@@ -440,15 +486,6 @@ fn palette_hit_row(ui: &mut egui::Ui, hit: &PaletteHit, selected: bool) -> egui:
             snippet_fg,
         );
     }
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(
-            egui::Role::Button,
-            ui.is_enabled(),
-            selected,
-            hit.title.clone(),
-        )
-    });
-    response
 }
 
 impl Default for CommandPalette {

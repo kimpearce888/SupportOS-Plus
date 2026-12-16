@@ -1183,6 +1183,59 @@ pub fn metric_tile(
 ) -> egui::Response {
     let t = tokens(ui);
     let count_color = band.map(|b| tone_colors_of(t, b).1).unwrap_or(t.foreground);
+    let (count_g, label_g, drill_h) =
+        metric_tile_galleys(ui, t, count_color, count, label, drill_line);
+    let height = 40.0 + drill_h.unwrap_or(0.0);
+    let width = 196.0f32.max(count_g.size().x + label_g.size().x + 12.0 + 10.0 + 12.0 + 12.0);
+    let size = egui::vec2(width, height);
+    let (id, rect) = ui.allocate_space(size);
+    let sense = if drillable {
+        egui::Sense::click()
+    } else {
+        egui::Sense::hover()
+    };
+    let resp = ui.interact(rect, id, sense);
+    metric_tile_card(ui, t, rect, band, drillable, resp.hovered());
+    let (cw, ch) = (count_g.size().x, count_g.size().y);
+    let lh = label_g.size().y;
+    let y = rect.center().y - drill_h.map(|h| h / 2.0).unwrap_or(0.0);
+    ui.painter().galley(
+        egui::pos2(rect.min.x + 12.0, y - ch / 2.0),
+        count_g,
+        count_color,
+    );
+    ui.painter().galley(
+        egui::pos2(rect.min.x + 12.0 + cw + 10.0, y - lh / 2.0),
+        label_g,
+        t.foreground,
+    );
+    if let Some((line, line_h)) = drill_line.zip(drill_h) {
+        metric_tile_drill_line(ui, t, rect, line, line_h);
+    }
+    let resp = if drillable {
+        resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+    } else {
+        resp
+    };
+    resp.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{count} {label}"))
+    });
+    ui.advance_cursor_after_rect(rect);
+    resp
+}
+
+fn metric_tile_galleys(
+    ui: &mut egui::Ui,
+    t: &Tokens,
+    count_color: egui::Color32,
+    count: &str,
+    label: &str,
+    drill_line: Option<&str>,
+) -> (
+    std::sync::Arc<egui::Galley>,
+    std::sync::Arc<egui::Galley>,
+    Option<f32>,
+) {
     let count_g = egui::WidgetText::from(
         egui::RichText::new(count)
             .size(scale::text::STAT)
@@ -1217,19 +1270,20 @@ pub fn metric_tile(
             .size()
             .y
     });
-    let height = 40.0 + drill_h.unwrap_or(0.0);
-    let width = 196.0f32.max(count_g.size().x + label_g.size().x + 12.0 + 10.0 + 12.0 + 12.0);
-    let size = egui::vec2(width, height);
-    let (id, rect) = ui.allocate_space(size);
-    let sense = if drillable {
-        egui::Sense::click()
-    } else {
-        egui::Sense::hover()
-    };
-    let resp = ui.interact(rect, id, sense);
+    (count_g, label_g, drill_h)
+}
+
+fn metric_tile_card(
+    ui: &mut egui::Ui,
+    t: &Tokens,
+    rect: egui::Rect,
+    band: Option<BadgeTone>,
+    drillable: bool,
+    hovered: bool,
+) {
     ui.painter()
         .rect_filled(rect, egui::CornerRadius::same(10), t.card);
-    let edge = if drillable && resp.hovered() {
+    let edge = if drillable && hovered {
         t.border_strong
     } else {
         t.border
@@ -1247,44 +1301,28 @@ pub fn metric_tile(
             tone_solid(t, b),
         );
     }
-    let (cw, ch) = (count_g.size().x, count_g.size().y);
-    let lh = label_g.size().y;
-    let y = rect.center().y - drill_h.map(|h| h / 2.0).unwrap_or(0.0);
+}
+
+fn metric_tile_drill_line(
+    ui: &mut egui::Ui,
+    t: &Tokens,
+    rect: egui::Rect,
+    line: &str,
+    line_h: f32,
+) {
+    let line_g =
+        egui::WidgetText::from(egui::RichText::new(line).small().color(t.muted_foreground))
+            .into_galley(
+                ui,
+                Some(egui::TextWrapMode::Extend),
+                f32::INFINITY,
+                egui::TextStyle::Small,
+            );
     ui.painter().galley(
-        egui::pos2(rect.min.x + 12.0, y - ch / 2.0),
-        count_g,
-        count_color,
+        egui::pos2(rect.min.x + 12.0, rect.max.y - line_h - 6.0),
+        line_g,
+        t.muted_foreground,
     );
-    ui.painter().galley(
-        egui::pos2(rect.min.x + 12.0 + cw + 10.0, y - lh / 2.0),
-        label_g,
-        t.foreground,
-    );
-    if let Some((line, line_h)) = drill_line.zip(drill_h) {
-        let line_g =
-            egui::WidgetText::from(egui::RichText::new(line).small().color(t.muted_foreground))
-                .into_galley(
-                    ui,
-                    Some(egui::TextWrapMode::Extend),
-                    f32::INFINITY,
-                    egui::TextStyle::Small,
-                );
-        ui.painter().galley(
-            egui::pos2(rect.min.x + 12.0, rect.max.y - line_h - 6.0),
-            line_g,
-            t.muted_foreground,
-        );
-    }
-    let resp = if drillable {
-        resp.on_hover_cursor(egui::CursorIcon::PointingHand)
-    } else {
-        resp
-    };
-    resp.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{count} {label}"))
-    });
-    ui.advance_cursor_after_rect(rect);
-    resp
 }
 
 pub(crate) fn bar_row(ui: &mut egui::Ui, label: &str, value: i64, max: i64, slim: bool) {
@@ -1713,20 +1751,7 @@ pub fn message_card_with<B, A, R>(
     A: FnOnce(&mut egui::Ui) -> R,
 {
     let t = tokens(ui);
-    let (bg, border, accent) = match role {
-        MessageRole::Customer => (
-            t.card,
-            if ui.visuals().dark_mode {
-                Some(t.border)
-            } else {
-                None
-            },
-            None,
-        ),
-        MessageRole::Agent => (t.agent_surface, Some(t.agent_border), None),
-        MessageRole::Note => (t.warning_soft, None, Some(t.warning)),
-        MessageRole::Ai => (t.ai_soft, None, Some(t.ai)),
-    };
+    let (bg, border, accent) = message_card_shell(ui, t, role);
     let frame = egui::Frame::new()
         .fill(bg)
         .stroke(border.map_or(egui::Stroke::NONE, |c| egui::Stroke::new(1.0, c)))
@@ -1740,53 +1765,7 @@ pub fn message_card_with<B, A, R>(
     let resp = frame
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                let (av_bg, av_fg) = match role {
-                    MessageRole::Customer => (t.muted, t.muted_foreground),
-                    MessageRole::Agent => (t.primary, t.primary_foreground),
-                    MessageRole::Note => (t.card, t.warning_foreground),
-                    MessageRole::Ai => (t.ai, t.on_ai),
-                };
-                let (rect, _id) =
-                    ui.allocate_exact_size(egui::vec2(24.0, 24.0), egui::Sense::hover());
-                ui.painter().circle_filled(rect.center(), 12.0, av_bg);
-                let initials: String = name
-                    .split_whitespace()
-                    .filter_map(|w| w.chars().next())
-                    .take(2)
-                    .collect();
-                ui.painter().text(
-                    rect.center(),
-                    egui::Align2::CENTER_CENTER,
-                    initials.to_uppercase(),
-                    egui::FontId::proportional(9.5),
-                    av_fg,
-                );
-                ui.label(egui::RichText::new(name).size(scale::text::BODY).strong());
-                let role_label = role_label.unwrap_or(match role {
-                    MessageRole::Customer => "Customer",
-                    MessageRole::Agent => "Agent",
-                    MessageRole::Note => "Internal note",
-                    MessageRole::Ai => "AI",
-                });
-                let role_color = match role {
-                    MessageRole::Ai => t.ai_foreground,
-                    MessageRole::Note => t.warning_foreground,
-                    _ => t.muted_foreground,
-                };
-                ui.label(
-                    egui::RichText::new(role_label)
-                        .size(scale::text::META)
-                        .color(role_color),
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(
-                        egui::RichText::new(time)
-                            .size(scale::text::META)
-                            .color(t.muted_foreground),
-                    );
-                });
-            });
+            message_card_header(ui, t, role, name, role_label, time);
             ui.add_space(scale::space::SP2);
             body(ui);
             ui.add_space(scale::space::SP2);
@@ -1794,21 +1773,101 @@ pub fn message_card_with<B, A, R>(
         })
         .response;
     if let Some(accent) = accent {
-        let r = resp.rect;
-        ui.painter().rect_filled(
-            egui::Rect::from_min_max(
-                egui::pos2(r.min.x, r.min.y),
-                egui::pos2(r.min.x + 3.0, r.max.y),
-            ),
-            egui::CornerRadius {
-                nw: scale::radius::CARD,
-                sw: scale::radius::CARD,
-                ne: 0,
-                se: 0,
-            },
-            accent,
-        );
+        message_card_accent(ui, resp.rect, accent);
     }
+}
+
+fn message_card_shell(
+    ui: &egui::Ui,
+    t: &Tokens,
+    role: MessageRole,
+) -> (egui::Color32, Option<egui::Color32>, Option<egui::Color32>) {
+    match role {
+        MessageRole::Customer => (
+            t.card,
+            if ui.visuals().dark_mode {
+                Some(t.border)
+            } else {
+                None
+            },
+            None,
+        ),
+        MessageRole::Agent => (t.agent_surface, Some(t.agent_border), None),
+        MessageRole::Note => (t.warning_soft, None, Some(t.warning)),
+        MessageRole::Ai => (t.ai_soft, None, Some(t.ai)),
+    }
+}
+
+fn message_card_header(
+    ui: &mut egui::Ui,
+    t: &Tokens,
+    role: MessageRole,
+    name: &str,
+    role_label: Option<&str>,
+    time: &str,
+) {
+    ui.horizontal(|ui| {
+        let (av_bg, av_fg) = match role {
+            MessageRole::Customer => (t.muted, t.muted_foreground),
+            MessageRole::Agent => (t.primary, t.primary_foreground),
+            MessageRole::Note => (t.card, t.warning_foreground),
+            MessageRole::Ai => (t.ai, t.on_ai),
+        };
+        let (rect, _id) = ui.allocate_exact_size(egui::vec2(24.0, 24.0), egui::Sense::hover());
+        ui.painter().circle_filled(rect.center(), 12.0, av_bg);
+        let initials: String = name
+            .split_whitespace()
+            .filter_map(|w| w.chars().next())
+            .take(2)
+            .collect();
+        ui.painter().text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            initials.to_uppercase(),
+            egui::FontId::proportional(9.5),
+            av_fg,
+        );
+        ui.label(egui::RichText::new(name).size(scale::text::BODY).strong());
+        let role_label = role_label.unwrap_or(match role {
+            MessageRole::Customer => "Customer",
+            MessageRole::Agent => "Agent",
+            MessageRole::Note => "Internal note",
+            MessageRole::Ai => "AI",
+        });
+        let role_color = match role {
+            MessageRole::Ai => t.ai_foreground,
+            MessageRole::Note => t.warning_foreground,
+            _ => t.muted_foreground,
+        };
+        ui.label(
+            egui::RichText::new(role_label)
+                .size(scale::text::META)
+                .color(role_color),
+        );
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.label(
+                egui::RichText::new(time)
+                    .size(scale::text::META)
+                    .color(t.muted_foreground),
+            );
+        });
+    });
+}
+
+fn message_card_accent(ui: &mut egui::Ui, r: egui::Rect, accent: egui::Color32) {
+    ui.painter().rect_filled(
+        egui::Rect::from_min_max(
+            egui::pos2(r.min.x, r.min.y),
+            egui::pos2(r.min.x + 3.0, r.max.y),
+        ),
+        egui::CornerRadius {
+            nw: scale::radius::CARD,
+            sw: scale::radius::CARD,
+            ne: 0,
+            se: 0,
+        },
+        accent,
+    );
 }
 
 pub fn day_divider(ui: &mut egui::Ui, label: &str) {
