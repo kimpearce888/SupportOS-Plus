@@ -119,7 +119,7 @@ pub(super) const LONG_FUNCTIONS: &[LongFunction] = &[
     LongFunction {
         file: "crates/core/src/helpscout_real/http.rs",
         name: "request_inner",
-        lines: 164,
+        lines: 162,
     },
     LongFunction {
         file: "crates/core/src/helpscout_real/mod.rs",
@@ -319,7 +319,7 @@ pub(super) const LONG_FUNCTIONS: &[LongFunction] = &[
     LongFunction {
         file: "crates/core/src/workers/execute/ai.rs",
         name: "run_ai_job",
-        lines: 211,
+        lines: 208,
     },
     LongFunction {
         file: "crates/core/src/workers/execute/ai.rs",
@@ -329,7 +329,7 @@ pub(super) const LONG_FUNCTIONS: &[LongFunction] = &[
     LongFunction {
         file: "crates/core/src/workers/execute/mod.rs",
         name: "execute_job",
-        lines: 409,
+        lines: 399,
     },
     LongFunction {
         file: "crates/core/src/workers/execute/mod.rs",
@@ -364,7 +364,7 @@ pub(super) const LONG_FUNCTIONS: &[LongFunction] = &[
     LongFunction {
         file: "crates/core/src/workers/mod.rs",
         name: "start",
-        lines: 235,
+        lines: 215,
     },
     LongFunction {
         file: "crates/core/src/workers/mod.rs",
@@ -563,11 +563,6 @@ pub(super) const DISCARDS: &[Discard] = &[
         file: "crates/core/src/loopback.rs",
         text: "let _ = thread.join();",
         why: "thread join after the worker stored its own result",
-    },
-    Discard {
-        file: "crates/core/src/loopback.rs",
-        text: "let _ = stream.set_read_timeout(Some(READ_TIMEOUT));",
-        why: "loopback client socket: a vanished peer is not an error",
     },
     Discard {
         file: "crates/core/src/loopback.rs",

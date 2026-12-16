@@ -70,7 +70,7 @@ pub enum BootMode {
 #[must_use]
 pub fn build_boot_services(db: &DbHandle, bus: &EventBus) -> BootServices {
     let credentials = db.with_read(|conn| spp_core::helpscout_real::HsCredentials::resolve(conn).0);
-    let mode = if credentials.is_configured() {
+    let mut mode = if credentials.is_configured() {
         BootMode::Real
     } else {
         BootMode::Empty
@@ -82,11 +82,31 @@ pub fn build_boot_services(db: &DbHandle, bus: &EventBus) -> BootServices {
     });
     let handle = match mode {
         BootMode::Real => {
-            let real = Arc::new(spp_core::helpscout_real::RealHelpScoutProvider::new(
-                db.clone(),
-                credentials,
-            ));
-            Arc::new(ProviderHandle::new_real(real))
+            match spp_core::helpscout_real::RealHelpScoutProvider::new(db.clone(), credentials) {
+                Ok(real) => Arc::new(ProviderHandle::new_real(Arc::new(real))),
+                Err(error) => {
+                    tracing::error!(
+                        error = %error,
+                        operation = "boot",
+                        "the Help Scout API endpoint is misconfigured; starting without a Help Scout connection"
+                    );
+                    db.with_write(|conn| {
+                        spp_core::log_failure(
+                            spp_core::audit::log_event(
+                                conn,
+                                "error",
+                                "connect",
+                                &format!("Help Scout is not connected: {error}"),
+                                None,
+                                None,
+                            ),
+                            "write the audit event",
+                        );
+                    });
+                    mode = BootMode::Empty;
+                    Arc::new(ProviderHandle::new_empty())
+                }
+            }
         }
         BootMode::Empty => Arc::new(ProviderHandle::new_empty()),
     };

@@ -213,55 +213,79 @@ pub(crate) fn park_job(conn: &Connection, id: i64) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn recover_stale_jobs(conn: &Connection) -> Result<usize> {
-    let rows = conn.execute(
-        "UPDATE jobs SET status = 'queued', error = 'Recovered after restart'
-          WHERE status = 'running' AND started_at < datetime('now', '-30 minutes')",
-        [],
-    )?;
-    Ok(rows)
+const INTERRUPT_UNSAFE_KINDS: &[&str] = &["create_ai_note", "run_workflow"];
+
+pub(crate) const INTERRUPTED_REQUEUE_NOTE: &str =
+    "Interrupted: background work was stopped while this job ran - requeued";
+
+pub(crate) const INTERRUPTED_FAILURE_NOTE: &str = "Interrupted: background work was stopped \
+     while this job was sending to Help Scout, so it was NOT run again automatically (a \
+     second run could repeat what it sent). Check the conversation on the platform, then \
+     run it again only if nothing arrived.";
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct InterruptedJobs {
+    pub requeued: usize,
+    pub failed: usize,
 }
 
-pub(crate) fn requeue_stale_running_jobs(
+pub(crate) fn close_interrupted_jobs(
     conn: &Connection,
-    threshold_minutes: i64,
-    executing: &std::collections::HashSet<i64>,
-    boot_unix: i64,
-) -> Result<usize> {
-    let stale: Vec<i64> = {
-        let mut stmt = conn.prepare(
-            "SELECT id FROM jobs
-              WHERE status = 'running'
-                AND started_at < datetime('now', ?1)",
-        )?;
-        let rows = stmt.query_map(params![format!("-{threshold_minutes} minutes")], |r| {
-            r.get::<_, i64>(0)
-        })?;
-        rows.filter_map(|r| r.ok())
-            .filter(|id| !executing.contains(id))
-            .collect()
-    };
-    let mut requeued = 0usize;
-    for id in stale {
-        let started_unix: i64 = conn
+    interrupted: &[i64],
+) -> Result<InterruptedJobs> {
+    let mut summary = InterruptedJobs::default();
+    for id in interrupted {
+        let kind: Option<String> = conn
             .query_row(
-                "SELECT CAST(strftime('%s', started_at) AS INTEGER) FROM jobs WHERE id = ?1",
+                "SELECT type FROM jobs WHERE id = ?1 AND status = 'running'",
                 params![id],
                 |r| r.get(0),
             )
-            .unwrap_or(i64::MAX);
-        if started_unix >= boot_unix {
-            continue;
+            .ok();
+        let Some(kind) = kind else { continue };
+        if INTERRUPT_UNSAFE_KINDS.contains(&kind.as_str()) {
+            conn.execute(
+                "UPDATE jobs
+                    SET status = 'failed', completed_at = datetime('now'),
+                        locked_by = NULL, locked_at = NULL, error = ?2
+                  WHERE id = ?1",
+                params![id, INTERRUPTED_FAILURE_NOTE],
+            )?;
+            summary.failed += 1;
+        } else {
+            conn.execute(
+                "UPDATE jobs
+                    SET status = 'queued', attempt = MAX(attempt - 1, 0),
+                        locked_by = NULL, locked_at = NULL, run_at = NULL,
+                        started_at = NULL, error = ?2
+                  WHERE id = ?1",
+                params![id, INTERRUPTED_REQUEUE_NOTE],
+            )?;
+            summary.requeued += 1;
         }
-        let n = conn.execute(
-            "UPDATE jobs SET status = 'queued',
-                 error = 'Re-queued by maintenance sweep: orphaned by a previous process'
-              WHERE id = ?1 AND status = 'running'",
-            params![id],
-        )?;
-        requeued += n;
     }
-    Ok(requeued)
+    Ok(summary)
+}
+
+pub(crate) fn interrupted_job_ids(
+    conn: &Connection,
+    older_than_minutes: Option<i64>,
+    executing: &std::collections::HashSet<i64>,
+) -> Result<Vec<i64>> {
+    let sql = match older_than_minutes {
+        Some(minutes) => format!(
+            "SELECT id FROM jobs
+              WHERE status = 'running' AND started_at < datetime('now', '-{minutes} minutes')
+              ORDER BY id"
+        ),
+        None => "SELECT id FROM jobs WHERE status = 'running' ORDER BY id".to_string(),
+    };
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([], |r| r.get::<_, i64>(0))?;
+    Ok(rows
+        .filter_map(|row| row.ok())
+        .filter(|id| !executing.contains(id))
+        .collect())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -442,5 +466,128 @@ mod batch20_audit24_tests {
             )
             .expect("row");
         assert_eq!(result, Some("translated text".to_string()));
+    }
+}
+
+#[cfg(test)]
+mod interrupted_job_tests {
+    use super::*;
+
+    fn running_job(conn: &mut Connection, kind: &str) -> i64 {
+        let id = enqueue(conn, kind, "{}").expect("enqueue");
+        claim_next(conn, None).expect("claim").expect("one job");
+        id
+    }
+
+    fn state(conn: &Connection, id: i64) -> (String, i64, Option<String>) {
+        conn.query_row(
+            "SELECT status, attempt, run_at FROM jobs WHERE id = ?1",
+            params![id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .expect("job row")
+    }
+
+    #[test]
+    fn interrupted_sync_job_goes_back_in_the_queue_without_spending_an_attempt() {
+        let mut conn = Connection::open_in_memory().expect("db");
+        ensure_jobs_table(&conn).expect("ensure");
+        let id = running_job(&mut conn, "sync_conversation");
+        conn.execute(
+            "UPDATE jobs SET run_at = datetime('now', '+300 seconds') WHERE id = ?1",
+            params![id],
+        )
+        .expect("backoff gate");
+
+        let summary = close_interrupted_jobs(&conn, &[id]).expect("close");
+
+        assert_eq!(
+            summary,
+            InterruptedJobs {
+                requeued: 1,
+                failed: 0
+            }
+        );
+        let (status, attempt, run_at) = state(&conn, id);
+        assert_eq!(status, "queued");
+        assert_eq!(attempt, 0, "the interrupted attempt is not spent");
+        assert!(
+            run_at.is_none(),
+            "an interrupted job must not inherit a failure back-off gate"
+        );
+        let error: String = conn
+            .query_row("SELECT error FROM jobs WHERE id = ?1", params![id], |r| {
+                r.get(0)
+            })
+            .expect("error");
+        assert_eq!(error, INTERRUPTED_REQUEUE_NOTE);
+    }
+
+    #[test]
+    fn interrupted_job_with_an_unverifiable_remote_effect_is_not_run_again() {
+        let mut conn = Connection::open_in_memory().expect("db");
+        ensure_jobs_table(&conn).expect("ensure");
+        for kind in INTERRUPT_UNSAFE_KINDS {
+            let id = running_job(&mut conn, kind);
+
+            let summary = close_interrupted_jobs(&conn, &[id]).expect("close");
+
+            assert_eq!(
+                summary,
+                InterruptedJobs {
+                    requeued: 0,
+                    failed: 1
+                }
+            );
+            let (status, _, _) = state(&conn, id);
+            assert_eq!(status, "failed", "{kind} must never be re-run blind");
+            let error: String = conn
+                .query_row("SELECT error FROM jobs WHERE id = ?1", params![id], |r| {
+                    r.get(0)
+                })
+                .expect("error");
+            assert!(
+                error.contains("NOT run again automatically"),
+                "the user must be told what to do: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_job_that_finished_on_its_own_is_left_alone() {
+        let mut conn = Connection::open_in_memory().expect("db");
+        ensure_jobs_table(&conn).expect("ensure");
+        let id = running_job(&mut conn, "sync_conversation");
+        complete(&conn, id).expect("complete");
+
+        let summary = close_interrupted_jobs(&conn, &[id, id + 99]).expect("close");
+
+        assert_eq!(summary, InterruptedJobs::default());
+        assert_eq!(state(&conn, id).0, "completed");
+    }
+
+    #[test]
+    fn interrupted_job_ids_skip_live_tasks_and_honour_the_age_threshold() {
+        let mut conn = Connection::open_in_memory().expect("db");
+        ensure_jobs_table(&conn).expect("ensure");
+        let fresh = running_job(&mut conn, "sync_conversation");
+        let old = running_job(&mut conn, "sync_tags");
+        conn.execute(
+            "UPDATE jobs SET started_at = datetime('now', '-45 minutes') WHERE id = ?1",
+            params![old],
+        )
+        .expect("age the row");
+        let live: std::collections::HashSet<i64> = [fresh].into_iter().collect();
+
+        assert_eq!(
+            interrupted_job_ids(&conn, None, &Default::default()).expect("ids"),
+            vec![fresh, old],
+            "at start every running row was interrupted by an earlier run"
+        );
+        assert_eq!(
+            interrupted_job_ids(&conn, Some(30), &live).expect("ids"),
+            vec![old],
+            "the sweep only takes rows with no live task behind them"
+        );
     }
 }

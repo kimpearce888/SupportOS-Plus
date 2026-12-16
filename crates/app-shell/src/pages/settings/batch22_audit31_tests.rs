@@ -4,10 +4,13 @@ use crate::testsupport::fixture;
 #[test]
 fn api_concurrency_save_reaches_the_live_provider() {
     let db = fixture(Vec::new());
-    let real = std::sync::Arc::new(spp_core::helpscout_real::RealHelpScoutProvider::new(
-        db.clone(),
-        spp_core::helpscout_real::HsCredentials::default(),
-    ));
+    let real = std::sync::Arc::new(
+        spp_core::helpscout_real::RealHelpScoutProvider::new(
+            db.clone(),
+            spp_core::helpscout_real::HsCredentials::default(),
+        )
+        .expect("provider"),
+    );
     assert_eq!(real.api_concurrency(), 2, "unset: the default");
 
     let mut page = SettingsPage::new();
@@ -32,7 +35,8 @@ fn api_concurrency_save_reaches_the_live_provider() {
     let rebuilt = spp_core::helpscout_real::RealHelpScoutProvider::new(
         db.clone(),
         spp_core::helpscout_real::HsCredentials::default(),
-    );
+    )
+    .expect("provider");
     assert_eq!(
         rebuilt.api_concurrency(),
         6,

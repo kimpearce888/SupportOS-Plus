@@ -60,11 +60,15 @@ pub struct WorkerManager {
     sweeping_customer_events: AtomicBool,
     sweeping_intelligence: AtomicBool,
     refreshing_connectors: AtomicBool,
+    flushing: AtomicBool,
     sync_nudge: std::sync::Arc<tokio::sync::Notify>,
     handles: Mutex<Vec<tokio::task::JoinHandle<()>>>,
     executing_jobs: Mutex<std::collections::HashSet<i64>>,
-    boot_unix: i64,
 }
+
+const STOP_SETTLE_WINDOW: Duration = Duration::from_secs(2);
+
+const STALE_JOB_MINUTES: i64 = 30;
 
 impl WorkerManager {
     #[must_use]
@@ -90,10 +94,10 @@ impl WorkerManager {
             sweeping_customer_events: AtomicBool::new(false),
             sweeping_intelligence: AtomicBool::new(false),
             refreshing_connectors: AtomicBool::new(false),
+            flushing: AtomicBool::new(false),
             sync_nudge: std::sync::Arc::new(tokio::sync::Notify::new()),
             handles: Mutex::new(Vec::new()),
             executing_jobs: Mutex::new(std::collections::HashSet::new()),
-            boot_unix: jiff::Timestamp::now().as_second(),
         }
     }
 
@@ -138,6 +142,42 @@ impl WorkerManager {
         }
     }
 
+    fn recover_after_restart(conn: &rusqlite::Connection) {
+        Self::report_interrupted(
+            "recover",
+            jobs::interrupted_job_ids(conn, None, &Default::default())
+                .and_then(|ids| jobs::close_interrupted_jobs(conn, &ids)),
+        );
+        if let Err(e) = outbound::fail_interrupted_sending(conn) {
+            tracing::warn!(error = %e, "interrupted-send cleanup failed");
+        }
+        if crate::sync_engine::recover_interrupted_state(conn) {
+            tracing::info!(
+                operation = "sync_recover",
+                "Interrupted sync state recovered at worker start"
+            );
+        }
+        if let Err(e) = crate::sync_engine::cancel_orphaned_runs(conn) {
+            tracing::warn!(error = %e, "orphaned sync run cleanup failed");
+        }
+        let requeued = crate::webhook::recover_interrupted_webhook_events(conn);
+        if requeued > 0 {
+            tracing::warn!(
+                count = requeued,
+                operation = "webhook_recover",
+                "Webhook event(s) were interrupted mid-processing by a restart and requeued"
+            );
+        }
+        let drained = crate::webhook_handler::drain_pending(conn);
+        if drained > 0 {
+            tracing::info!(
+                count = drained,
+                operation = "webhook_drain",
+                "Drained pending webhook events after restart"
+            );
+        }
+    }
+
     pub fn start(self: &Arc<Self>) {
         if self.running.swap(true, Ordering::SeqCst) {
             return;
@@ -148,39 +188,10 @@ impl WorkerManager {
         self.sweeping_customer_events.store(false, Ordering::SeqCst);
         self.sweeping_intelligence.store(false, Ordering::SeqCst);
         self.refreshing_connectors.store(false, Ordering::SeqCst);
+        self.flushing.store(false, Ordering::SeqCst);
         {
             let conn = self.lock();
-            match jobs::recover_stale_jobs(&conn) {
-                Ok(n) if n > 0 => {
-                    tracing::info!(
-                        count = n,
-                        operation = "recover",
-                        "Recovered stale jobs after restart"
-                    );
-                }
-                Ok(_) => {}
-                Err(e) => tracing::warn!(error = %e, "stale-job recovery failed"),
-            }
-            if let Err(e) = outbound::recover_stale_sending(&conn) {
-                tracing::warn!(error = %e, "outbound recovery failed");
-            }
-            if crate::sync_engine::recover_interrupted_state(&conn) {
-                tracing::info!(
-                    operation = "sync_recover",
-                    "Interrupted sync state recovered at worker start"
-                );
-            }
-            if let Err(e) = crate::sync_engine::cancel_orphaned_runs(&conn) {
-                tracing::warn!(error = %e, "orphaned sync run cleanup failed");
-            }
-            let drained = crate::webhook_handler::drain_pending(&conn);
-            if drained > 0 {
-                tracing::info!(
-                    count = drained,
-                    operation = "webhook_drain",
-                    "Drained pending webhook events after restart"
-                );
-            }
+            Self::recover_after_restart(&conn);
         }
 
         {
@@ -190,6 +201,16 @@ impl WorkerManager {
                 loop {
                     interval.tick().await;
                     Self::contained("job_loop", this.tick()).await;
+                }
+            });
+        }
+        {
+            let this = self.clone();
+            self.spawn(async move {
+                let mut interval = tokio::time::interval(Duration::from_secs(2));
+                loop {
+                    interval.tick().await;
+                    Self::contained("outbound_flush", this.flush_tick()).await;
                 }
             });
         }
@@ -249,19 +270,18 @@ impl WorkerManager {
                             .unwrap_or_else(|p| p.into_inner())
                             .clone();
                         let conn = this.lock();
-                        match jobs::requeue_stale_running_jobs(
-                            &conn,
-                            30,
-                            &executing,
-                            this.boot_unix,
-                        ) {
-                            Ok(n) if n > 0 => tracing::warn!(
-                                count = n,
-                                operation = "stale_job_sweep",
-                                "Re-queued stale running job(s) orphaned by a previous process"
-                            ),
-                            Ok(_) => {}
-                            Err(_) => {}
+                        Self::report_interrupted(
+                            "stale_job_sweep",
+                            jobs::interrupted_job_ids(&conn, Some(STALE_JOB_MINUTES), &executing)
+                                .and_then(|ids| jobs::close_interrupted_jobs(&conn, &ids)),
+                        );
+                        let requeued = crate::webhook::recover_interrupted_webhook_events(&conn);
+                        if requeued > 0 {
+                            tracing::warn!(
+                                count = requeued,
+                                operation = "webhook_sweep",
+                                "Webhook event(s) stuck in processing were requeued"
+                            );
                         }
                     })
                     .await;
@@ -377,11 +397,53 @@ impl WorkerManager {
     pub fn stop(&self) {
         self.stopped.store(true, Ordering::SeqCst);
         self.running.store(false, Ordering::SeqCst);
-        let mut handles = self.handles.lock().unwrap_or_else(|p| p.into_inner());
-        for h in handles.drain(..) {
-            h.abort();
+        let handles: Vec<tokio::task::JoinHandle<()>> = {
+            let mut slot = self.handles.lock().unwrap_or_else(|p| p.into_inner());
+            for handle in slot.iter() {
+                handle.abort();
+            }
+            slot.drain(..).collect()
+        };
+        let settle_by = std::time::Instant::now() + STOP_SETTLE_WINDOW;
+        while handles.iter().any(|h| !h.is_finished()) && std::time::Instant::now() < settle_by {
+            std::thread::sleep(Duration::from_millis(10));
         }
+        self.close_interrupted_work();
         tracing::info!(operation = "stop", "Background workers stopped");
+    }
+
+    fn report_interrupted(operation: &'static str, outcome: Result<jobs::InterruptedJobs>) {
+        match outcome {
+            Ok(summary) if summary.requeued > 0 || summary.failed > 0 => tracing::warn!(
+                operation,
+                requeued = summary.requeued,
+                failed = summary.failed,
+                "Job(s) interrupted before they finished were closed out"
+            ),
+            Ok(_) => {}
+            Err(e) => tracing::warn!(error = %e, operation, "interrupted-job cleanup failed"),
+        }
+    }
+
+    fn close_interrupted_work(&self) {
+        let executing: Vec<i64> = {
+            let mut slot = self
+                .executing_jobs
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            slot.drain().collect()
+        };
+        let Some(conn) = self.db.try_write_guard_within(STOP_SETTLE_WINDOW) else {
+            tracing::warn!(
+                "the database writer is still busy; in-flight work will be closed out \
+                 when the workers next start"
+            );
+            return;
+        };
+        if let Err(e) = outbound::fail_interrupted_sending(&conn) {
+            tracing::warn!(error = %e, "interrupted-send cleanup failed");
+        }
+        Self::report_interrupted("stop", jobs::close_interrupted_jobs(&conn, &executing));
     }
 
     pub(crate) async fn tick(&self) {
@@ -391,13 +453,20 @@ impl WorkerManager {
         let Some(_tick_guard) = TickGuard::acquire(&self.processing) else {
             return;
         };
-        self.flush_outbound().await;
         for _ in 0..10 {
             let claimed = {
                 let mut conn = self.lock();
                 jobs::claim_next(&mut conn, None).unwrap_or(None)
             };
             let Some(job) = claimed else { break };
+            if self.stopped.load(Ordering::SeqCst) {
+                let conn = self.lock();
+                crate::log_failure(
+                    jobs::close_interrupted_jobs(&conn, &[job.id]).map(|_| ()),
+                    "return a job claimed while the workers were stopping",
+                );
+                break;
+            }
             self.executing_jobs
                 .lock()
                 .unwrap_or_else(|p| p.into_inner())
@@ -436,6 +505,21 @@ impl WorkerManager {
                 .unwrap_or_else(|p| p.into_inner())
                 .remove(&job.id);
         }
+        if !self.stopped.load(Ordering::SeqCst)
+            && let Some(_tick_guard) = TickGuard::acquire(&self.flushing)
+        {
+            self.flush_outbound().await;
+        }
+    }
+
+    async fn flush_tick(&self) {
+        if self.stopped.load(Ordering::SeqCst) {
+            return;
+        }
+        let Some(_tick_guard) = TickGuard::acquire(&self.flushing) else {
+            return;
+        };
+        self.flush_outbound().await;
     }
 
     async fn flush_outbound(&self) {
@@ -445,6 +529,14 @@ impl WorkerManager {
                 outbound::claim_next(&mut conn).unwrap_or(None)
             };
             let Some(job) = claimed else { break };
+            if self.stopped.load(Ordering::SeqCst) {
+                let conn = self.lock();
+                crate::log_failure(
+                    outbound::requeue_claimed(&conn, job.id),
+                    "return an outbound job claimed while the workers were stopping",
+                );
+                break;
+            }
             if AssertUnwindSafe(self.execute_outbound(&job))
                 .catch_unwind()
                 .await

@@ -22,9 +22,6 @@ pub(crate) fn process_webhook(
     if body.is_empty() {
         return WebhookProcessResult::BadRequest;
     }
-    if serde_json::from_slice::<serde_json::Value>(body).is_err() {
-        return WebhookProcessResult::BadRequest;
-    }
 
     if secret.is_empty() {
         return WebhookProcessResult::SecretNotConfigured;
@@ -36,11 +33,11 @@ pub(crate) fn process_webhook(
     if !valid {
         return WebhookProcessResult::SignatureInvalid;
     }
+    if serde_json::from_slice::<serde_json::Value>(body).is_err() {
+        return WebhookProcessResult::BadRequest;
+    }
 
     let raw = String::from_utf8_lossy(body).into_owned();
-    if let Err(e) = webhook::recover_stale_webhook_events(conn) {
-        tracing::warn!(error = %e, "failed to recover stale webhook events");
-    }
     let (row_id, duplicate) = match webhook::insert_webhook_event(conn, event_type, &raw, None) {
         Ok(v) => v,
         Err(e) => {
@@ -390,6 +387,22 @@ mod tests {
             "convo.created",
         );
         assert!(matches!(result, WebhookProcessResult::SecretNotConfigured));
+    }
+
+    #[test]
+    fn unsigned_body_is_rejected_before_it_is_parsed() {
+        let conn = fresh_conn();
+        let result = process_webhook(
+            &conn,
+            b"secret",
+            b"not-json",
+            Some("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="),
+            "convo.created",
+        );
+        assert!(
+            matches!(result, WebhookProcessResult::SignatureInvalid),
+            "authentication must come before parsing: {result:?}"
+        );
     }
 
     #[test]

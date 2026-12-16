@@ -11,7 +11,8 @@ fn rt() -> tokio::runtime::Runtime {
 fn list_ratings_and_chats_state_the_platform_reality() {
     let conn = Connection::open_in_memory().expect("db");
     let provider =
-        RealHelpScoutProvider::new(crate::db::DbHandle::new(conn), HsCredentials::default());
+        RealHelpScoutProvider::new(crate::db::DbHandle::new(conn), HsCredentials::default())
+            .expect("provider");
     let runtime = rt();
     let ratings_err = runtime
         .block_on(provider.list_ratings())

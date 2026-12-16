@@ -59,7 +59,7 @@ fn creds(mock: &MockServer) -> HsCredentials {
 }
 
 fn provider(db: &DbHandle, creds: &HsCredentials) -> RealHelpScoutProvider {
-    RealHelpScoutProvider::new(db.clone(), creds.clone())
+    RealHelpScoutProvider::new(db.clone(), creds.clone()).expect("provider")
 }
 
 fn provider_with_token(db: &DbHandle, creds: &HsCredentials) -> RealHelpScoutProvider {
@@ -735,7 +735,7 @@ fn unreachable_server_reports_offline_friendly_error() {
     creds.api_base = format!("http://127.0.0.1:{dead_port}");
     creds.docs_api_base = creds.api_base.clone();
     let db = fixture_db();
-    let p = RealHelpScoutProvider::new(db, creds);
+    let p = RealHelpScoutProvider::new(db, creds).expect("provider");
     p.save_tokens("offline-token", None, Some(3_600), None)
         .expect("seed token");
 
@@ -1159,10 +1159,9 @@ fn reply_dispatch_resolves_the_customer_from_the_api_and_repairs_the_mirror() {
     let manager = crate::workers::start_workers(
         db.clone(),
         Some(engine),
-        Arc::new(crate::helpscout_real::RealHelpScoutProvider::new(
-            db.clone(),
-            creds,
-        )),
+        Arc::new(
+            crate::helpscout_real::RealHelpScoutProvider::new(db.clone(), creds).expect("provider"),
+        ),
         crate::event_bus::EventBus::default(),
         std::env::temp_dir(),
         None,

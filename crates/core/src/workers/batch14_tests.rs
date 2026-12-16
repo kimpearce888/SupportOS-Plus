@@ -119,7 +119,8 @@ fn publish_job_runs_the_full_chain_and_verifies() {
     let provider = crate::helpscout_real::RealHelpScoutProvider::new(
         db.clone(),
         creds_for(&mock, "docs-key-1"),
-    );
+    )
+    .expect("provider");
     provider
         .save_tokens("b14-token", None, Some(3_600), None)
         .expect("seed token");
@@ -224,7 +225,8 @@ fn publish_job_refuses_an_unapproved_draft() {
     let provider = crate::helpscout_real::RealHelpScoutProvider::new(
         db.clone(),
         creds_for(&mock, "docs-key-2"),
-    );
+    )
+    .expect("provider");
     let draft_id = db.with_write(|conn| {
         crate::knowledge_store::insert_article_draft(
             conn,
@@ -297,7 +299,8 @@ fn fetch_hs_report_job_classifies_capability() {
     ))
     .expect("mock");
     let provider =
-        crate::helpscout_real::RealHelpScoutProvider::new(db.clone(), creds_for(&mock, ""));
+        crate::helpscout_real::RealHelpScoutProvider::new(db.clone(), creds_for(&mock, ""))
+            .expect("provider");
     provider
         .save_tokens("b14-token", None, Some(3_600), None)
         .expect("seed token");
@@ -507,7 +510,8 @@ fn satisfaction_ratings_job_fetches_and_stores_the_rating() {
         .expect("conversation");
     });
     let provider =
-        crate::helpscout_real::RealHelpScoutProvider::new(db.clone(), creds_for(&mock, ""));
+        crate::helpscout_real::RealHelpScoutProvider::new(db.clone(), creds_for(&mock, ""))
+            .expect("provider");
     provider
         .save_tokens("b14-token", None, Some(3_600), None)
         .expect("seed token");

@@ -176,6 +176,31 @@ impl DbHandle {
         DbWriteGuard { guard }
     }
 
+    pub fn try_write_guard_within(&self, timeout: std::time::Duration) -> Option<DbWriteGuard<'_>> {
+        let deadline = std::time::Instant::now() + timeout;
+        let writer: &Arc<Mutex<Connection>> = match &*self.lane {
+            Lane::Single(conn) => conn,
+            Lane::Pooled { writer, .. } => writer,
+        };
+        loop {
+            match writer.try_lock() {
+                Ok(guard) => return Some(DbWriteGuard { guard }),
+                Err(std::sync::TryLockError::Poisoned(poisoned)) => {
+                    tracing::warn!("DbHandle mutex was poisoned — recovering");
+                    return Some(DbWriteGuard {
+                        guard: poisoned.into_inner(),
+                    });
+                }
+                Err(std::sync::TryLockError::WouldBlock) => {
+                    if std::time::Instant::now() >= deadline {
+                        return None;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+            }
+        }
+    }
+
     pub(crate) fn long_op_guard(&self) -> DbLongOpGuard<'_> {
         let path = self.with_read(db_file_path);
         if let Some(path) = path

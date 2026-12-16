@@ -470,10 +470,9 @@ mod tests {
             client_secret: "secret".into(),
             ..HsCredentials::default()
         };
-        Arc::new(crate::helpscout_real::RealHelpScoutProvider::new(
-            db.clone(),
-            creds,
-        ))
+        Arc::new(
+            crate::helpscout_real::RealHelpScoutProvider::new(db.clone(), creds).expect("provider"),
+        )
     }
 
     #[test]

@@ -207,25 +207,32 @@ impl WorkerManager {
         );
         Ok(())
     }
-    pub(super) fn embed_chunks_job(
+    pub(super) async fn embed_chunks_job(
         &self,
         kind: &str,
         embed: fn(
             &rusqlite::Connection,
             Option<&crate::vectorstore_sqlitevec::VectorIndex>,
         ) -> crate::error::Result<usize>,
-    ) {
-        let conn = self.db.long_op_guard();
-        let n = embed(&conn, self.vector_index.as_deref()).unwrap_or(0);
-        tracing::debug!(operation = kind, embedded = n, "embedding pass");
-        if crate::embeddings::pass_hit_cap(n)
-            && !crate::jobs::has_pending(&conn, "embeddings", kind).unwrap_or(false)
-        {
-            crate::log_failure(
-                crate::jobs::enqueue_on(&conn, "embeddings", kind, "{}", 4, 2),
-                "enqueue the job",
-            );
-        }
+    ) -> Result<()> {
+        let index = self.vector_index.clone();
+        let db = self.db.clone();
+        let kind = kind.to_string();
+        tokio::task::spawn_blocking(move || {
+            let conn = db.long_op_guard();
+            let n = embed(&conn, index.as_deref()).unwrap_or(0);
+            tracing::debug!(operation = %kind, embedded = n, "embedding pass");
+            if crate::embeddings::pass_hit_cap(n)
+                && !crate::jobs::has_pending(&conn, "embeddings", &kind).unwrap_or(false)
+            {
+                crate::log_failure(
+                    crate::jobs::enqueue_on(&conn, "embeddings", &kind, "{}", 4, 2),
+                    "enqueue the job",
+                );
+            }
+        })
+        .await
+        .map_err(|e| Error::Other(e.to_string().into()))
     }
     pub(super) fn automation_approval_job(
         &self,

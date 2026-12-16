@@ -1,7 +1,7 @@
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use rusqlite::Connection;
@@ -190,7 +190,59 @@ fn spawn_retry(
 const MAX_HEADER_BYTES: usize = 16 * 1024;
 const MAX_BODY_BYTES: usize = 1024 * 1024;
 const MAX_HEADERS: usize = 64;
+const MAX_CONNECTIONS: usize = 32;
 const READ_TIMEOUT: Duration = Duration::from_secs(10);
+const CONNECTION_DEADLINE: Duration = Duration::from_secs(30);
+const GATE_LOG_INTERVAL: Duration = Duration::from_secs(60);
+
+#[derive(Default)]
+pub(crate) struct ListenerGates {
+    active: Arc<AtomicUsize>,
+    last_overload_log: std::sync::Mutex<Option<std::time::Instant>>,
+    last_no_secret_audit: std::sync::Mutex<Option<std::time::Instant>>,
+}
+
+impl ListenerGates {
+    fn admit(&self) -> Option<ConnectionPermit> {
+        self.active
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+                (n < MAX_CONNECTIONS).then_some(n + 1)
+            })
+            .ok()
+            .map(|_| ConnectionPermit(Arc::clone(&self.active)))
+    }
+
+    fn note_overload(&self) {
+        if Self::first_in_window(&self.last_overload_log) {
+            tracing::warn!(
+                cap = MAX_CONNECTIONS,
+                "loopback: connection cap reached; dropping the excess connection"
+            );
+        }
+    }
+
+    fn note_no_secret(&self) -> bool {
+        Self::first_in_window(&self.last_no_secret_audit)
+    }
+
+    fn first_in_window(slot: &std::sync::Mutex<Option<std::time::Instant>>) -> bool {
+        let mut last = slot.lock().unwrap_or_else(|p| p.into_inner());
+        let now = std::time::Instant::now();
+        if last.is_some_and(|t| now.duration_since(t) < GATE_LOG_INTERVAL) {
+            return false;
+        }
+        *last = Some(now);
+        true
+    }
+}
+
+struct ConnectionPermit(Arc<AtomicUsize>);
+
+impl Drop for ConnectionPermit {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Request {
@@ -267,6 +319,7 @@ pub(crate) struct LoopbackCtx {
     pub db: DbHandle,
     pub port: u16,
     pub oauth: Option<Arc<dyn OAuthCompletion>>,
+    pub gates: ListenerGates,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -366,7 +419,32 @@ pub fn listener_answers(port: u16) -> bool {
     String::from_utf8_lossy(&buf[..n]).contains("supportos-loopback")
 }
 
+fn host_is_loopback(req: &Request) -> bool {
+    let Some(host) = req.header("host") else {
+        return true;
+    };
+    let host = host.trim();
+    let name = if host.starts_with('[') {
+        match host.split_once(']') {
+            Some((h, _)) => h.trim_matches('['),
+            None => host,
+        }
+    } else {
+        match host.rsplit_once(':') {
+            Some((h, port)) if !port.is_empty() && port.chars().all(|c| c.is_ascii_digit()) => h,
+            _ => host,
+        }
+    };
+    name.eq_ignore_ascii_case("localhost")
+        || name
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
+}
+
 pub(crate) fn handle_request(req: &Request, ctx: &LoopbackCtx) -> Response {
+    if req.path != "/webhook" && !host_is_loopback(req) {
+        return Response::text(403, "Forbidden", "forbidden host\n");
+    }
     match (req.method.as_str(), req.path.as_str()) {
         ("POST", "/webhook") => handle_webhook(req, ctx),
         ("GET", "/oauth/callback") => handle_callback(req, ctx),
@@ -419,7 +497,9 @@ fn handle_webhook(req: &Request, ctx: &LoopbackCtx) -> Response {
         webhook_handler::process_webhook(conn, secret.as_bytes(), &req.body, signature, event_type)
     });
 
-    if let WebhookProcessResult::SecretNotConfigured = result {
+    if let WebhookProcessResult::SecretNotConfigured = result
+        && ctx.gates.note_no_secret()
+    {
         crate::log_failure(
             ctx.db.with_write(|conn| {
                 crate::audit::log_event(
@@ -662,6 +742,7 @@ impl LoopbackServer {
             db,
             port: bound_port,
             oauth: Some(Arc::new(RealOAuthCompletion { handle }) as Arc<dyn OAuthCompletion>),
+            gates: ListenerGates::default(),
         });
 
         let thread_shutdown = Arc::clone(&shutdown);
@@ -710,11 +791,16 @@ fn serve(listener: TcpListener, ctx: Arc<LoopbackCtx>, shutdown: Arc<AtomicBool>
                 if shutdown.load(Ordering::SeqCst) {
                     break;
                 }
+                let conn_ctx = Arc::clone(&ctx);
+                let Some(permit) = conn_ctx.gates.admit() else {
+                    conn_ctx.gates.note_overload();
+                    continue;
+                };
                 let spawned = std::thread::Builder::new()
                     .name("spp-loopback-conn".to_string())
-                    .spawn({
-                        let ctx = Arc::clone(&ctx);
-                        move || handle_conn(stream, ctx)
+                    .spawn(move || {
+                        let _permit = permit;
+                        handle_conn(stream, conn_ctx)
                     });
                 if spawned.is_err() {
                     tracing::warn!(
@@ -735,15 +821,19 @@ fn serve(listener: TcpListener, ctx: Arc<LoopbackCtx>, shutdown: Arc<AtomicBool>
 
 fn handle_conn(stream: TcpStream, ctx: Arc<LoopbackCtx>) {
     let mut stream = stream;
-    if let Err(e) = handle_connection(&mut stream, &ctx) {
+    let deadline = std::time::Instant::now() + CONNECTION_DEADLINE;
+    if let Err(e) = handle_connection(&mut stream, &ctx, deadline) {
         tracing::debug!(error = %e, "loopback: connection ended with an IO error");
     }
 }
 
-fn handle_connection(stream: &mut TcpStream, ctx: &LoopbackCtx) -> std::io::Result<()> {
-    let _ = stream.set_read_timeout(Some(READ_TIMEOUT));
+fn handle_connection(
+    stream: &mut TcpStream,
+    ctx: &LoopbackCtx,
+    deadline: std::time::Instant,
+) -> std::io::Result<()> {
     let _ = stream.set_write_timeout(Some(READ_TIMEOUT));
-    let req = match read_request(stream)? {
+    let req = match read_request(stream, deadline)? {
         Some(req) => req,
         None => return Ok(()),
     };
@@ -754,7 +844,21 @@ fn handle_connection(stream: &mut TcpStream, ctx: &LoopbackCtx) -> std::io::Resu
     Ok(())
 }
 
-fn read_request(stream: &mut TcpStream) -> std::io::Result<Option<Request>> {
+fn time_left(deadline: std::time::Instant) -> std::io::Result<Duration> {
+    let left = deadline.saturating_duration_since(std::time::Instant::now());
+    if left.is_zero() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::TimedOut,
+            "connection exceeded its total deadline",
+        ));
+    }
+    Ok(left)
+}
+
+fn read_request(
+    stream: &mut TcpStream,
+    deadline: std::time::Instant,
+) -> std::io::Result<Option<Request>> {
     let mut buf: Vec<u8> = Vec::with_capacity(1024);
     let mut chunk = [0u8; 2048];
     let header_end = loop {
@@ -767,6 +871,7 @@ fn read_request(stream: &mut TcpStream) -> std::io::Result<Option<Request>> {
                 "header block exceeds 16 KiB",
             ));
         }
+        stream.set_read_timeout(Some(time_left(deadline)?.min(READ_TIMEOUT)))?;
         let n = stream.read(&mut chunk)?;
         if n == 0 {
             if buf.is_empty() {
@@ -781,6 +886,54 @@ fn read_request(stream: &mut TcpStream) -> std::io::Result<Option<Request>> {
     };
 
     let header_block = String::from_utf8_lossy(&buf[..header_end]).into_owned();
+    let (method, target, headers) = parse_request_head(&header_block)?;
+
+    let content_length = headers
+        .iter()
+        .find(|(k, _)| k == "content-length")
+        .and_then(|(_, v)| v.parse::<usize>().ok())
+        .unwrap_or(0);
+    if content_length > MAX_BODY_BYTES {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "body exceeds 1 MiB",
+        ));
+    }
+
+    let mut body = buf[header_end + 4..].to_vec();
+    if body.len() > content_length {
+        body.truncate(content_length);
+    }
+    while body.len() < content_length {
+        stream.set_read_timeout(Some(time_left(deadline)?.min(READ_TIMEOUT)))?;
+        let n = stream.read(&mut chunk)?;
+        if n == 0 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::UnexpectedEof,
+                "connection closed mid-body",
+            ));
+        }
+        let need = content_length - body.len();
+        body.extend_from_slice(&chunk[..n.min(need)]);
+    }
+
+    let (path, query) = match target.split_once('?') {
+        Some((p, q)) => (p.to_string(), q.to_string()),
+        None => (target, String::new()),
+    };
+
+    Ok(Some(Request {
+        method,
+        path,
+        query,
+        headers,
+        body,
+    }))
+}
+
+type RequestHead = (String, String, Vec<(String, String)>);
+
+fn parse_request_head(header_block: &str) -> std::io::Result<RequestHead> {
     let mut lines = header_block.split("\r\n");
     let request_line = lines.next().unwrap_or_default().to_string();
     let mut parts = request_line.split_whitespace();
@@ -809,47 +962,7 @@ fn read_request(stream: &mut TcpStream) -> std::io::Result<Option<Request>> {
         };
         headers.push((name.trim().to_ascii_lowercase(), value.trim().to_string()));
     }
-
-    let content_length = headers
-        .iter()
-        .find(|(k, _)| k == "content-length")
-        .and_then(|(_, v)| v.parse::<usize>().ok())
-        .unwrap_or(0);
-    if content_length > MAX_BODY_BYTES {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidData,
-            "body exceeds 1 MiB",
-        ));
-    }
-
-    let mut body = buf[header_end + 4..].to_vec();
-    if body.len() > content_length {
-        body.truncate(content_length);
-    }
-    while body.len() < content_length {
-        let n = stream.read(&mut chunk)?;
-        if n == 0 {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::UnexpectedEof,
-                "connection closed mid-body",
-            ));
-        }
-        let need = content_length - body.len();
-        body.extend_from_slice(&chunk[..n.min(need)]);
-    }
-
-    let (path, query) = match target.split_once('?') {
-        Some((p, q)) => (p.to_string(), q.to_string()),
-        None => (target, String::new()),
-    };
-
-    Ok(Some(Request {
-        method,
-        path,
-        query,
-        headers,
-        body,
-    }))
+    Ok((method, target, headers))
 }
 
 fn find_header_end(buf: &[u8]) -> Option<usize> {
@@ -905,6 +1018,7 @@ mod tests {
             db: fixture_db(),
             port: 1,
             oauth: oauth.map(|f| Arc::new(f) as Arc<dyn OAuthCompletion>),
+            gates: ListenerGates::default(),
         }
     }
 
@@ -935,6 +1049,126 @@ mod tests {
         let r = handle_request(&request("GET", "/", &[], b""), &c);
         assert_eq!(r.status, 200);
         assert!(body_str(&r).contains("/webhook"));
+    }
+
+    #[test]
+    fn non_webhook_routes_refuse_a_foreign_host() {
+        let c = ctx(None);
+        for target in ["/", "/healthz", "/oauth/callback", "/inbox"] {
+            let r = handle_request(
+                &request("GET", target, &[("Host", "attacker.example:3000")], b""),
+                &c,
+            );
+            assert_eq!(
+                r.status, 403,
+                "{target} must not answer a foreign Host header"
+            );
+        }
+        for host in [
+            "localhost:3000",
+            "127.0.0.1:3000",
+            "[::1]:3000",
+            "LOCALHOST",
+        ] {
+            let r = handle_request(&request("GET", "/healthz", &[("Host", host)], b""), &c);
+            assert_eq!(r.status, 200, "loopback Host {host} must be served");
+        }
+        install_master_key();
+        c.db.with_write(|conn| crate::settings::set_secret(conn, "webhook_secret", b"secret"))
+            .expect("store webhook secret");
+        let r = handle_request(
+            &request(
+                "POST",
+                "/webhook",
+                &[
+                    ("Host", "relay.example.com"),
+                    ("X-HelpScout-Signature", "AAAA"),
+                ],
+                br#"{"id":1}"#,
+            ),
+            &c,
+        );
+        assert_eq!(
+            r.status, 401,
+            "the webhook keeps relying on its signature, not on the Host header (a public \
+             relay forwards it under its own hostname)"
+        );
+    }
+
+    #[test]
+    fn connection_budget_caps_concurrent_connections() {
+        let gates = ListenerGates::default();
+        let mut held = Vec::new();
+        for _ in 0..MAX_CONNECTIONS {
+            held.push(gates.admit().expect("a permit below the cap"));
+        }
+        assert!(
+            gates.admit().is_none(),
+            "the connection above the cap must be dropped"
+        );
+        drop(held.pop());
+        assert!(gates.admit().is_some(), "a released permit is reusable");
+    }
+
+    #[test]
+    fn no_secret_audit_is_written_once_per_window() {
+        let gates = ListenerGates::default();
+        assert!(gates.note_no_secret(), "the first rejection is audited");
+        assert!(!gates.note_no_secret(), "the flood after it is not");
+    }
+
+    #[test]
+    fn stalled_connection_is_cut_at_its_deadline() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        let mut client = TcpStream::connect(addr).expect("connect");
+        let (mut server, _) = listener.accept().expect("accept");
+        client
+            .write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\n")
+            .expect("partial header");
+
+        let started = std::time::Instant::now();
+        let err = read_request(
+            &mut server,
+            std::time::Instant::now() + Duration::from_millis(300),
+        )
+        .expect_err("a stalled header must not be waited on past the deadline");
+        assert!(
+            matches!(
+                err.kind(),
+                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+            ),
+            "{}",
+            err.kind()
+        );
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "the deadline must cut the read promptly"
+        );
+
+        let expired = read_request(&mut server, std::time::Instant::now())
+            .expect_err("an expired deadline fails before reading");
+        assert_eq!(expired.kind(), std::io::ErrorKind::TimedOut);
+    }
+
+    #[test]
+    fn a_complete_request_still_reads_within_its_deadline() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        let mut client = TcpStream::connect(addr).expect("connect");
+        let (mut server, _) = listener.accept().expect("accept");
+        client
+            .write_all(
+                b"POST /webhook HTTP/1.1\r\nHost: localhost\r\nContent-Length: 7\r\n\r\n{\"a\":1}",
+            )
+            .expect("request");
+
+        let req = read_request(&mut server, std::time::Instant::now() + CONNECTION_DEADLINE)
+            .expect("read")
+            .expect("a request");
+        assert_eq!(req.method, "POST");
+        assert_eq!(req.path, "/webhook");
+        assert_eq!(req.body, b"{\"a\":1}");
     }
 
     #[test]
@@ -1360,6 +1594,7 @@ mod tests {
                 db: fixture_db(),
                 port,
                 oauth: oauth.map(|f| Arc::new(f) as Arc<dyn OAuthCompletion>),
+                gates: ListenerGates::default(),
             }
         }
 
@@ -1520,6 +1755,7 @@ mod batch22_audit32_tests {
             db: DbHandle::new(conn),
             port: 1,
             oauth: None,
+            gates: ListenerGates::default(),
         }
     }
 

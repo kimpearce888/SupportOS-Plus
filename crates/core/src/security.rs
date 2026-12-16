@@ -247,6 +247,45 @@ pub(crate) fn check_url_literal(raw_url: &str) -> SsrfCheckResult {
     }
 }
 
+pub(crate) fn is_loopback_literal(host: &str) -> bool {
+    let host = host.trim_matches(|c| c == '[' || c == ']');
+    if is_ipv4_literal(host) {
+        return host.starts_with("127.");
+    }
+    match expand_ipv6(host) {
+        Some(groups) => groups[..7].iter().all(|g| *g == 0) && groups[7] == 1,
+        None => false,
+    }
+}
+
+pub(crate) fn validate_endpoint_url(raw_url: &str, setting: &str) -> crate::error::Result<()> {
+    let refuse = |reason: &str| {
+        Err(crate::error::Error::Config(format!(
+            "{setting} must be an https URL such as https://api.example.com (plain http is \
+             allowed only for a loopback address such as http://127.0.0.1:8080): {reason}"
+        )))
+    };
+    let parsed = match url::Url::parse(raw_url.trim()) {
+        Ok(u) => u,
+        Err(e) => return refuse(&format!("it is not a valid URL ({e})")),
+    };
+    let Some(host) = parsed.host_str().filter(|h| !h.is_empty()) else {
+        return refuse("it has no host");
+    };
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return refuse("it must not embed a user name or password");
+    }
+    if parsed.query().is_some() || parsed.fragment().is_some() {
+        return refuse("it must not contain a query string or fragment");
+    }
+    match parsed.scheme() {
+        "https" => Ok(()),
+        "http" if is_loopback_literal(host) => Ok(()),
+        "http" => refuse("plain http would send credentials in the clear"),
+        other => refuse(&format!("\"{other}\" is not an allowed protocol")),
+    }
+}
+
 pub(crate) async fn check_url_resolved(raw_url: &str) -> SsrfCheckResult {
     let literal = check_url_literal(raw_url);
     if !literal.ok {
@@ -401,6 +440,34 @@ mod batch24_audit51_tests {
             .enable_all()
             .build()
             .expect("test runtime")
+    }
+
+    #[test]
+    fn endpoint_urls_are_https_or_loopback_http_only() {
+        for ok in [
+            "https://api.helpscout.net",
+            "https://docsapi.helpscout.net/",
+            "http://127.0.0.1:8080",
+            "http://[::1]:8080",
+        ] {
+            validate_endpoint_url(ok, "TEST_BASE").expect(ok);
+        }
+        for (bad, why) in [
+            ("http://api.helpscout.net", "in the clear"),
+            ("http://localhost:8080", "loopback address"),
+            ("https://user:pw@api.helpscout.net", "user name"),
+            ("https://api.helpscout.net?x=1", "query string"),
+            ("ftp://api.helpscout.net", "not an allowed protocol"),
+            ("api.helpscout.net", "not a valid URL"),
+        ] {
+            let err = validate_endpoint_url(bad, "TEST_BASE")
+                .expect_err(bad)
+                .to_string();
+            assert!(
+                err.contains("TEST_BASE") && err.contains(why),
+                "{bad}: {err}"
+            );
+        }
     }
 
     #[test]

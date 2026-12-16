@@ -125,6 +125,10 @@ before):
 | `QDRANT_URL` / `QDRANT_ENABLED` | *no effect* | Legacy names from the removed external vector store. The app does not read them: the vector index is built in (sqlite-vec) and switched by the `vector_index_enabled` setting (Settings → Vector index). Databases that still hold the older `qdrant_enabled` row have it renamed once at startup |
 | `SYNC_INTERVAL_MINUTES` | `1` | Incremental-sync quiet ceiling |
 | `SYNC_API_CONCURRENCY` | `2` | Parallel Help Scout requests during sync |
+| `HELPSCOUT_API_BASE` | `https://api.helpscout.net` | Help Scout API origin. Must be `https`; plain `http` is accepted only for a loopback address (local test servers). Any other value keeps Help Scout disconnected and records the reason in the audit log |
+| `HELPSCOUT_DOCS_API_BASE` | `https://docsapi.helpscout.net` | Docs API origin, same rule |
+| `SPP_RENDERER` | `glow` | Window renderer: `glow` (default) or `wgpu` |
+| `SPP_LOG_FORMAT` | release build: `json`, debug build: `text` | Log format; set `json` to force JSON logs in a debug build |
 
 **Working in real time** (updated in 1.3.0): the local mirror polls Help
 Scout **every minute by default** (configurable in Settings), streams

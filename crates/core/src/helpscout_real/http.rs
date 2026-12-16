@@ -3,6 +3,64 @@ use super::*;
 use crate::json_fields::{json_str, json_string};
 use crate::textutil::cap_chars;
 
+const MAX_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
+
+async fn read_body(
+    mut res: reqwest::Response,
+    idempotent: bool,
+) -> std::result::Result<String, HsApiError> {
+    let status = res.status().as_u16();
+    let unread = |detail: String| HsApiError {
+        status_code: status,
+        message: format!("Help Scout response body could not be read: {detail}"),
+        friendly: if idempotent {
+            "Help Scout's response could not be read completely. The read is retried \
+             automatically."
+                .into()
+        } else {
+            "Help Scout accepted the request but its confirmation could not be read. \
+             Check the conversation on the platform before retrying a send."
+                .into()
+        },
+        retryable: idempotent,
+    };
+    let mut body: Vec<u8> = Vec::new();
+    loop {
+        match res.chunk().await {
+            Ok(Some(chunk)) => {
+                if body.len() + chunk.len() > MAX_RESPONSE_BYTES {
+                    return Err(unread("it exceeded the size limit".into()));
+                }
+                body.extend_from_slice(&chunk);
+            }
+            Ok(None) => break,
+            Err(e) => return Err(unread(e.without_url().to_string())),
+        }
+    }
+    Ok(String::from_utf8_lossy(&body).into_owned())
+}
+
+fn token_expires_soon(expires_at: Option<&str>) -> bool {
+    match expires_at {
+        Some(exp) => match crate::timefmt::parse_rfc3339(exp) {
+            Some(t) => {
+                t.as_second() < jiff::Timestamp::now().as_second() + TOKEN_EXPIRY_MARGIN_SECS
+            }
+            None => true,
+        },
+        None => true,
+    }
+}
+
+fn no_token_error() -> HsApiError {
+    HsApiError {
+        status_code: 401,
+        message: "No Help Scout token available".into(),
+        friendly: friendly_error(401, "", "GET"),
+        retryable: false,
+    }
+}
+
 async fn docs_request_json(
     req: reqwest::RequestBuilder,
     method_label: &str,
@@ -20,7 +78,11 @@ async fn docs_request_json(
         .into()
     })?;
     let status = res.status().as_u16();
-    let text = res.text().await.unwrap_or_default();
+    let text = match read_body(res, true).await {
+        Ok(text) => text,
+        Err(unread) if (200..300).contains(&status) => return Err(unread.into()),
+        Err(_) => String::new(),
+    };
     if (200..300).contains(&status) {
         if text.is_empty() {
             return Ok(Value::Null);
@@ -129,19 +191,9 @@ impl RealHelpScoutProvider {
             ensure_account_row(&conn);
             token_row(&conn)
         };
-        let Some(row) = row else {
-            return match self.client_credentials_login_if_configured().await {
-                Ok(token) => Ok(token),
-                Err(_) => Err(HsApiError {
-                    status_code: 401,
-                    message: "No Help Scout token available".into(),
-                    friendly: friendly_error(401, "", "GET"),
-                    retryable: false,
-                }
-                .into()),
-            };
-        };
-        if row.revoked {
+        if let Some(row) = &row
+            && row.revoked
+        {
             return Err(HsApiError {
                 status_code: 401,
                 message: "The Help Scout connection was revoked".into(),
@@ -150,39 +202,67 @@ impl RealHelpScoutProvider {
             }
             .into());
         }
-        if row.access_token.as_deref().unwrap_or("").is_empty() {
-            return match self.client_credentials_login_if_configured().await {
-                Ok(token) => Ok(token),
-                Err(_) => Err(HsApiError {
-                    status_code: 401,
-                    message: "No Help Scout token available".into(),
-                    friendly: friendly_error(401, "", "GET"),
-                    retryable: false,
-                }
-                .into()),
-            };
-        }
-        let expires_soon = match row.expires_at.as_deref() {
-            Some(exp) => match crate::timefmt::parse_rfc3339(exp) {
-                Some(t) => {
-                    t.as_second() < jiff::Timestamp::now().as_second() + TOKEN_EXPIRY_MARGIN_SECS
-                }
-                None => true,
-            },
-            None => true,
-        };
-        if !expires_soon {
-            return Ok(row.access_token.unwrap_or_default());
-        }
-        if let Some(refresh) = row.refresh_token.as_ref()
-            && let Ok(token) = self.refresh_tokens(refresh).await
+        let token = row
+            .as_ref()
+            .and_then(|r| r.access_token.clone())
+            .unwrap_or_default();
+        if !token.is_empty()
+            && row
+                .as_ref()
+                .is_some_and(|r| !token_expires_soon(r.expires_at.as_deref()))
         {
             return Ok(token);
+        }
+        self.renew_access_token(None).await
+    }
+
+    async fn renew_access_token(&self, rejected: Option<&str>) -> Result<String> {
+        let _renewal = self.token_renewal.lock().await;
+        let row = {
+            let conn = self.conn_lock();
+            ensure_account_row(&conn);
+            token_row(&conn)
+        };
+        if let Some(row) = &row
+            && row.revoked
+        {
+            return Err(HsApiError {
+                status_code: 401,
+                message: "The Help Scout connection was revoked".into(),
+                friendly: friendly_error(401, "", "GET"),
+                retryable: false,
+            }
+            .into());
+        }
+        let current = row
+            .as_ref()
+            .and_then(|r| r.access_token.clone())
+            .unwrap_or_default();
+        let usable = !current.is_empty() && rejected.is_none_or(|bad| current != bad);
+        if usable
+            && row
+                .as_ref()
+                .is_some_and(|r| !token_expires_soon(r.expires_at.as_deref()))
+        {
+            return Ok(current);
+        }
+        if let Some(refresh) = row.as_ref().and_then(|r| r.refresh_token.as_ref()) {
+            match self.refresh_tokens(refresh).await {
+                Ok(token) => return Ok(token),
+                Err(e) => tracing::warn!(
+                    operation = "helpscout_token",
+                    error = %e,
+                    "Refresh-token renewal failed; trying the stored client credentials"
+                ),
+            }
         }
         if let Ok(token) = self.client_credentials_login_if_configured().await {
             return Ok(token);
         }
-        Ok(row.access_token.unwrap_or_default())
+        if usable {
+            return Ok(current);
+        }
+        Err(no_token_error().into())
     }
 
     async fn client_credentials_login_if_configured(&self) -> Result<String> {
@@ -241,7 +321,7 @@ impl RealHelpScoutProvider {
             .await
             .map_err(|e| HsApiError {
                 status_code: 0,
-                message: format!("OAuth token request failed: {e}"),
+                message: format!("OAuth token request failed: {}", e.without_url()),
                 friendly: "Help Scout rejected the login credentials. Check your Client ID/Secret in Settings, then try connecting again.".into(),
                 retryable: false,
             })?;
@@ -379,6 +459,11 @@ impl RealHelpScoutProvider {
         retries_left: u32,
     ) -> Result<Value> {
         let idempotent = !method.eq_ignore_ascii_case("POST");
+        if self.api_base.is_empty() {
+            return Err(Error::Config(
+                "Help Scout has no API base URL (set HELPSCOUT_API_BASE)".into(),
+            ));
+        }
         let token = self.access_token().await?;
         let url = format!("{}{path}", self.api_base);
         let m: reqwest::Method = method
@@ -398,8 +483,8 @@ impl RealHelpScoutProvider {
         let res = match res {
             Ok(r) => r,
             Err(e) => {
-                let msg = e.to_string();
                 let never_delivered = e.is_connect();
+                let msg = e.without_url().to_string();
                 if retries_left > 0 && (never_delivered || idempotent) {
                     tokio::time::sleep(Duration::from_millis(1_500)).await;
                     return Box::pin(self.request_inner(path, method, body, retries_left - 1))
@@ -461,16 +546,9 @@ impl RealHelpScoutProvider {
             .into());
         }
 
-        if status == 401 && retries_left > 0 {
-            let refreshed = {
-                let conn = self.conn_lock();
-                token_row(&conn).and_then(|r| r.refresh_token)
-            };
-            if let Some(refresh) = refreshed
-                && self.refresh_tokens(&refresh).await.is_ok()
-            {
-                return Box::pin(self.request_inner(path, method, body, retries_left - 1)).await;
-            }
+        if status == 401 && retries_left > 0 && self.renew_access_token(Some(&token)).await.is_ok()
+        {
+            return Box::pin(self.request_inner(path, method, body, retries_left - 1)).await;
         }
 
         if status == 429 {
@@ -496,7 +574,7 @@ impl RealHelpScoutProvider {
                 .get("resource-id")
                 .and_then(|v| v.to_str().ok())
                 .and_then(|v| v.parse::<i64>().ok());
-            let text = res.text().await.unwrap_or_default();
+            let text = read_body(res, idempotent).await?;
             if text.is_empty() {
                 return Ok(match resource_id {
                     Some(id) => json!({ "resourceId": id }),
@@ -523,7 +601,7 @@ impl RealHelpScoutProvider {
                 });
         }
 
-        let body_text = res.text().await.unwrap_or_default();
+        let body_text = read_body(res, false).await.unwrap_or_default();
         let detail: String = cap_chars(&body_text, 4_000);
         Err(HsApiError {
             status_code: status,

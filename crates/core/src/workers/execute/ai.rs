@@ -1,6 +1,19 @@
 use super::*;
 
 impl WorkerManager {
+    async fn refresh_after_note(&self, remote_id: i64) {
+        let Some(engine) = self.engine.clone() else {
+            return;
+        };
+        if let Err(e) = engine.sync_single_conversation(remote_id).await {
+            tracing::warn!(
+                error = %e,
+                remote_id,
+                "AI note posted, but the follow-up refresh failed (the next sync picks the note up)"
+            );
+        }
+    }
+
     pub(super) async fn run_ai_job(&self, kind: &str, conv_id: i64, job: AiJob) -> Result<()> {
         let (role, feature) = match job {
             AiJob::Analyze => (crate::ai_hub::AiRole::Classify, "ticket_analysis"),
@@ -184,10 +197,7 @@ impl WorkerManager {
                     customer_id: None,
                 })
                 .await?;
-            let engine = self.engine.clone();
-            if let Some(engine) = engine {
-                engine.sync_single_conversation(remote_id).await?;
-            }
+            self.refresh_after_note(remote_id).await;
             let conn = self.lock();
             crate::log_failure(
                 crate::jobs::audit(

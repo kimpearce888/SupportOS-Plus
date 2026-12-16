@@ -264,7 +264,8 @@ fn oauth_authorization_code_flow_over_tcp() {
         docs_api_key: String::new(),
         docs_api_base: mock.url(),
     };
-    let provider = Arc::new(RealHelpScoutProvider::new(db.clone(), creds.clone()));
+    let provider =
+        Arc::new(RealHelpScoutProvider::new(db.clone(), creds.clone()).expect("provider"));
 
     let mut server = LoopbackServer::start(
         db.clone(),
@@ -395,7 +396,8 @@ fn oauth_callback_reports_token_endpoint_rejection() {
         docs_api_key: String::new(),
         docs_api_base: mock.url(),
     };
-    let provider = Arc::new(RealHelpScoutProvider::new(db.clone(), creds.clone()));
+    let provider =
+        Arc::new(RealHelpScoutProvider::new(db.clone(), creds.clone()).expect("provider"));
 
     let mut server = LoopbackServer::start(
         db.clone(),

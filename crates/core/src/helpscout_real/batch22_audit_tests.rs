@@ -15,6 +15,7 @@ fn provider_with(conn: Connection, setting: Option<i64>) -> RealHelpScoutProvide
         crate::settings::set_i64(&conn, "api_concurrency", n).expect("store setting");
     }
     RealHelpScoutProvider::new(crate::db::DbHandle::new(conn), HsCredentials::default())
+        .expect("provider")
 }
 
 #[test]
@@ -48,7 +49,8 @@ fn api_concurrency_setting_reaches_both_provider_queues() {
 
     let conn = migrated_conn();
     crate::settings::set_string(&conn, "api_concurrency", "not-a-number").expect("garbage");
-    let p = RealHelpScoutProvider::new(crate::db::DbHandle::new(conn), HsCredentials::default());
+    let p = RealHelpScoutProvider::new(crate::db::DbHandle::new(conn), HsCredentials::default())
+        .expect("provider");
     assert_eq!(
         p.api_concurrency(),
         env_default_concurrency(),

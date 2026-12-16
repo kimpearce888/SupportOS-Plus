@@ -10,6 +10,8 @@ type HmacSha1 = Hmac<Sha1>;
 
 const LEGACY_SECRET_CAP: usize = 40;
 
+pub(crate) const MAX_ATTEMPTS: i64 = 5;
+
 fn legacy_capped(secret: &str) -> String {
     cap_chars(secret, LEGACY_SECRET_CAP)
 }
@@ -98,7 +100,7 @@ pub(crate) fn insert_webhook_event(
         )
         .optional()?;
     if let Some((id, state, attempts)) = existing {
-        if state == "failed" && attempts >= 5 {
+        if state == "failed" && attempts >= MAX_ATTEMPTS {
             conn.execute(
                 "UPDATE webhook_events SET processing_state = 'pending',
                      processing_error = NULL, attempts = 0, received_at = ?2
@@ -132,54 +134,57 @@ pub(crate) fn set_webhook_event_state(
     Ok(())
 }
 
-pub(crate) fn recover_stale_webhook_events(conn: &Connection) -> Result<usize> {
-    const LEASE_MINUTES: i64 = 15;
-    const MAX_STALE_ATTEMPTS: i64 = 5;
-    let cutoff = (crate::timefmt::minutes_before(jiff::Timestamp::now(), LEASE_MINUTES))
-        .strftime("%Y-%m-%dT%H:%M:%S%.3fZ")
-        .to_string();
-    let stranded: Vec<i64> = crate::db::query_rows(
-        conn,
-        "SELECT id FROM webhook_events
-              WHERE processing_state = 'processing' AND received_at < ?1",
-        params![cutoff],
-        |r| r.get::<_, i64>(0),
-    )?;
+pub(crate) fn recover_interrupted_webhook_events(conn: &Connection) -> usize {
+    let Ok(mut stranded) = conn
+        .prepare("SELECT id, attempts FROM webhook_events WHERE processing_state = 'processing'")
+    else {
+        return 0;
+    };
+    let rows: Vec<(i64, i64)> =
+        match stranded.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))) {
+            Ok(rows) => rows.filter_map(|row| row.ok()).collect(),
+            Err(_) => return 0,
+        };
     let mut recovered = 0usize;
-    for id in stranded {
-        let attempts: i64 = conn
-            .query_row(
-                "SELECT attempts FROM webhook_events WHERE id = ?1",
-                params![id],
-                |r| r.get(0),
-            )
-            .unwrap_or(0);
-        if attempts + 1 >= MAX_STALE_ATTEMPTS {
+    for (id, attempts) in rows {
+        let outcome = if attempts + 1 >= MAX_ATTEMPTS {
             set_webhook_event_state(
                 conn,
                 id,
                 "failed",
-                Some("processing lease expired repeatedly — giving up"),
-            )?;
+                Some("processing was interrupted by a restart and the retry budget is spent"),
+            )
         } else {
             set_webhook_event_state(
                 conn,
                 id,
                 "pending",
-                Some("processing lease expired — requeued"),
-            )?;
+                Some("processing was interrupted by a restart — requeued"),
+            )
+        };
+        match outcome {
+            Ok(()) => recovered += 1,
+            Err(e) => {
+                tracing::warn!(error = %e, event_id = id, "could not requeue an interrupted webhook event")
+            }
         }
-        recovered += 1;
     }
-    Ok(recovered)
+    if recovered > 0 {
+        tracing::info!(
+            count = recovered,
+            operation = "webhook_recover",
+            "Requeued webhook events interrupted by a previous run"
+        );
+    }
+    recovered
 }
 
 pub(crate) fn prune_webhook_events(conn: &Connection, keep: u32) -> Result<()> {
     conn.execute(
         "DELETE FROM webhook_events
-          WHERE NOT (processing_state IN ('pending','failed') AND attempts < 5)
+          WHERE NOT (processing_state IN ('pending','failed') AND attempts < ?2)
             AND id NOT IN (SELECT id FROM webhook_events ORDER BY id DESC LIMIT ?1)",
-        params![keep.max(1)],
+        params![keep.max(1), MAX_ATTEMPTS],
     )?;
     Ok(())
 }
@@ -190,11 +195,11 @@ pub(crate) fn get_pending_webhook_events(
 ) -> Result<Vec<WebhookEventRecord>> {
     let mut stmt = conn.prepare(
         "SELECT id, event_type, payload FROM webhook_events
-          WHERE processing_state IN ('pending','failed') AND attempts < 5
+          WHERE processing_state IN ('pending','failed') AND attempts < ?2
           ORDER BY id LIMIT ?1",
     )?;
     let rows = stmt
-        .query_map(params![limit], |r| {
+        .query_map(params![limit, MAX_ATTEMPTS], |r| {
             Ok(WebhookEventRecord {
                 id: r.get(0)?,
                 event_type: r.get(1)?,
@@ -395,5 +400,34 @@ mod tests {
             vec![2],
             "only the retry-budget-spent failure went"
         );
+    }
+
+    #[test]
+    fn interrupted_events_are_requeued_regardless_of_their_age() {
+        let conn = event_db();
+        insert_event(&conn, 1, "processing", 0);
+        insert_event(&conn, 2, "processing", 4);
+        insert_event(&conn, 3, "pending", 0);
+
+        assert_eq!(recover_interrupted_webhook_events(&conn), 2);
+
+        assert_eq!(
+            ids(&conn, "pending"),
+            vec![1, 3],
+            "a fresh interrupted event goes back to the queue at once"
+        );
+        assert_eq!(
+            ids(&conn, "failed"),
+            vec![2],
+            "the spent budget stays terminal"
+        );
+        let attempts: i64 = conn
+            .query_row(
+                "SELECT attempts FROM webhook_events WHERE id = 1",
+                [],
+                |r| r.get(0),
+            )
+            .expect("attempts");
+        assert_eq!(attempts, 1, "the interrupted attempt is counted");
     }
 }

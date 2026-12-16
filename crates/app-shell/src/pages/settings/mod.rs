@@ -794,10 +794,28 @@ impl SettingsPage {
             return;
         }
         let previous_kind = handle.kind();
-        let real = std::sync::Arc::new(spp_core::helpscout_real::RealHelpScoutProvider::new(
-            db.clone(),
-            credentials,
-        ));
+        let real =
+            match spp_core::helpscout_real::RealHelpScoutProvider::new(db.clone(), credentials) {
+                Ok(real) => std::sync::Arc::new(real),
+                Err(error) => {
+                    let message = format!("Help Scout is not connected: {error}");
+                    tracing::error!(
+                        error = %error,
+                        operation = "settings",
+                        "the saved Help Scout credentials cannot be activated"
+                    );
+                    db.with_write(|conn| {
+                        spp_core::log_failure(
+                            spp_core::audit::log_event(
+                                conn, "error", "connect", &message, None, None,
+                            ),
+                            "write the audit event",
+                        );
+                    });
+                    self.message = Some(message);
+                    return;
+                }
+            };
         handle.activate_real(real);
         db.with_write(|conn| {
             spp_core::sync_engine::on_provider_kind_transition(

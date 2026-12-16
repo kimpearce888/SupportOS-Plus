@@ -546,7 +546,7 @@ pub async fn refresh_routing_configurations(db: &crate::db::DbHandle) -> Result<
             "no mailboxes are mirrored yet — run a sync first".into(),
         ));
     }
-    let provider = crate::helpscout_real::RealHelpScoutProvider::new(db.clone(), credentials);
+    let provider = crate::helpscout_real::RealHelpScoutProvider::new(db.clone(), credentials)?;
     let mut fetched = 0usize;
     for (mailbox_remote, _name) in mailboxes {
         let config = provider.get_routing_configuration(mailbox_remote).await?;
@@ -620,7 +620,8 @@ pub async fn measure_provider_ping(db: &crate::db::DbHandle) -> std::result::Res
     if !credentials.is_configured() {
         return Err("Help Scout is not connected — add credentials in Settings first".into());
     }
-    let provider = crate::helpscout_real::RealHelpScoutProvider::new(db.clone(), credentials);
+    let provider = crate::helpscout_real::RealHelpScoutProvider::new(db.clone(), credentials)
+        .map_err(|e| e.to_string())?;
     let started = std::time::Instant::now();
     match provider.ping().await {
         Ok(true) => {

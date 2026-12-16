@@ -247,7 +247,7 @@ fn engine(db: &DbHandle, mock: &MockServer) -> SyncEngine {
         docs_api_key: String::new(),
         docs_api_base: mock.url(),
     };
-    let provider = RealHelpScoutProvider::new(db.clone(), creds);
+    let provider = RealHelpScoutProvider::new(db.clone(), creds).expect("provider");
     provider
         .save_tokens("sync-token", None, Some(3_600), None)
         .expect("seed token");

@@ -141,11 +141,20 @@ pub struct RealHelpScoutProvider {
     pub queue: Arc<ApiQueue>,
     docs_queue: Arc<ApiQueue>,
     missing_docs_key_warned: std::sync::atomic::AtomicBool,
+    token_renewal: tokio::sync::Mutex<()>,
 }
 
 impl RealHelpScoutProvider {
-    #[must_use]
-    pub fn new(db: crate::db::DbHandle, credentials: HsCredentials) -> Self {
+    pub fn new(db: crate::db::DbHandle, credentials: HsCredentials) -> Result<Self> {
+        if !credentials.api_base.is_empty() {
+            crate::security::validate_endpoint_url(&credentials.api_base, "HELPSCOUT_API_BASE")?;
+        }
+        if !credentials.docs_api_base.is_empty() {
+            crate::security::validate_endpoint_url(
+                &credentials.docs_api_base,
+                "HELPSCOUT_DOCS_API_BASE",
+            )?;
+        }
         let limiter = Arc::new(HsRateLimiter::new(Some(db.clone())));
         let concurrency = stored_api_concurrency(&db);
         let queue = ApiQueue::new(
@@ -153,12 +162,16 @@ impl RealHelpScoutProvider {
             concurrency,
         );
         let docs_queue = ApiQueue::new(Arc::new(HsRateLimiter::new(None)), concurrency);
-        Self {
+        Ok(Self {
             client: reqwest::Client::builder()
                 .redirect(reqwest::redirect::Policy::none())
+                .connect_timeout(Duration::from_secs(10))
                 .timeout(Duration::from_secs(60))
+                .user_agent(concat!("SupportOS-Plus/", env!("CARGO_PKG_VERSION")))
                 .build()
-                .unwrap_or_default(),
+                .map_err(|e| {
+                    Error::Config(format!("could not build the Help Scout HTTP client: {e}"))
+                })?,
             api_base: credentials.api_base.trim_end_matches('/').to_string(),
             db,
             limiter,
@@ -166,7 +179,8 @@ impl RealHelpScoutProvider {
             docs_queue,
             credentials,
             missing_docs_key_warned: std::sync::atomic::AtomicBool::new(false),
-        }
+            token_renewal: tokio::sync::Mutex::new(()),
+        })
     }
 
     pub fn set_api_concurrency(&self, n: usize) {

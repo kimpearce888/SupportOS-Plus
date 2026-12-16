@@ -3,6 +3,103 @@ mod ai;
 mod ops;
 
 impl WorkerManager {
+    pub(super) async fn off_thread<T, F>(&self, label: &'static str, work: F) -> Result<Result<T>>
+    where
+        T: Send + 'static,
+        F: FnOnce(&Connection) -> Result<T> + Send + 'static,
+    {
+        let db = self.db.clone();
+        tokio::task::spawn_blocking(move || {
+            let conn = db.write_guard();
+            work(&conn)
+        })
+        .await
+        .map_err(|join| Error::Other(format!("{label} worker thread gave up: {join}").into()))
+    }
+
+    pub(super) async fn delete_conversation_job(&self, remote: i64) -> Result<()> {
+        if self.provider.kind() != "real" {
+            tracing::info!(
+                remote_id = remote,
+                "delete_conversation skipped: not connected, so the deletion cannot be \
+                 confirmed on the platform (the next sync reconciles it)"
+            );
+            return Ok(());
+        }
+        match self.provider.get_conversation(remote).await {
+            Ok(None) => {
+                let conn = self.lock();
+                conn.execute(
+                    "UPDATE conversations SET status = 'deleted',
+                         deleted_at = COALESCE(deleted_at, datetime('now'))
+                       WHERE remote_id = ?1",
+                    rusqlite::params![remote],
+                )?;
+                Ok(())
+            }
+            Ok(Some(_)) => {
+                tracing::warn!(
+                    remote_id = remote,
+                    "a delete event named a conversation that still exists on the platform \
+                     — refreshed instead of deleted"
+                );
+                self.run_engine(
+                    |e| async move { e.sync_single_conversation(remote).await.map(|_| ()) },
+                )
+                .await
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    pub(super) async fn delete_customer_job(&self, remote: i64) -> Result<()> {
+        if self.provider.kind() != "real" {
+            tracing::info!(
+                remote_id = remote,
+                "delete_customer skipped: not connected, so the deletion cannot be \
+                 confirmed on the platform (the next sync reconciles it)"
+            );
+            return Ok(());
+        }
+        match self.provider.get_customer(remote).await {
+            Ok(None) => {
+                let conn = self.lock();
+                conn.execute(
+                    "UPDATE customers SET deleted_at = datetime('now') WHERE remote_id = ?1",
+                    rusqlite::params![remote],
+                )?;
+                Ok(())
+            }
+            Ok(Some(customer)) => {
+                tracing::warn!(
+                    remote_id = remote,
+                    "a delete event named a customer that still exists on the platform \
+                     — refreshed instead of deleted"
+                );
+                let conn = self.lock();
+                crate::mirror::upsert_customer(&conn, &customer)
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    pub(super) async fn delete_record_job(
+        &self,
+        job_id: i64,
+        kind: &str,
+        remote: Option<i64>,
+    ) -> Result<()> {
+        let Some(remote) = remote else {
+            let conn = self.lock();
+            jobs::fail(&conn, job_id, &format!("{kind} missing remoteId"), false)?;
+            return Ok(());
+        };
+        match kind {
+            "delete_customer" => self.delete_customer_job(remote).await,
+            _ => self.delete_conversation_job(remote).await,
+        }
+    }
+
     pub(super) async fn execute_job(&self, job_id: i64, kind: &str, payload: &str) {
         let started = std::time::Instant::now();
         let payload: serde_json::Value =
@@ -20,8 +117,10 @@ impl WorkerManager {
             match kind {
                 "sync_conversation" | "sync_conversation_merge" => {
                     if let Some(remote) = num("remoteId").or_else(|| num("conversationId")) {
-                        self.run_engine(|e| async move { e.sync_single_conversation(remote).await.map(|_| ()) })
-                            .await?;
+                        self.run_engine(|e| async move {
+                            e.sync_single_conversation(remote).await.map(|_| ())
+                        })
+                        .await?;
                         if kind == "sync_conversation" {
                             self.emit_conversation_updated_for_remote(remote);
                             if let Some(local) = self.conversation_local_id_for_remote(remote) {
@@ -34,42 +133,19 @@ impl WorkerManager {
                         return Ok(());
                     }
                 }
-                "delete_conversation" => {
-                    if let Some(remote) = num("remoteId") {
-                        let conn = self.lock();
-                        conn.execute(
-                            "UPDATE conversations SET status = 'deleted',
-                                 deleted_at = COALESCE(deleted_at, datetime('now'))
-                               WHERE remote_id = ?1",
-                            rusqlite::params![remote],
-                        )?;
-                    } else {
-                        let conn = self.lock();
-                        jobs::fail(&conn, job_id, "delete_conversation missing remoteId", false)?;
-                        return Ok(());
-                    }
+                "delete_conversation" | "delete_customer" => {
+                    self.delete_record_job(job_id, kind, num("remoteId"))
+                        .await?;
                 }
                 "sync_customer" => {
                     if let Some(remote) = num("remoteId")
-                        && let Some(customer) = self.provider.get_customer(remote).await? {
-                            let conn = self.lock();
-                            crate::mirror::upsert_customer(&conn, &customer)?;
-                        } else if num("remoteId").is_none() {
+                        && let Some(customer) = self.provider.get_customer(remote).await?
+                    {
+                        let conn = self.lock();
+                        crate::mirror::upsert_customer(&conn, &customer)?;
+                    } else if num("remoteId").is_none() {
                         let conn = self.lock();
                         jobs::fail(&conn, job_id, "sync_customer missing remoteId", false)?;
-                        return Ok(());
-                    }
-                }
-                "delete_customer" => {
-                    if let Some(remote) = num("remoteId") {
-                        let conn = self.lock();
-                        conn.execute(
-                            "UPDATE customers SET deleted_at = datetime('now') WHERE remote_id = ?1",
-                            rusqlite::params![remote],
-                        )?;
-                    } else {
-                        let conn = self.lock();
-                        jobs::fail(&conn, job_id, "delete_customer missing remoteId", false)?;
                         return Ok(());
                     }
                 }
@@ -88,13 +164,16 @@ impl WorkerManager {
                     }
                 }
                 "sync_user_statuses" => {
-                    self.run_engine(|e| async move { e.run_resource("user_statuses", false).await.map(|_| ()) })
-                        .await?;
+                    self.run_engine(|e| async move {
+                        e.run_resource("user_statuses", false).await.map(|_| ())
+                    })
+                    .await?;
                 }
                 "sync_conversation_ratings" => {
                     let rating_id = num("ratingId");
                     let conv_remote = num("conversationId").or_else(|| num("remoteId"));
-                    self.sync_conversation_ratings_job(rating_id, conv_remote).await?;
+                    self.sync_conversation_ratings_job(rating_id, conv_remote)
+                        .await?;
                 }
                 "record_rating" => {
                     let rating = payload
@@ -144,28 +223,34 @@ impl WorkerManager {
                     }
                 }
                 "embed_knowledge_chunks" => {
-                    self.embed_chunks_job(
-                        kind,
-                        crate::embeddings::embed_pending_knowledge,
-                    );
+                    self.embed_chunks_job(kind, crate::embeddings::embed_pending_knowledge)
+                        .await?;
                 }
                 "embed_docs_chunks" => {
-                    self.embed_chunks_job(kind, crate::embeddings::embed_pending_docs);
+                    self.embed_chunks_job(kind, crate::embeddings::embed_pending_docs)
+                        .await?;
                 }
                 "embed_conversation_chunks" => {
                     self.embed_chunks_job(
                         kind,
                         crate::embeddings::embed_pending_conversation_chunks,
-                    );
+                    )
+                    .await?;
                 }
                 "rebuild_search_index" => {
-                    let conn = self.lock();
-                    let n = crate::search::rebuild_indexes(&conn)?;
+                    let n = self
+                        .off_thread("rebuild_search_index", |conn| {
+                            crate::search::rebuild_indexes(conn)
+                        })
+                        .await??;
                     tracing::info!(operation = kind, conversations = n, "Search index rebuilt");
                 }
                 "rebuild_activity" => {
-                    let conn = self.lock();
-                    let summary = crate::activity::rebuild_all(&conn)?;
+                    let summary = self
+                        .off_thread("rebuild_activity", |conn| {
+                            crate::activity::rebuild_all(conn)
+                        })
+                        .await??;
                     tracing::info!(
                         operation = kind,
                         conversations = summary.conversations,
@@ -176,12 +261,9 @@ impl WorkerManager {
                 }
                 "outreach_send_batch" => {
                     if let Some(campaign_id) = num("campaignId") {
-                        let summary = crate::outreach::send_batch(
-                            &self.db,
-                            &self.provider,
-                            campaign_id,
-                        )
-                        .await;
+                        let summary =
+                            crate::outreach::send_batch(&self.db, &self.provider, campaign_id)
+                                .await;
                         tracing::info!(
                             operation = kind,
                             campaign_id = campaign_id,
@@ -190,7 +272,12 @@ impl WorkerManager {
                         );
                     } else {
                         let conn = self.lock();
-                        jobs::fail(&conn, job_id, "outreach_send_batch missing campaignId", true)?;
+                        jobs::fail(
+                            &conn,
+                            job_id,
+                            "outreach_send_batch missing campaignId",
+                            true,
+                        )?;
                         return Ok(());
                     }
                 }

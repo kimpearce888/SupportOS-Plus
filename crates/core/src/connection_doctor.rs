@@ -211,6 +211,7 @@ mod tests {
                 docs_api_base: String::new(),
             },
         )
+        .expect("provider")
     }
 
     fn db() -> (crate::db::DbHandle, crate::testkit::TempDir) {

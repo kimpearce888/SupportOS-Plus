@@ -352,7 +352,8 @@ fn begin_oauth_succeeds_against_a_live_listener() {
     let mut page = SettingsPage::new();
     page.set_provider_handle(std::sync::Arc::new(
         spp_core::provider_handle::ProviderHandle::new_real(std::sync::Arc::new(
-            spp_core::helpscout_real::RealHelpScoutProvider::new(db.clone(), creds.clone()),
+            spp_core::helpscout_real::RealHelpScoutProvider::new(db.clone(), creds.clone())
+                .expect("provider"),
         )),
     ));
     spp_core::loopback::record_listener_ports(0, server.port());
@@ -540,7 +541,8 @@ fn client_credentials_connect_reports_failures_in_app() {
     let mut page = SettingsPage::new();
     page.set_provider_handle(std::sync::Arc::new(
         spp_core::provider_handle::ProviderHandle::new_real(std::sync::Arc::new(
-            spp_core::helpscout_real::RealHelpScoutProvider::new(db.clone(), creds),
+            spp_core::helpscout_real::RealHelpScoutProvider::new(db.clone(), creds)
+                .expect("provider"),
         )),
     ));
     page.connect_client_credentials();

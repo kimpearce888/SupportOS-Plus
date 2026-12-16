@@ -123,7 +123,8 @@ fn rating_fetch_failure_requeues_the_job_instead_of_swallowing() {
             docs_api_key: String::new(),
             docs_api_base: mock.url(),
         },
-    );
+    )
+    .expect("provider");
     provider
         .save_tokens("b27-token", None, Some(3_600), None)
         .expect("seed token");

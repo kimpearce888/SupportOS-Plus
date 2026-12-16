@@ -111,20 +111,34 @@ pub(crate) fn mark_failed(
     Ok(will_retry)
 }
 
-pub(crate) fn recover_stale_sending(conn: &Connection) -> Result<usize> {
+pub(crate) const INTERRUPTED_MESSAGE: &str = "Delivery was interrupted before Help Scout confirmed it \
+     (the app stopped or restarted mid-send). The reply was NOT sent again automatically to avoid a \
+     duplicate: open the conversation on the platform, then retry only if it is missing.";
+
+pub(crate) fn fail_interrupted_sending(conn: &Connection) -> Result<usize> {
     let n = conn.execute(
-        "UPDATE outbound_jobs SET status = 'queued', updated_at = datetime('now')
-          WHERE status = 'sending' AND updated_at < datetime('now', '-10 minutes')",
-        [],
+        "UPDATE outbound_jobs
+            SET status = 'failed', attempts = attempts + 1, error = ?1, updated_at = datetime('now')
+          WHERE status = 'sending'",
+        params![INTERRUPTED_MESSAGE],
     )?;
     if n > 0 {
-        tracing::info!(
+        tracing::warn!(
             count = n,
-            operation = "outbound_recover",
-            "Re-queued stuck outbound job(s)"
+            operation = "outbound_interrupted",
+            "Outbound job(s) were interrupted mid-send and marked failed instead of being re-sent"
         );
     }
     Ok(n)
+}
+
+pub(crate) fn requeue_claimed(conn: &Connection, id: i64) -> Result<()> {
+    conn.execute(
+        "UPDATE outbound_jobs SET status = 'queued', updated_at = datetime('now')
+          WHERE id = ?1 AND status = 'sending'",
+        params![id],
+    )?;
+    Ok(())
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -322,22 +336,63 @@ mod tests {
     }
 
     #[test]
-    fn recover_requeues_stale_sending_rows() {
+    fn interrupted_sending_rows_fail_instead_of_being_resent() {
         let handle = db();
-        let conn = handle.write_guard();
+        let mut conn = handle.write_guard();
         let id = enqueue_job(&conn, "create_reply");
         conn.execute(
-            "UPDATE outbound_jobs SET status = 'sending',
-                 updated_at = datetime('now', '-30 minutes') WHERE id = ?1",
+            "UPDATE outbound_jobs SET status = 'sending', updated_at = datetime('now') WHERE id = ?1",
             params![id],
         )
         .unwrap();
-        let n = recover_stale_sending(&conn).unwrap();
-        assert_eq!(n, 1);
+        let stale = enqueue_job(&conn, "create_note");
+        conn.execute(
+            "UPDATE outbound_jobs SET status = 'sending',
+                 updated_at = datetime('now', '-30 minutes') WHERE id = ?1",
+            params![stale],
+        )
+        .unwrap();
+
+        assert_eq!(fail_interrupted_sending(&conn).unwrap(), 2);
+
+        for job in [id, stale] {
+            let (status, error, attempts): (String, String, i64) = conn
+                .query_row(
+                    "SELECT status, error, attempts FROM outbound_jobs WHERE id = ?1",
+                    params![job],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )
+                .unwrap();
+            assert_eq!(
+                status, "failed",
+                "an interrupted send must never be re-queued"
+            );
+            assert!(
+                error.contains("NOT sent again automatically"),
+                "the user must be told to check the platform: {error}"
+            );
+            assert_eq!(attempts, 1, "the interrupted attempt is counted");
+        }
+        assert!(
+            claim_next(&mut conn).expect("claim").is_none(),
+            "nothing interrupted is claimable"
+        );
+    }
+
+    #[test]
+    fn confirmed_and_queued_rows_are_untouched_by_the_interrupted_sweep() {
+        let handle = db();
+        let conn = handle.write_guard();
+        let queued = enqueue_job(&conn, "create_reply");
+        let confirmed = enqueue_job(&conn, "create_note");
+        mark_confirmed(&conn, confirmed, "ok").unwrap();
+
+        assert_eq!(fail_interrupted_sending(&conn).unwrap(), 0);
+
         let status: String = conn
             .query_row(
                 "SELECT status FROM outbound_jobs WHERE id = ?1",
-                params![id],
+                params![queued],
                 |r| r.get(0),
             )
             .unwrap();
