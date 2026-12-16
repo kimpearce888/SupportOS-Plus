@@ -2,66 +2,6 @@ use super::{Discard, LongFunction};
 
 pub(super) const LONG_FUNCTIONS: &[LongFunction] = &[
     LongFunction {
-        file: "crates/app-shell/src/pages/ai_center/mod.rs",
-        name: "copilot_ui",
-        lines: 176,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/ai_center/mod.rs",
-        name: "usage_ui",
-        lines: 190,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/ai_center/mod.rs",
-        name: "ai_record_ui",
-        lines: 105,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/ai_center/mod.rs",
-        name: "hub_roles_card_ui",
-        lines: 119,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/automation.rs",
-        name: "ui",
-        lines: 224,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/automation.rs",
-        name: "new_rule_ui",
-        lines: 124,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/connectors.rs",
-        name: "ui",
-        lines: 141,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/connectors.rs",
-        name: "new_connector_ui",
-        lines: 133,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/custom_objects.rs",
-        name: "ui",
-        lines: 103,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/custom_objects.rs",
-        name: "objects_ui",
-        lines: 325,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/custom_objects.rs",
-        name: "new_type_ui",
-        lines: 131,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/customers.rs",
-        name: "ui",
-        lines: 242,
-    },
-    LongFunction {
         file: "crates/app-shell/src/pages/dashboard.rs",
         name: "load_dashboard",
         lines: 296,

@@ -699,54 +699,7 @@ impl CustomObjectsPage {
 
         let mut nav: Option<NavRequest> = None;
         ui.columns(2, |columns| {
-            let types = self.types.clone();
-            let mut picked: Option<i64> = None;
-            let mut deleted_type: Option<(i64, String)> = None;
-            let mut edit_type: Option<TypeDetail> = None;
-            egui::ScrollArea::vertical()
-                .id_salt("co-types")
-                .show(&mut columns[0], |ui| {
-                    design::section_title(ui, "Types");
-                    ui.add_space(4.0);
-                    for t in &types {
-                        ui.horizontal(|ui| {
-                            if design::chip(
-                                ui,
-                                self.selected_type == Some(t.id),
-                                &format!("{} ({})", t.name, t.object_count),
-                            )
-                            .clicked()
-                            {
-                                picked = Some(t.id);
-                            }
-                            if design::button(ui, design::EDIT_LABEL, ButtonVariant::Outline)
-                                .clicked()
-                            {
-                                edit_type = Some(t.clone());
-                            }
-                            if design::button(ui, design::DELETE_LABEL, ButtonVariant::Destructive)
-                                .clicked()
-                            {
-                                deleted_type = Some((t.id, t.name.clone()));
-                            }
-                        });
-                        if let Some(desc) = &t.description {
-                            design::hint_text(ui, desc);
-                        }
-                    }
-                    if types.is_empty()
-                        && design::empty_state_cta(
-                            ui,
-                            Icon::Boxes,
-                            "No types yet",
-                            "A type defines the fields your custom objects carry — \
-                             create one to start storing objects.",
-                            "New Type",
-                        )
-                    {
-                        self.show_new_type = true;
-                    }
-                });
+            let (picked, edit_type, deleted_type) = self.types_list(&mut columns[0]);
             if let Some(id) = picked {
                 self.select_type(db, id);
             }
@@ -764,6 +717,60 @@ impl CustomObjectsPage {
             }
         });
         nav
+    }
+
+    fn types_list(
+        &mut self,
+        ui: &mut egui::Ui,
+    ) -> (Option<i64>, Option<TypeDetail>, Option<(i64, String)>) {
+        let types = self.types.clone();
+        let mut picked: Option<i64> = None;
+        let mut edit_type: Option<TypeDetail> = None;
+        let mut deleted_type: Option<(i64, String)> = None;
+        egui::ScrollArea::vertical()
+            .id_salt("co-types")
+            .show(ui, |ui| {
+                design::section_title(ui, "Types");
+                ui.add_space(4.0);
+                for t in &types {
+                    ui.horizontal(|ui| {
+                        if design::chip(
+                            ui,
+                            self.selected_type == Some(t.id),
+                            &format!("{} ({})", t.name, t.object_count),
+                        )
+                        .clicked()
+                        {
+                            picked = Some(t.id);
+                        }
+                        if design::button(ui, design::EDIT_LABEL, ButtonVariant::Outline).clicked()
+                        {
+                            edit_type = Some(t.clone());
+                        }
+                        if design::button(ui, design::DELETE_LABEL, ButtonVariant::Destructive)
+                            .clicked()
+                        {
+                            deleted_type = Some((t.id, t.name.clone()));
+                        }
+                    });
+                    if let Some(desc) = &t.description {
+                        design::hint_text(ui, desc);
+                    }
+                }
+                if types.is_empty()
+                    && design::empty_state_cta(
+                        ui,
+                        Icon::Boxes,
+                        "No types yet",
+                        "A type defines the fields your custom objects carry — \
+                         create one to start storing objects.",
+                        "New Type",
+                    )
+                {
+                    self.show_new_type = true;
+                }
+            });
+        (picked, edit_type, deleted_type)
     }
 
     fn objects_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) -> Option<NavRequest> {
@@ -790,178 +797,21 @@ impl CustomObjectsPage {
             design::section_title(ui, &format!("{} objects", t.name));
             design::page_counter(ui, &self.objects_total.to_string());
         });
-        let shown = self.objects.len() as i64;
-        if self.objects_total > shown {
-            let from = i64::from(self.objects_page.max(0)) * OBJECTS_PAGE_SIZE + 1;
-            design::hint_text(
-                ui,
-                &format!(
-                    "showing {from}–{} of {}",
-                    from - 1 + shown,
-                    self.objects_total
-                ),
-            );
-        }
-        ui.add_space(4.0);
-        let apply = design::filter_bar(
-            ui,
-            |ui| {
-                let mut q = self.object_query.clone();
-                let response = ui.add_sized(
-                    [220.0, design::scale::CONTROL_H],
-                    egui::TextEdit::singleline(&mut q).hint_text("search objects…"),
-                );
-                if response.changed() {
-                    self.object_query = q;
-                }
-            },
-            "Search",
-        );
-        if apply.clicked() {
-            self.objects_page = 0;
-            self.reload_objects(db);
-        }
-        ui.add_space(6.0);
+        self.objects_filter(ui, db);
 
         let objects = self.objects.clone();
         let mut deleted: Option<(i64, String)> = None;
         let mut edit_object: Option<serde_json::Value> = None;
         let mut link_object: Option<i64> = None;
         let mut unlink: Option<(i64, String, i64)> = None;
-        egui::ScrollArea::vertical()
-            .id_salt("co-objects")
-            .show(ui, |ui| {
-                let tokens = design::tokens(ui);
-                for object in &objects {
-                    let object_id = i64_field(object, "id");
-                    let mut draft = self
-                        .link_drafts
-                        .get(&object_id)
-                        .cloned()
-                        .unwrap_or_default();
-                    let links = self
-                        .object_links
-                        .get(&object_id)
-                        .cloned()
-                        .unwrap_or_default();
-                    ui.push_id(format!("co-object-{object_id}"), |ui| {
-                        design::card(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.label(
-                                    egui::RichText::new(str_field(object, "title"))
-                                        .size(13.5)
-                                        .strong()
-                                        .color(tokens.foreground),
-                                );
-                                if design::button(ui, design::EDIT_LABEL, ButtonVariant::Outline)
-                                    .clicked()
-                                {
-                                    edit_object = Some(object.clone());
-                                }
-                                if design::button(
-                                    ui,
-                                    design::DELETE_LABEL,
-                                    ButtonVariant::Destructive,
-                                )
-                                .clicked()
-                                {
-                                    deleted =
-                                        Some((i64_field(object, "id"), str_field(object, "title")));
-                                }
-                            });
-                            if let Some(props) =
-                                object.get("properties").and_then(|p| p.as_object())
-                            {
-                                for (key, value) in props {
-                                    let rendered = match value {
-                                        serde_json::Value::String(s) => s.clone(),
-                                        other => other.to_string(),
-                                    };
-                                    ui.horizontal(|ui| {
-                                        design::field_label(ui, &format!("{key}:"));
-                                        ui.monospace(
-                                            egui::RichText::new(rendered).color(tokens.foreground),
-                                        );
-                                    });
-                                }
-                            }
-                            ui.horizontal_wrapped(|ui| {
-                                design::field_label(ui, "Links:");
-                                if links.is_empty() {
-                                    design::hint_text(ui, "none yet");
-                                }
-                                for link in &links {
-                                    let kind = str_field(link, "target_kind");
-                                    let target = i64_field(link, "target_local_id");
-                                    let chip_text = match opt_str_field(link, "note") {
-                                        Some(note) => format!(
-                                            "{} · {} ({note})",
-                                            kind,
-                                            str_field(link, "label")
-                                        ),
-                                        None => {
-                                            format!("{} · {}", kind, str_field(link, "label"))
-                                        }
-                                    };
-                                    if design::chip(ui, false, &chip_text)
-                                        .on_hover_text(format!(
-                                            "click to remove this link — {kind} #{target}"
-                                        ))
-                                        .clicked()
-                                    {
-                                        unlink = Some((object_id, kind, target));
-                                    }
-                                }
-                            });
-                            ui.horizontal(|ui| {
-                                let selected_kind = draft.kind.clone();
-                                design::select(
-                                    ui,
-                                    &format!("co-link-kind-{object_id}"),
-                                    &selected_kind,
-                                    130.0,
-                                    |ui| {
-                                        for kind in spp_core::custom_objects::LINK_TARGET_KINDS {
-                                            ui.selectable_value(
-                                                &mut draft.kind,
-                                                kind.to_string(),
-                                                kind,
-                                            );
-                                        }
-                                    },
-                                )
-                                .on_hover_text("what to link this object to");
-                                ui.add_sized(
-                                    [80.0, design::scale::CONTROL_H],
-                                    egui::TextEdit::singleline(&mut draft.id)
-                                        .hint_text("target id"),
-                                )
-                                .on_hover_text(
-                                    "the row id of the customer, organization, conversation…",
-                                );
-                                ui.add_sized(
-                                    [120.0, design::scale::CONTROL_H],
-                                    egui::TextEdit::singleline(&mut draft.note)
-                                        .hint_text("note (optional)"),
-                                );
-                                if design::button(ui, "Link", ButtonVariant::Secondary).clicked() {
-                                    link_object = Some(object_id);
-                                }
-                            });
-                        });
-                    });
-                    self.link_drafts.insert(object_id, draft);
-                }
-                if objects.is_empty() {
-                    design::empty_state(
-                        ui,
-                        Icon::Boxes,
-                        "No objects",
-                        "Create one below or adjust the search — objects store \
-                         per-customer properties used by the graph and AI answers.",
-                    );
-                }
-            });
+        self.objects_cards(
+            ui,
+            &objects,
+            &mut deleted,
+            &mut edit_object,
+            &mut link_object,
+            &mut unlink,
+        );
         let pages = u32::try_from(
             ((self.objects_total + OBJECTS_PAGE_SIZE - 1) / OBJECTS_PAGE_SIZE).max(1),
         )
@@ -995,6 +845,92 @@ impl CustomObjectsPage {
         });
         ui.add_space(10.0);
 
+        self.object_form_card(ui, db);
+        nav
+    }
+
+    fn objects_filter(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        let shown = self.objects.len() as i64;
+        if self.objects_total > shown {
+            let from = i64::from(self.objects_page.max(0)) * OBJECTS_PAGE_SIZE + 1;
+            design::hint_text(
+                ui,
+                &format!(
+                    "showing {from}–{} of {}",
+                    from - 1 + shown,
+                    self.objects_total
+                ),
+            );
+        }
+        ui.add_space(4.0);
+        let apply = design::filter_bar(
+            ui,
+            |ui| {
+                let mut q = self.object_query.clone();
+                let response = ui.add_sized(
+                    [220.0, design::scale::CONTROL_H],
+                    egui::TextEdit::singleline(&mut q).hint_text("search objects…"),
+                );
+                if response.changed() {
+                    self.object_query = q;
+                }
+            },
+            "Search",
+        );
+        if apply.clicked() {
+            self.objects_page = 0;
+            self.reload_objects(db);
+        }
+        ui.add_space(6.0);
+    }
+
+    fn objects_cards(
+        &mut self,
+        ui: &mut egui::Ui,
+        objects: &[serde_json::Value],
+        deleted: &mut Option<(i64, String)>,
+        edit_object: &mut Option<serde_json::Value>,
+        link_object: &mut Option<i64>,
+        unlink: &mut Option<(i64, String, i64)>,
+    ) {
+        egui::ScrollArea::vertical()
+            .id_salt("co-objects")
+            .show(ui, |ui| {
+                let tokens = design::tokens(ui);
+                for object in objects {
+                    let object_id = i64_field(object, "id");
+                    let mut draft = self
+                        .link_drafts
+                        .get(&object_id)
+                        .cloned()
+                        .unwrap_or_default();
+                    let links = self
+                        .object_links
+                        .get(&object_id)
+                        .cloned()
+                        .unwrap_or_default();
+                    ui.push_id(format!("co-object-{object_id}"), |ui| {
+                        design::card(ui, |ui| {
+                            object_card_header(ui, object, tokens, edit_object, deleted);
+                            object_card_links(ui, object_id, &links, unlink);
+                            object_card_link_form(ui, object_id, &mut draft, link_object);
+                        });
+                    });
+                    self.link_drafts.insert(object_id, draft);
+                }
+                if objects.is_empty() {
+                    design::empty_state(
+                        ui,
+                        Icon::Boxes,
+                        "No objects",
+                        "Create one below or adjust the search — objects store \
+                         per-customer properties used by the graph and AI answers.",
+                    );
+                }
+            });
+    }
+
+    fn object_form_card(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         let editing_object = self.edit_object_id.is_some();
         let keys: Vec<String> = self
             .new_object_fields
@@ -1032,31 +968,7 @@ impl CustomObjectsPage {
                 if !editing_object {
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
-                        design::field_label(ui, "Link to:");
-                        let selected_link_kind = link_kind.clone();
-                        design::select(
-                            ui,
-                            "co-new-object-link-kind",
-                            &selected_link_kind,
-                            150.0,
-                            |ui| {
-                                for kind in spp_core::custom_objects::LINK_TARGET_KINDS {
-                                    ui.selectable_value(&mut link_kind, kind.to_string(), kind);
-                                }
-                            },
-                        )
-                        .on_hover_text("what to link the new object to");
-                        ui.add_sized(
-                            [90.0, design::scale::CONTROL_H],
-                            egui::TextEdit::singleline(&mut link_id).hint_text("target id"),
-                        )
-                        .on_hover_text(
-                            "the row id to link — e.g. the customer id; leave empty for no link",
-                        );
-                        ui.add_sized(
-                            [140.0, design::scale::CONTROL_H],
-                            egui::TextEdit::singleline(&mut link_note).hint_text("note (optional)"),
-                        );
+                        object_link_fields(ui, &mut link_kind, &mut link_id, &mut link_note);
                     });
                 }
                 if has_fields || editing_object {
@@ -1089,7 +1001,6 @@ impl CustomObjectsPage {
         self.new_object_link_kind = link_kind;
         self.new_object_link_id = link_id;
         self.new_object_link_note = link_note;
-        nav
     }
 
     fn new_type_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
@@ -1144,62 +1055,7 @@ impl CustomObjectsPage {
                     });
                 }
             });
-            for (idx, draft) in self.new_fields.clone().iter().enumerate() {
-                let mut key = draft.key.clone();
-                let mut label = draft.label.clone();
-                let mut options = draft.options.clone();
-                ui.push_id(format!("co-field-{idx}"), |ui| {
-                    egui::Grid::new(format!("co-field-grid-{idx}"))
-                        .num_columns(5)
-                        .show(ui, |ui| {
-                            let key_label = design::field_label(ui, "Key");
-                            ui.add_sized(
-                                [120.0, design::scale::CONTROL_H],
-                                egui::TextEdit::singleline(&mut key).hint_text("key"),
-                            )
-                            .labelled_by(key_label.id);
-                            let label_label = design::field_label(ui, "Label");
-                            ui.add_sized(
-                                [120.0, design::scale::CONTROL_H],
-                                egui::TextEdit::singleline(&mut label).hint_text("label"),
-                            )
-                            .labelled_by(label_label.id);
-                            design::field_label(ui, "Type");
-                            ui.horizontal(|ui| {
-                                for field_type in FieldType::ALL {
-                                    if design::chip(
-                                        ui,
-                                        self.new_fields[idx].field_type == field_type,
-                                        field_type.as_str(),
-                                    )
-                                    .clicked()
-                                    {
-                                        self.new_fields[idx].field_type = field_type;
-                                    }
-                                }
-                            });
-                            ui.checkbox(&mut self.new_fields[idx].required, "Required");
-                            if self.new_fields[idx].field_type == FieldType::Select {
-                                ui.add_sized(
-                                    [180.0, design::scale::CONTROL_H],
-                                    egui::TextEdit::singleline(&mut options),
-                                )
-                                .on_hover_text("comma-separated options")
-                                .widget_info(|| {
-                                    egui::WidgetInfo::labeled(
-                                        egui::Role::TextInput,
-                                        ui.is_enabled(),
-                                        "select options (comma-separated)",
-                                    )
-                                });
-                            }
-                            ui.end_row();
-                        });
-                });
-                self.new_fields[idx].key = key;
-                self.new_fields[idx].label = label;
-                self.new_fields[idx].options = options;
-            }
+            self.type_field_editors(ui);
             if design::button(
                 ui,
                 if editing {
@@ -1223,12 +1079,202 @@ impl CustomObjectsPage {
             }
         });
     }
+
+    fn type_field_editors(&mut self, ui: &mut egui::Ui) {
+        for (idx, draft) in self.new_fields.clone().iter().enumerate() {
+            let mut key = draft.key.clone();
+            let mut label = draft.label.clone();
+            let mut options = draft.options.clone();
+            ui.push_id(format!("co-field-{idx}"), |ui| {
+                egui::Grid::new(format!("co-field-grid-{idx}"))
+                    .num_columns(5)
+                    .show(ui, |ui| {
+                        let key_label = design::field_label(ui, "Key");
+                        ui.add_sized(
+                            [120.0, design::scale::CONTROL_H],
+                            egui::TextEdit::singleline(&mut key).hint_text("key"),
+                        )
+                        .labelled_by(key_label.id);
+                        let label_label = design::field_label(ui, "Label");
+                        ui.add_sized(
+                            [120.0, design::scale::CONTROL_H],
+                            egui::TextEdit::singleline(&mut label).hint_text("label"),
+                        )
+                        .labelled_by(label_label.id);
+                        design::field_label(ui, "Type");
+                        ui.horizontal(|ui| {
+                            for field_type in FieldType::ALL {
+                                if design::chip(
+                                    ui,
+                                    self.new_fields[idx].field_type == field_type,
+                                    field_type.as_str(),
+                                )
+                                .clicked()
+                                {
+                                    self.new_fields[idx].field_type = field_type;
+                                }
+                            }
+                        });
+                        ui.checkbox(&mut self.new_fields[idx].required, "Required");
+                        if self.new_fields[idx].field_type == FieldType::Select {
+                            ui.add_sized(
+                                [180.0, design::scale::CONTROL_H],
+                                egui::TextEdit::singleline(&mut options),
+                            )
+                            .on_hover_text("comma-separated options")
+                            .widget_info(|| {
+                                egui::WidgetInfo::labeled(
+                                    egui::Role::TextInput,
+                                    ui.is_enabled(),
+                                    "select options (comma-separated)",
+                                )
+                            });
+                        }
+                        ui.end_row();
+                    });
+            });
+            self.new_fields[idx].key = key;
+            self.new_fields[idx].label = label;
+            self.new_fields[idx].options = options;
+        }
+    }
 }
 
 impl Default for CustomObjectsPage {
     fn default() -> Self {
         Self::new()
     }
+}
+
+fn object_card_header(
+    ui: &mut egui::Ui,
+    object: &serde_json::Value,
+    tokens: &design::Tokens,
+    edit_object: &mut Option<serde_json::Value>,
+    deleted: &mut Option<(i64, String)>,
+) {
+    ui.horizontal(|ui| {
+        ui.label(
+            egui::RichText::new(str_field(object, "title"))
+                .size(13.5)
+                .strong()
+                .color(tokens.foreground),
+        );
+        if design::button(ui, design::EDIT_LABEL, ButtonVariant::Outline).clicked() {
+            *edit_object = Some(object.clone());
+        }
+        if design::button(ui, design::DELETE_LABEL, ButtonVariant::Destructive).clicked() {
+            *deleted = Some((i64_field(object, "id"), str_field(object, "title")));
+        }
+    });
+    if let Some(props) = object.get("properties").and_then(|p| p.as_object()) {
+        for (key, value) in props {
+            let rendered = match value {
+                serde_json::Value::String(s) => s.clone(),
+                other => other.to_string(),
+            };
+            ui.horizontal(|ui| {
+                design::field_label(ui, &format!("{key}:"));
+                ui.monospace(egui::RichText::new(rendered).color(tokens.foreground));
+            });
+        }
+    }
+}
+
+fn object_card_links(
+    ui: &mut egui::Ui,
+    object_id: i64,
+    links: &[serde_json::Value],
+    unlink: &mut Option<(i64, String, i64)>,
+) {
+    ui.horizontal_wrapped(|ui| {
+        design::field_label(ui, "Links:");
+        if links.is_empty() {
+            design::hint_text(ui, "none yet");
+        }
+        for link in links {
+            let kind = str_field(link, "target_kind");
+            let target = i64_field(link, "target_local_id");
+            let chip_text = match opt_str_field(link, "note") {
+                Some(note) => format!("{} · {} ({note})", kind, str_field(link, "label")),
+                None => {
+                    format!("{} · {}", kind, str_field(link, "label"))
+                }
+            };
+            if design::chip(ui, false, &chip_text)
+                .on_hover_text(format!("click to remove this link — {kind} #{target}"))
+                .clicked()
+            {
+                *unlink = Some((object_id, kind, target));
+            }
+        }
+    });
+}
+
+fn object_card_link_form(
+    ui: &mut egui::Ui,
+    object_id: i64,
+    draft: &mut LinkDraft,
+    link_object: &mut Option<i64>,
+) {
+    ui.horizontal(|ui| {
+        let selected_kind = draft.kind.clone();
+        design::select(
+            ui,
+            &format!("co-link-kind-{object_id}"),
+            &selected_kind,
+            130.0,
+            |ui| {
+                for kind in spp_core::custom_objects::LINK_TARGET_KINDS {
+                    ui.selectable_value(&mut draft.kind, kind.to_string(), kind);
+                }
+            },
+        )
+        .on_hover_text("what to link this object to");
+        ui.add_sized(
+            [80.0, design::scale::CONTROL_H],
+            egui::TextEdit::singleline(&mut draft.id).hint_text("target id"),
+        )
+        .on_hover_text("the row id of the customer, organization, conversation…");
+        ui.add_sized(
+            [120.0, design::scale::CONTROL_H],
+            egui::TextEdit::singleline(&mut draft.note).hint_text("note (optional)"),
+        );
+        if design::button(ui, "Link", ButtonVariant::Secondary).clicked() {
+            *link_object = Some(object_id);
+        }
+    });
+}
+
+fn object_link_fields(
+    ui: &mut egui::Ui,
+    link_kind: &mut String,
+    link_id: &mut String,
+    link_note: &mut String,
+) {
+    design::field_label(ui, "Link to:");
+    let selected_link_kind = link_kind.clone();
+    design::select(
+        ui,
+        "co-new-object-link-kind",
+        &selected_link_kind,
+        150.0,
+        |ui| {
+            for kind in spp_core::custom_objects::LINK_TARGET_KINDS {
+                ui.selectable_value(link_kind, kind.to_string(), kind);
+            }
+        },
+    )
+    .on_hover_text("what to link the new object to");
+    ui.add_sized(
+        [90.0, design::scale::CONTROL_H],
+        egui::TextEdit::singleline(link_id).hint_text("target id"),
+    )
+    .on_hover_text("the row id to link — e.g. the customer id; leave empty for no link");
+    ui.add_sized(
+        [140.0, design::scale::CONTROL_H],
+        egui::TextEdit::singleline(link_note).hint_text("note (optional)"),
+    );
 }
 
 fn coerce_property_value(

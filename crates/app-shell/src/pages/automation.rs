@@ -430,108 +430,12 @@ impl AutomationPage {
         let mut toggled: Option<(i64, bool)> = None;
         let mut delete_requested: Option<(i64, String)> = None;
         let mut edit_requested: Option<AutomationRule> = None;
-        design::card_titled_wide(
+        rules_card(
             ui,
-            "Rules",
-            Some(&format!(
-                "{} rule{}",
-                rules.len(),
-                if rules.len() == 1 { "" } else { "s" }
-            )),
-            |ui| {
-                if rules.is_empty() {
-                    design::empty_state(
-                        ui,
-                        Icon::Zap,
-                        "No automation rules yet",
-                        "Create a rule with \"New Rule\" above — enabled \
-                         rules act on incoming conversations \
-                         automatically; actions that need review park \
-                         in the approvals queue below.",
-                    );
-                    return;
-                }
-                design::data_table(
-                    ui,
-                    "automation-rule-table",
-                    &["Name", "When", "Then", ""],
-                    rules.len(),
-                    26.0,
-                    |ui, i| {
-                        let t = design::tokens(ui);
-                        let rule = &rules[i];
-                        let id = rule.id.unwrap_or(0);
-                        ui.label(
-                            egui::RichText::new(rule.name.as_str())
-                                .size(13.0)
-                                .strong()
-                                .color(t.foreground),
-                        );
-                        if trigger_is_legacy(&rule.trigger) {
-                            ui.horizontal(|ui| {
-                                ui.label(
-                                    egui::RichText::new(trigger_description(&rule.trigger))
-                                        .size(13.0)
-                                        .color(t.muted_foreground),
-                                );
-                                Icon::AlertTriangle.show(ui, 13.0, t.warning_foreground);
-                                ui.label(
-                                    egui::RichText::new("legacy trigger — never fires")
-                                        .small()
-                                        .color(t.warning_foreground),
-                                );
-                            })
-                            .response
-                            .on_hover_text(
-                                "This rule uses a legacy trigger with no emitter in the \
-                                 engine — it can never run. Rules can only start on a new \
-                                 customer conversation or a customer reply.",
-                            );
-                        } else {
-                            ui.label(
-                                egui::RichText::new(trigger_description(&rule.trigger))
-                                    .size(13.0)
-                                    .color(t.foreground),
-                            );
-                        }
-                        ui.horizontal(|ui| {
-                            let action = action_description(&rule.action);
-                            ui.label(egui::RichText::new(action).size(13.0).color(t.foreground));
-                            if rule.action.requires_approval() {
-                                Icon::AlertTriangle.show(ui, 13.0, t.warning_foreground);
-                                ui.label(
-                                    egui::RichText::new("(needs approval)")
-                                        .small()
-                                        .color(t.warning_foreground),
-                                );
-                            }
-                        });
-                        ui.horizontal(|ui| {
-                            if design::chip(
-                                ui,
-                                rule.enabled,
-                                if rule.enabled { "enabled" } else { "disabled" },
-                            )
-                            .clicked()
-                            {
-                                toggled = Some((id, !rule.enabled));
-                            }
-                            if design::button(ui, design::EDIT_LABEL, ButtonVariant::Outline)
-                                .on_hover_text("open this rule in the form above")
-                                .clicked()
-                            {
-                                edit_requested = Some(rule.clone());
-                            }
-                            if design::button(ui, design::DELETE_LABEL, ButtonVariant::Destructive)
-                                .on_hover_text("asks for confirmation before deleting")
-                                .clicked()
-                            {
-                                delete_requested = Some((id, rule.name.clone()));
-                            }
-                        });
-                    },
-                );
-            },
+            &rules,
+            &mut toggled,
+            &mut edit_requested,
+            &mut delete_requested,
         );
         if let Some((id, enabled)) = toggled {
             self.toggle_rule(db, id, enabled);
@@ -548,65 +452,7 @@ impl AutomationPage {
         ui.add_space(10.0);
 
         let approvals = self.approvals.clone();
-        let approvals_empty = approvals.is_empty();
-        let mut decided: Option<(i64, bool)> = None;
-        design::card_titled(
-            ui,
-            "Pending approvals",
-            Some(&format!(
-                "{} pending approval{}",
-                approvals.len(),
-                if approvals.len() == 1 { "" } else { "s" }
-            )),
-            |ui| {
-                if approvals_empty {
-                    design::empty_state(
-                        ui,
-                        Icon::Clock,
-                        "No approvals waiting",
-                        "Actions that need review will park here.",
-                    );
-                    return;
-                }
-                let t = design::tokens(ui);
-                egui::ScrollArea::vertical()
-                    .id_salt("automation-approvals")
-                    .show(ui, |ui| {
-                        for approval in &approvals {
-                            design::card(ui, |ui| {
-                                ui.label(
-                                    egui::RichText::new(format!(
-                                        "rule #{} on conversation #{}",
-                                        approval.rule_id, approval.conversation_id
-                                    ))
-                                    .size(13.0)
-                                    .strong()
-                                    .color(t.foreground),
-                                );
-                                let human = spp_core::automation::describe_action_json(
-                                    &approval.proposed_action,
-                                );
-                                design::badge(ui, &human, BadgeTone::Neutral);
-                                ui.collapsing("raw proposed action", |ui| {
-                                    ui.monospace(&approval.proposed_action);
-                                });
-                                ui.horizontal(|ui| {
-                                    if design::button(ui, "Approve", ButtonVariant::Outline)
-                                        .clicked()
-                                    {
-                                        decided = Some((approval.id, true));
-                                    }
-                                    if design::button(ui, "Reject", ButtonVariant::Destructive)
-                                        .clicked()
-                                    {
-                                        decided = Some((approval.id, false));
-                                    }
-                                });
-                            });
-                        }
-                    });
-            },
-        );
+        let decided = approvals_card(ui, &approvals);
         if !rules.is_empty() {
             design::list_end_note(
                 ui,
@@ -667,63 +513,7 @@ impl AutomationPage {
                 });
                 ui.end_row();
 
-                match self.action_kind {
-                    ActionKind::Assign => {
-                        design::field_label(ui, "Assignee");
-                        let assign_label = self
-                            .action_assignee_pick
-                            .and_then(|id| {
-                                self.users
-                                    .iter()
-                                    .find(|(uid, _)| *uid == id)
-                                    .map(|(_, name)| name.clone())
-                            })
-                            .unwrap_or_else(|| "pick a user…".into());
-                        design::select(ui, "automation-assign", &assign_label, 200.0, |ui| {
-                            for (id, name) in self.users.clone() {
-                                ui.selectable_value(
-                                    &mut self.action_assignee_pick,
-                                    Some(id),
-                                    &name,
-                                );
-                            }
-                        });
-                        ui.end_row();
-                    }
-                    ActionKind::AddTag => {
-                        design::field_label(ui, "Tag");
-                        ui.add_sized(
-                            [180.0, design::scale::CONTROL_H],
-                            egui::TextEdit::singleline(&mut self.action_tag).hint_text("tag"),
-                        );
-                        ui.end_row();
-                    }
-                    ActionKind::SendNote => {
-                        design::field_label(ui, "Note body");
-                        ui.add_sized(
-                            [260.0, design::scale::CONTROL_H],
-                            egui::TextEdit::singleline(&mut self.action_note)
-                                .hint_text("note body"),
-                        );
-                        ui.end_row();
-                    }
-                    ActionKind::ChangeStatus => {
-                        design::field_label(ui, "Status");
-                        let active = CONVERSATION_STATUSES
-                            .iter()
-                            .position(|s| *s == self.action_status)
-                            .unwrap_or(usize::MAX);
-                        if let Some(i) = design::segmented(
-                            ui,
-                            "automation-status",
-                            &CONVERSATION_STATUSES,
-                            active,
-                        ) {
-                            self.action_status = CONVERSATION_STATUSES[i].to_string();
-                        }
-                        ui.end_row();
-                    }
-                }
+                self.rule_action_fields(ui);
             });
             ui.horizontal(|ui| {
                 if design::button(
@@ -747,6 +537,58 @@ impl AutomationPage {
             });
         });
     }
+
+    fn rule_action_fields(&mut self, ui: &mut egui::Ui) {
+        match self.action_kind {
+            ActionKind::Assign => {
+                design::field_label(ui, "Assignee");
+                let assign_label = self
+                    .action_assignee_pick
+                    .and_then(|id| {
+                        self.users
+                            .iter()
+                            .find(|(uid, _)| *uid == id)
+                            .map(|(_, name)| name.clone())
+                    })
+                    .unwrap_or_else(|| "pick a user…".into());
+                design::select(ui, "automation-assign", &assign_label, 200.0, |ui| {
+                    for (id, name) in self.users.clone() {
+                        ui.selectable_value(&mut self.action_assignee_pick, Some(id), &name);
+                    }
+                });
+                ui.end_row();
+            }
+            ActionKind::AddTag => {
+                design::field_label(ui, "Tag");
+                ui.add_sized(
+                    [180.0, design::scale::CONTROL_H],
+                    egui::TextEdit::singleline(&mut self.action_tag).hint_text("tag"),
+                );
+                ui.end_row();
+            }
+            ActionKind::SendNote => {
+                design::field_label(ui, "Note body");
+                ui.add_sized(
+                    [260.0, design::scale::CONTROL_H],
+                    egui::TextEdit::singleline(&mut self.action_note).hint_text("note body"),
+                );
+                ui.end_row();
+            }
+            ActionKind::ChangeStatus => {
+                design::field_label(ui, "Status");
+                let active = CONVERSATION_STATUSES
+                    .iter()
+                    .position(|s| *s == self.action_status)
+                    .unwrap_or(usize::MAX);
+                if let Some(i) =
+                    design::segmented(ui, "automation-status", &CONVERSATION_STATUSES, active)
+                {
+                    self.action_status = CONVERSATION_STATUSES[i].to_string();
+                }
+                ui.end_row();
+            }
+        }
+    }
 }
 
 impl Default for AutomationPage {
@@ -762,6 +604,187 @@ fn required(s: &str, what: &str) -> Result<String, String> {
     } else {
         Ok(trimmed.to_string())
     }
+}
+
+fn rules_card(
+    ui: &mut egui::Ui,
+    rules: &[AutomationRule],
+    toggled: &mut Option<(i64, bool)>,
+    edit_requested: &mut Option<AutomationRule>,
+    delete_requested: &mut Option<(i64, String)>,
+) {
+    design::card_titled_wide(
+        ui,
+        "Rules",
+        Some(&format!(
+            "{} rule{}",
+            rules.len(),
+            if rules.len() == 1 { "" } else { "s" }
+        )),
+        |ui| {
+            if rules.is_empty() {
+                design::empty_state(
+                    ui,
+                    Icon::Zap,
+                    "No automation rules yet",
+                    "Create a rule with \"New Rule\" above — enabled \
+                     rules act on incoming conversations \
+                     automatically; actions that need review park \
+                     in the approvals queue below.",
+                );
+                return;
+            }
+            design::data_table(
+                ui,
+                "automation-rule-table",
+                &["Name", "When", "Then", ""],
+                rules.len(),
+                26.0,
+                |ui, i| {
+                    rule_row(ui, &rules[i], toggled, edit_requested, delete_requested);
+                },
+            );
+        },
+    );
+}
+
+fn rule_row(
+    ui: &mut egui::Ui,
+    rule: &AutomationRule,
+    toggled: &mut Option<(i64, bool)>,
+    edit_requested: &mut Option<AutomationRule>,
+    delete_requested: &mut Option<(i64, String)>,
+) {
+    let t = design::tokens(ui);
+    let id = rule.id.unwrap_or(0);
+    ui.label(
+        egui::RichText::new(rule.name.as_str())
+            .size(13.0)
+            .strong()
+            .color(t.foreground),
+    );
+    if trigger_is_legacy(&rule.trigger) {
+        ui.horizontal(|ui| {
+            ui.label(
+                egui::RichText::new(trigger_description(&rule.trigger))
+                    .size(13.0)
+                    .color(t.muted_foreground),
+            );
+            Icon::AlertTriangle.show(ui, 13.0, t.warning_foreground);
+            ui.label(
+                egui::RichText::new("legacy trigger — never fires")
+                    .small()
+                    .color(t.warning_foreground),
+            );
+        })
+        .response
+        .on_hover_text(
+            "This rule uses a legacy trigger with no emitter in the \
+             engine — it can never run. Rules can only start on a new \
+             customer conversation or a customer reply.",
+        );
+    } else {
+        ui.label(
+            egui::RichText::new(trigger_description(&rule.trigger))
+                .size(13.0)
+                .color(t.foreground),
+        );
+    }
+    ui.horizontal(|ui| {
+        let action = action_description(&rule.action);
+        ui.label(egui::RichText::new(action).size(13.0).color(t.foreground));
+        if rule.action.requires_approval() {
+            Icon::AlertTriangle.show(ui, 13.0, t.warning_foreground);
+            ui.label(
+                egui::RichText::new("(needs approval)")
+                    .small()
+                    .color(t.warning_foreground),
+            );
+        }
+    });
+    ui.horizontal(|ui| {
+        if design::chip(
+            ui,
+            rule.enabled,
+            if rule.enabled { "enabled" } else { "disabled" },
+        )
+        .clicked()
+        {
+            *toggled = Some((id, !rule.enabled));
+        }
+        if design::button(ui, design::EDIT_LABEL, ButtonVariant::Outline)
+            .on_hover_text("open this rule in the form above")
+            .clicked()
+        {
+            *edit_requested = Some(rule.clone());
+        }
+        if design::button(ui, design::DELETE_LABEL, ButtonVariant::Destructive)
+            .on_hover_text("asks for confirmation before deleting")
+            .clicked()
+        {
+            *delete_requested = Some((id, rule.name.clone()));
+        }
+    });
+}
+
+fn approvals_card(ui: &mut egui::Ui, approvals: &[ApprovalRow]) -> Option<(i64, bool)> {
+    let mut decided: Option<(i64, bool)> = None;
+    design::card_titled(
+        ui,
+        "Pending approvals",
+        Some(&format!(
+            "{} pending approval{}",
+            approvals.len(),
+            if approvals.len() == 1 { "" } else { "s" }
+        )),
+        |ui| {
+            if approvals.is_empty() {
+                design::empty_state(
+                    ui,
+                    Icon::Clock,
+                    "No approvals waiting",
+                    "Actions that need review will park here.",
+                );
+                return;
+            }
+            let t = design::tokens(ui);
+            egui::ScrollArea::vertical()
+                .id_salt("automation-approvals")
+                .show(ui, |ui| {
+                    for approval in approvals {
+                        design::card(ui, |ui| {
+                            ui.label(
+                                egui::RichText::new(format!(
+                                    "rule #{} on conversation #{}",
+                                    approval.rule_id, approval.conversation_id
+                                ))
+                                .size(13.0)
+                                .strong()
+                                .color(t.foreground),
+                            );
+                            let human = spp_core::automation::describe_action_json(
+                                &approval.proposed_action,
+                            );
+                            design::badge(ui, &human, BadgeTone::Neutral);
+                            ui.collapsing("raw proposed action", |ui| {
+                                ui.monospace(&approval.proposed_action);
+                            });
+                            ui.horizontal(|ui| {
+                                if design::button(ui, "Approve", ButtonVariant::Outline).clicked() {
+                                    decided = Some((approval.id, true));
+                                }
+                                if design::button(ui, "Reject", ButtonVariant::Destructive)
+                                    .clicked()
+                                {
+                                    decided = Some((approval.id, false));
+                                }
+                            });
+                        });
+                    }
+                });
+        },
+    );
+    decided
 }
 
 #[cfg(test)]

@@ -329,116 +329,14 @@ impl CustomersPage {
             design::page_counter(ui, &self.count_label());
         });
 
-        let mut enter_apply = false;
-        let apply = design::filter_bar(
-            ui,
-            |ui| {
-                let mut search = self.search_edit.clone();
-                let response = ui.add_sized(
-                    [280.0, 30.0],
-                    egui::TextEdit::singleline(&mut search)
-                        .hint_text("Search customers by name or email…"),
-                );
-                if response.changed() {
-                    self.search_edit = search;
-                }
-                enter_apply =
-                    response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            },
-            "Search",
-        );
-        if apply.clicked() || enter_apply {
-            let trimmed = self.search_edit.trim();
-            self.applied_query = if trimmed.is_empty() {
-                None
-            } else {
-                Some(trimmed.to_string())
-            };
-            self.page = 1;
-            self.reload_search(db);
-        }
+        self.search_filter(ui, db);
         if let Some(err) = &self.error {
             design::error_note(ui, err);
         }
         ui.add_space(design::scale::space::SP2);
 
         let rows = self.rows.clone();
-        let mut pick: Option<i64> = None;
-        if rows.is_empty() {
-            design::empty_state(
-                ui,
-                Icon::Users,
-                "No customers loaded yet",
-                "Search by name or email and press Enter.",
-            );
-        } else {
-            design::data_table(
-                ui,
-                "customers",
-                &["Name", "Email", "Conversations", "Last Contact", ""],
-                rows.len(),
-                design::scale::ROW_H,
-                |ui, i| {
-                    let row = &rows[i];
-                    let t = design::tokens(ui);
-                    design::dt_cell(
-                        ui,
-                        190.0,
-                        egui::RichText::new(&row.display_name)
-                            .size(design::scale::text::BODY)
-                            .strong()
-                            .color(t.foreground),
-                        false,
-                    );
-                    design::dt_cell(
-                        ui,
-                        230.0,
-                        egui::RichText::new(row.email.as_deref().unwrap_or(design::MISSING_VALUE))
-                            .size(design::scale::text::BODY)
-                            .color(t.foreground),
-                        false,
-                    );
-                    design::dt_cell(
-                        ui,
-                        90.0,
-                        egui::RichText::new(row.conversation_count.to_string())
-                            .size(design::scale::text::SMALL_HALF)
-                            .monospace()
-                            .color(t.foreground),
-                        true,
-                    );
-                    design::dt_cell(
-                        ui,
-                        140.0,
-                        egui::RichText::new(
-                            row.last_contact
-                                .as_deref()
-                                .map(relative_time)
-                                .unwrap_or_else(|| "Never".into()),
-                        )
-                        .size(design::scale::text::SMALL_HALF)
-                        .color(t.muted_foreground),
-                        false,
-                    );
-                    ui.allocate_ui_with_layout(
-                        egui::vec2(70.0, design::scale::ROW_H),
-                        egui::Layout::left_to_right(egui::Align::Center),
-                        |ui| {
-                            if design::button(ui, "Open", ButtonVariant::Outline)
-                                .on_hover_text(format!(
-                                    "open {} — conversations, support health and the AI \
-                                     interaction profile",
-                                    row.display_name
-                                ))
-                                .clicked()
-                            {
-                                pick = Some(row.id);
-                            }
-                        },
-                    );
-                },
-            );
-        }
+        let pick = customers_table(ui, &rows);
 
         let pages = u32::try_from((self.total + CUSTOMERS_PAGE_SIZE - 1) / CUSTOMERS_PAGE_SIZE)
             .unwrap_or(1);
@@ -472,6 +370,41 @@ impl CustomersPage {
             self.open_profile(db, id);
         }
 
+        self.profile_panel(ui)
+    }
+
+    fn search_filter(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        let mut enter_apply = false;
+        let apply = design::filter_bar(
+            ui,
+            |ui| {
+                let mut search = self.search_edit.clone();
+                let response = ui.add_sized(
+                    [280.0, 30.0],
+                    egui::TextEdit::singleline(&mut search)
+                        .hint_text("Search customers by name or email…"),
+                );
+                if response.changed() {
+                    self.search_edit = search;
+                }
+                enter_apply =
+                    response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            },
+            "Search",
+        );
+        if apply.clicked() || enter_apply {
+            let trimmed = self.search_edit.trim();
+            self.applied_query = if trimmed.is_empty() {
+                None
+            } else {
+                Some(trimmed.to_string())
+            };
+            self.page = 1;
+            self.reload_search(db);
+        }
+    }
+
+    fn profile_panel(&mut self, ui: &mut egui::Ui) -> Option<NavRequest> {
         let profile = self.profile.clone();
         let interaction = self.interaction.clone();
         let health = self.health.clone();
@@ -561,6 +494,86 @@ impl Default for CustomersPage {
     fn default() -> Self {
         Self::new()
     }
+}
+
+fn customers_table(ui: &mut egui::Ui, rows: &[CustomerRow]) -> Option<i64> {
+    let mut pick: Option<i64> = None;
+    if rows.is_empty() {
+        design::empty_state(
+            ui,
+            Icon::Users,
+            "No customers loaded yet",
+            "Search by name or email and press Enter.",
+        );
+    } else {
+        design::data_table(
+            ui,
+            "customers",
+            &["Name", "Email", "Conversations", "Last Contact", ""],
+            rows.len(),
+            design::scale::ROW_H,
+            |ui, i| {
+                let row = &rows[i];
+                let t = design::tokens(ui);
+                design::dt_cell(
+                    ui,
+                    190.0,
+                    egui::RichText::new(&row.display_name)
+                        .size(design::scale::text::BODY)
+                        .strong()
+                        .color(t.foreground),
+                    false,
+                );
+                design::dt_cell(
+                    ui,
+                    230.0,
+                    egui::RichText::new(row.email.as_deref().unwrap_or(design::MISSING_VALUE))
+                        .size(design::scale::text::BODY)
+                        .color(t.foreground),
+                    false,
+                );
+                design::dt_cell(
+                    ui,
+                    90.0,
+                    egui::RichText::new(row.conversation_count.to_string())
+                        .size(design::scale::text::SMALL_HALF)
+                        .monospace()
+                        .color(t.foreground),
+                    true,
+                );
+                design::dt_cell(
+                    ui,
+                    140.0,
+                    egui::RichText::new(
+                        row.last_contact
+                            .as_deref()
+                            .map(relative_time)
+                            .unwrap_or_else(|| "Never".into()),
+                    )
+                    .size(design::scale::text::SMALL_HALF)
+                    .color(t.muted_foreground),
+                    false,
+                );
+                ui.allocate_ui_with_layout(
+                    egui::vec2(70.0, design::scale::ROW_H),
+                    egui::Layout::left_to_right(egui::Align::Center),
+                    |ui| {
+                        if design::button(ui, "Open", ButtonVariant::Outline)
+                            .on_hover_text(format!(
+                                "open {} — conversations, support health and the AI \
+                                 interaction profile",
+                                row.display_name
+                            ))
+                            .clicked()
+                        {
+                            pick = Some(row.id);
+                        }
+                    },
+                );
+            },
+        );
+    }
+    pick
 }
 
 fn record_meta(contact: &ContactCard) -> String {

@@ -459,81 +459,15 @@ impl ConnectorsPage {
         let mut deleted: Option<(i64, String)> = None;
         let mut refreshed: Option<i64> = None;
         let mut edit_requested: Option<serde_json::Value> = None;
-        if connectors.is_empty() {
-            design::empty_state(
-                ui,
-                Icon::Plug,
-                "No connectors yet",
-                "Create a connector with \"New Connector\" above — HTTP endpoints \
-                 and CSV files attach as read-only tables the AI tools can query.",
-            );
-        } else {
-            let selected = self.selected;
-            design::data_table(
-                ui,
-                "connector-table",
-                &["name", "kind", "health", "refresh", "last sync", ""],
-                connectors.len(),
-                26.0,
-                |ui, i| {
-                    let t = design::tokens(ui);
-                    let record = &connectors[i];
-                    let id = i64_field(record, "id");
-                    let name = str_field(record, "name");
-                    let kind = str_field(record, "kind");
-                    let health = str_field(record, "health");
-                    let refresh_method = str_field(record, "refresh_method");
-                    let last_sync = opt_str_field(record, "last_sync_at")
-                        .unwrap_or_else(|| design::MISSING_VALUE.into());
-                    let last_sync_rows = record.get("last_sync_rows").and_then(|v| v.as_i64());
-                    let sync_label = match last_sync_rows {
-                        Some(n) => format!("{last_sync} · {n} rows"),
-                        None => last_sync.clone(),
-                    };
-                    let sync_hover = opt_str_field(record, "last_sync_error")
-                        .or_else(|| opt_str_field(record, "last_sync_status"));
-                    if design::chip(ui, selected == Some(id), &name).clicked() {
-                        picked = Some(id);
-                    }
-                    ui.monospace(egui::RichText::new(kind).color(t.muted_foreground));
-                    ui.horizontal(|ui| {
-                        design::status_dot(ui, health_tone(&health), false);
-                        design::badge(ui, &health, health_tone(&health));
-                    });
-                    ui.label(
-                        egui::RichText::new(refresh_method)
-                            .size(13.0)
-                            .color(t.foreground),
-                    );
-                    ui.monospace(egui::RichText::new(sync_label).color(t.muted_foreground))
-                        .on_hover_text(sync_hover.unwrap_or_else(|| {
-                            "the last refresh outcome for this connector".into()
-                        }));
-                    ui.horizontal(|ui| {
-                        if design::button_with_icon(
-                            ui,
-                            Icon::Refresh,
-                            "refresh",
-                            ButtonVariant::Outline,
-                        )
-                        .on_hover_text("fetch once now — the outcome lands as a toast and here")
-                        .clicked()
-                        {
-                            refreshed = Some(id);
-                        }
-                        if design::button(ui, design::EDIT_LABEL, ButtonVariant::Outline).clicked()
-                        {
-                            edit_requested = Some(record.clone());
-                        }
-                        if design::button(ui, design::DELETE_LABEL, ButtonVariant::Destructive)
-                            .clicked()
-                        {
-                            deleted = Some((id, name.clone()));
-                        }
-                    });
-                },
-            );
-        }
+        connectors_table(
+            ui,
+            &connectors,
+            self.selected,
+            &mut picked,
+            &mut deleted,
+            &mut refreshed,
+            &mut edit_requested,
+        );
         if let Some(id) = picked {
             self.selected = Some(id);
             self.reload_rows(db, id);
@@ -671,57 +605,7 @@ impl ConnectorsPage {
                 ui.checkbox(&mut self.new_allowed_ai, "AI tools may query");
                 ui.end_row();
             });
-            if self.new_kind == Kind::Http {
-                ui.add_space(4.0);
-                design::form_grid(ui, "connector-auth", |ui| {
-                    design::field_label(ui, "Credentials");
-                    ui.horizontal(|ui| {
-                        for mode in AuthMode::ALL {
-                            if design::chip(ui, self.new_auth_mode == mode, mode.label()).clicked()
-                            {
-                                self.new_auth_mode = mode;
-                            }
-                        }
-                    })
-                    .response
-                    .on_hover_text(
-                        "http connectors only — a custom header (e.g. an API key) \
-                         or a bearer token; csv connectors read local files",
-                    );
-                    ui.end_row();
-                    match self.new_auth_mode {
-                        AuthMode::None => {}
-                        AuthMode::Header => {
-                            let hn_label = design::field_label(ui, "Header name");
-                            ui.add_sized(
-                                [180.0, design::scale::CONTROL_H],
-                                egui::TextEdit::singleline(&mut self.new_header_name)
-                                    .hint_text("X-Api-Key"),
-                            )
-                            .labelled_by(hn_label.id);
-                            ui.end_row();
-                            let hv_label = design::field_label(ui, "Header value");
-                            ui.add_sized(
-                                [260.0, design::scale::CONTROL_H],
-                                egui::TextEdit::singleline(&mut self.new_header_value)
-                                    .hint_text("the API key value"),
-                            )
-                            .labelled_by(hv_label.id);
-                            ui.end_row();
-                        }
-                        AuthMode::Bearer => {
-                            let token_label = design::field_label(ui, "Bearer token");
-                            ui.add_sized(
-                                [280.0, design::scale::CONTROL_H],
-                                egui::TextEdit::singleline(&mut self.new_token)
-                                    .hint_text("the bearer token"),
-                            )
-                            .labelled_by(token_label.id);
-                            ui.end_row();
-                        }
-                    }
-                });
-            }
+            self.connector_auth_fields(ui);
             ui.horizontal(|ui| {
                 if design::button(
                     ui,
@@ -744,12 +628,161 @@ impl ConnectorsPage {
             });
         });
     }
+
+    fn connector_auth_fields(&mut self, ui: &mut egui::Ui) {
+        if self.new_kind == Kind::Http {
+            ui.add_space(4.0);
+            design::form_grid(ui, "connector-auth", |ui| {
+                design::field_label(ui, "Credentials");
+                ui.horizontal(|ui| {
+                    for mode in AuthMode::ALL {
+                        if design::chip(ui, self.new_auth_mode == mode, mode.label()).clicked() {
+                            self.new_auth_mode = mode;
+                        }
+                    }
+                })
+                .response
+                .on_hover_text(
+                    "http connectors only — a custom header (e.g. an API key) \
+                     or a bearer token; csv connectors read local files",
+                );
+                ui.end_row();
+                match self.new_auth_mode {
+                    AuthMode::None => {}
+                    AuthMode::Header => {
+                        let hn_label = design::field_label(ui, "Header name");
+                        ui.add_sized(
+                            [180.0, design::scale::CONTROL_H],
+                            egui::TextEdit::singleline(&mut self.new_header_name)
+                                .hint_text("X-Api-Key"),
+                        )
+                        .labelled_by(hn_label.id);
+                        ui.end_row();
+                        let hv_label = design::field_label(ui, "Header value");
+                        ui.add_sized(
+                            [260.0, design::scale::CONTROL_H],
+                            egui::TextEdit::singleline(&mut self.new_header_value)
+                                .hint_text("the API key value"),
+                        )
+                        .labelled_by(hv_label.id);
+                        ui.end_row();
+                    }
+                    AuthMode::Bearer => {
+                        let token_label = design::field_label(ui, "Bearer token");
+                        ui.add_sized(
+                            [280.0, design::scale::CONTROL_H],
+                            egui::TextEdit::singleline(&mut self.new_token)
+                                .hint_text("the bearer token"),
+                        )
+                        .labelled_by(token_label.id);
+                        ui.end_row();
+                    }
+                }
+            });
+        }
+    }
 }
 
 impl Default for ConnectorsPage {
     fn default() -> Self {
         Self::new()
     }
+}
+
+fn connectors_table(
+    ui: &mut egui::Ui,
+    connectors: &[serde_json::Value],
+    selected: Option<i64>,
+    picked: &mut Option<i64>,
+    deleted: &mut Option<(i64, String)>,
+    refreshed: &mut Option<i64>,
+    edit_requested: &mut Option<serde_json::Value>,
+) {
+    if connectors.is_empty() {
+        design::empty_state(
+            ui,
+            Icon::Plug,
+            "No connectors yet",
+            "Create a connector with \"New Connector\" above — HTTP endpoints \
+             and CSV files attach as read-only tables the AI tools can query.",
+        );
+    } else {
+        design::data_table(
+            ui,
+            "connector-table",
+            &["name", "kind", "health", "refresh", "last sync", ""],
+            connectors.len(),
+            26.0,
+            |ui, i| {
+                connector_row(
+                    ui,
+                    &connectors[i],
+                    selected,
+                    picked,
+                    refreshed,
+                    edit_requested,
+                    deleted,
+                );
+            },
+        );
+    }
+}
+
+fn connector_row(
+    ui: &mut egui::Ui,
+    record: &serde_json::Value,
+    selected: Option<i64>,
+    picked: &mut Option<i64>,
+    refreshed: &mut Option<i64>,
+    edit_requested: &mut Option<serde_json::Value>,
+    deleted: &mut Option<(i64, String)>,
+) {
+    let t = design::tokens(ui);
+    let id = i64_field(record, "id");
+    let name = str_field(record, "name");
+    let kind = str_field(record, "kind");
+    let health = str_field(record, "health");
+    let refresh_method = str_field(record, "refresh_method");
+    let last_sync =
+        opt_str_field(record, "last_sync_at").unwrap_or_else(|| design::MISSING_VALUE.into());
+    let last_sync_rows = record.get("last_sync_rows").and_then(|v| v.as_i64());
+    let sync_label = match last_sync_rows {
+        Some(n) => format!("{last_sync} · {n} rows"),
+        None => last_sync.clone(),
+    };
+    let sync_hover = opt_str_field(record, "last_sync_error")
+        .or_else(|| opt_str_field(record, "last_sync_status"));
+    if design::chip(ui, selected == Some(id), &name).clicked() {
+        *picked = Some(id);
+    }
+    ui.monospace(egui::RichText::new(kind).color(t.muted_foreground));
+    ui.horizontal(|ui| {
+        design::status_dot(ui, health_tone(&health), false);
+        design::badge(ui, &health, health_tone(&health));
+    });
+    ui.label(
+        egui::RichText::new(refresh_method)
+            .size(13.0)
+            .color(t.foreground),
+    );
+    ui.monospace(egui::RichText::new(sync_label).color(t.muted_foreground))
+        .on_hover_text(
+            sync_hover.unwrap_or_else(|| "the last refresh outcome for this connector".into()),
+        );
+    ui.horizontal(|ui| {
+        if design::button_with_icon(ui, Icon::Refresh, "refresh", ButtonVariant::Outline)
+            .on_hover_text("fetch once now — the outcome lands as a toast and here")
+            .clicked()
+        {
+            *refreshed = Some(id);
+        }
+        if design::button(ui, design::EDIT_LABEL, ButtonVariant::Outline).clicked() {
+            *edit_requested = Some(record.clone());
+        }
+        if design::button(ui, design::DELETE_LABEL, ButtonVariant::Destructive).clicked() {
+            *deleted = Some((id, name.clone()));
+        }
+    });
 }
 
 #[cfg(test)]

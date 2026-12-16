@@ -559,6 +559,23 @@ impl AiCenterPage {
             );
             return;
         }
+        self.copilot_sessions_pane(ui, db);
+        design::divider(ui);
+        design::section_title(ui, "Chat");
+        if let Some(err) = self.copilot_error.clone() {
+            design::error_text(ui, &format!("last turn failed: {err}"));
+        }
+        if self.copilot_messages.is_empty() {
+            design::hint_text(
+                ui,
+                "Ask anything answerable from the local mirror — the agent runs 22 read-only tools (searches, lookups, clusters, gaps) and cites what it used.",
+            );
+        }
+        self.copilot_messages_pane(ui, t);
+        self.copilot_ask_row(ui, db);
+    }
+
+    fn copilot_sessions_pane(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         egui::ScrollArea::vertical()
             .id_salt("copilot-sessions")
             .max_height(420.0)
@@ -595,17 +612,9 @@ impl AiCenterPage {
                     }
                 });
             });
-        design::divider(ui);
-        design::section_title(ui, "Chat");
-        if let Some(err) = self.copilot_error.clone() {
-            design::error_text(ui, &format!("last turn failed: {err}"));
-        }
-        if self.copilot_messages.is_empty() {
-            design::hint_text(
-                ui,
-                "Ask anything answerable from the local mirror — the agent runs 22 read-only tools (searches, lookups, clusters, gaps) and cites what it used.",
-            );
-        }
+    }
+
+    fn copilot_messages_pane(&self, ui: &mut egui::Ui, t: &design::Tokens) {
         egui::ScrollArea::vertical()
             .id_salt("copilot-messages")
             .max_height(320.0)
@@ -653,6 +662,9 @@ impl AiCenterPage {
                     ui.add_space(4.0);
                 }
             });
+    }
+
+    fn copilot_ask_row(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         let busy = self.copilot_pending.is_some();
         ui.horizontal(|ui| {
             let mut question = self.copilot_input.clone();
@@ -746,6 +758,14 @@ impl AiCenterPage {
         self.draft_states = draft_states;
         self.edit_stats = edit_stats;
 
+        Self::usage_ledger_card(ui, &ledger30);
+        ui.add_space(10.0);
+        self.usage_draft_card(ui);
+        ui.add_space(10.0);
+        self.golden_evals_card(ui, db);
+    }
+
+    fn usage_ledger_card(ui: &mut egui::Ui, ledger30: &[spp_core::ai_hub::UsageRow]) {
         design::card_titled_wide(
             ui,
             "Per-feature usage — last 30 days",
@@ -811,8 +831,9 @@ impl AiCenterPage {
                 }
             },
         );
-        ui.add_space(10.0);
+    }
 
+    fn usage_draft_card(&mut self, ui: &mut egui::Ui) {
         design::card_titled_wide(
             ui,
             "Draft feedback (edit rate)",
@@ -845,8 +866,9 @@ impl AiCenterPage {
                 });
             },
         );
-        ui.add_space(10.0);
+    }
 
+    fn golden_evals_card(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         design::card_titled_wide(
             ui,
             "Golden-set evals (9 seeded cases)",
@@ -990,6 +1012,15 @@ impl AiCenterPage {
         let Some(record) = self.ai_record.clone() else {
             return;
         };
+        self.ai_record_card(ui, db, &record);
+    }
+
+    fn ai_record_card(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        record: &spp_core::ai_center::AiStatus,
+    ) {
         design::card_titled_wide(
             ui,
             "AI provider record (ai_settings)",
@@ -997,7 +1028,7 @@ impl AiCenterPage {
                 "the pre-hub fallback record the chat pipeline and embedding \nresolution consult when the Settings → LM Studio keys are unset",
             ),
             |ui| {
-                let ready = spp_core::ai_center::ai_features_enabled(&record);
+                let ready = spp_core::ai_center::ai_features_enabled(record);
                 ui.horizontal(|ui| {
                     design::field_label(ui, "Provider");
                     for (i, kind) in spp_core::ai_center::ProviderKind::ALL.iter().enumerate() {
@@ -1013,56 +1044,7 @@ impl AiCenterPage {
                     }
                 });
                 ui.add_space(4.0);
-                design::form_grid(ui, "ai-record", |ui| {
-                    design::field_label(ui, "Chat model");
-                    if ui
-                        .add(
-                            egui::TextEdit::singleline(&mut self.ai_chat_model_edit)
-                                .hint_text("(empty — unset)")
-                                .desired_width(260.0),
-                        )
-                        .changed()
-                    {
-                        self.ai_form_clean = false;
-                    }
-                    ui.end_row();
-                    design::field_label(ui, "Embedding model");
-                    if ui
-                        .add(
-                            egui::TextEdit::singleline(&mut self.ai_embed_model_edit)
-                                .hint_text("(empty — embedding columns stay unchanged)")
-                                .desired_width(260.0),
-                        )
-                        .changed()
-                    {
-                        self.ai_form_clean = false;
-                    }
-                    ui.end_row();
-                    design::field_label(ui, "Embedding dim");
-                    if ui
-                        .add(
-                            egui::TextEdit::singleline(&mut self.ai_embed_dim_edit)
-                                .hint_text("e.g. 768")
-                                .desired_width(260.0),
-                        )
-                        .changed()
-                    {
-                        self.ai_form_clean = false;
-                    }
-                    ui.end_row();
-                    design::field_label(ui, "Base URL");
-                    if ui
-                        .add(
-                            egui::TextEdit::singleline(&mut self.ai_base_url_edit)
-                                .hint_text("http://127.0.0.1:1234")
-                                .desired_width(260.0),
-                        )
-                        .changed()
-                    {
-                        self.ai_form_clean = false;
-                    }
-                    ui.end_row();
-                });
+                self.ai_record_form_fields(ui);
                 ui.horizontal(|ui| {
                     if design::button(ui, "Save provider record", ButtonVariant::Primary).clicked()
                     {
@@ -1090,6 +1072,59 @@ impl AiCenterPage {
                 );
             },
         );
+    }
+
+    fn ai_record_form_fields(&mut self, ui: &mut egui::Ui) {
+        design::form_grid(ui, "ai-record", |ui| {
+            design::field_label(ui, "Chat model");
+            if ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.ai_chat_model_edit)
+                        .hint_text("(empty — unset)")
+                        .desired_width(260.0),
+                )
+                .changed()
+            {
+                self.ai_form_clean = false;
+            }
+            ui.end_row();
+            design::field_label(ui, "Embedding model");
+            if ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.ai_embed_model_edit)
+                        .hint_text("(empty — embedding columns stay unchanged)")
+                        .desired_width(260.0),
+                )
+                .changed()
+            {
+                self.ai_form_clean = false;
+            }
+            ui.end_row();
+            design::field_label(ui, "Embedding dim");
+            if ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.ai_embed_dim_edit)
+                        .hint_text("e.g. 768")
+                        .desired_width(260.0),
+                )
+                .changed()
+            {
+                self.ai_form_clean = false;
+            }
+            ui.end_row();
+            design::field_label(ui, "Base URL");
+            if ui
+                .add(
+                    egui::TextEdit::singleline(&mut self.ai_base_url_edit)
+                        .hint_text("http://127.0.0.1:1234")
+                        .desired_width(260.0),
+                )
+                .changed()
+            {
+                self.ai_form_clean = false;
+            }
+            ui.end_row();
+        });
     }
 
     fn save_ai_record(&mut self, db: &DbHandle) {
@@ -1449,104 +1484,115 @@ impl AiCenterPage {
                         ui.label(egui::RichText::new("").small());
                         ui.end_row();
                         for role in spp_core::ai_hub::AiRole::ALL {
-                            ui.strong(role.as_str());
-                            let current: Option<spp_core::ai_hub::RoleAssignment> =
-                                roles.get(role).cloned();
-                            let selected = current
-                                .as_ref()
-                                .and_then(|a| {
-                                    endpoints
-                                        .iter()
-                                        .position(|e| e.id == a.endpoint)
-                                        .map(|i| endpoints[i].name.clone())
-                                })
-                                .unwrap_or_else(|| "(unset)".into());
-                            let selected_for_info = selected.clone();
-                            let mut changed = false;
-                            egui::ComboBox::from_id_salt(format!("hub-role-{}", role.as_str()))
-                                .width(200.0)
-                                .selected_text(selected.clone())
-                                .show_ui(ui, |ui| {
-                                    if ui.selectable_label(false, "(unset)").clicked() {
-                                        roles.set(role, None);
-                                        changed = true;
-                                    }
-                                    for endpoint in endpoints.iter() {
-                                        if endpoint.enabled
-                                            && ui
-                                                .selectable_label(
-                                                    false,
-                                                    format!(
-                                                        "{} — {}",
-                                                        endpoint.name, endpoint.base_url
-                                                    ),
-                                                )
-                                                .clicked()
-                                        {
-                                            roles.set(
-                                                role,
-                                                Some(spp_core::ai_hub::RoleAssignment {
-                                                    endpoint: endpoint.id.clone(),
-                                                    model: current
-                                                        .as_ref()
-                                                        .and_then(|c| c.model.clone()),
-                                                }),
-                                            );
-                                            changed = true;
-                                        }
-                                    }
-                                })
-                                .response
-                                .widget_info(|| {
-                                    egui::WidgetInfo::labeled(
-                                        egui::Role::Button,
-                                        ui.is_enabled(),
-                                        format!(
-                                            "endpoint for {}: {selected_for_info}",
-                                            role.as_str()
-                                        ),
-                                    )
-                                });
-                            let model_text = current
-                                .as_ref()
-                                .and_then(|c| c.model.clone())
-                                .unwrap_or_default();
-                            let mut model_edit = model_text.clone();
-                            let model_response = ui.add_sized(
-                                [180.0, 26.0],
-                                egui::TextEdit::singleline(&mut model_edit),
-                            );
-                            model_response.widget_info(|| {
-                                egui::WidgetInfo::labeled(
-                                    egui::Role::TextInput,
-                                    ui.is_enabled(),
-                                    format!("model for {}", role.as_str()),
-                                )
-                            });
-                            if model_edit != model_text {
-                                roles.set(
-                                    role,
-                                    current.clone().map(|c| spp_core::ai_hub::RoleAssignment {
-                                        endpoint: c.endpoint.clone(),
-                                        model: (!model_edit.trim().is_empty())
-                                            .then(|| model_edit.trim().to_string()),
-                                    }),
-                                );
-                                self.commit_role_map(db, &roles);
-                            }
-                            ui.label(
-                                egui::RichText::new(role.note())
-                                    .small()
-                                    .color(t.muted_foreground),
-                            );
-                            if changed {
-                                self.commit_role_map(db, &roles);
-                            }
-                            ui.end_row();
+                            self.hub_role_row(ui, db, t, role, &endpoints, &mut roles);
                         }
                     });
             },
         );
+    }
+
+    fn hub_role_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        t: &design::Tokens,
+        role: spp_core::ai_hub::AiRole,
+        endpoints: &[spp_core::ai_hub::EndpointConfig],
+        roles: &mut spp_core::ai_hub::RoleMap,
+    ) {
+        ui.strong(role.as_str());
+        let current: Option<spp_core::ai_hub::RoleAssignment> = roles.get(role).cloned();
+        let selected = current
+            .as_ref()
+            .and_then(|a| {
+                endpoints
+                    .iter()
+                    .position(|e| e.id == a.endpoint)
+                    .map(|i| endpoints[i].name.clone())
+            })
+            .unwrap_or_else(|| "(unset)".into());
+        let selected_for_info = selected.clone();
+        let mut changed = false;
+        egui::ComboBox::from_id_salt(format!("hub-role-{}", role.as_str()))
+            .width(200.0)
+            .selected_text(selected.clone())
+            .show_ui(ui, |ui| {
+                if ui.selectable_label(false, "(unset)").clicked() {
+                    roles.set(role, None);
+                    changed = true;
+                }
+                for endpoint in endpoints.iter() {
+                    if endpoint.enabled
+                        && ui
+                            .selectable_label(
+                                false,
+                                format!("{} — {}", endpoint.name, endpoint.base_url),
+                            )
+                            .clicked()
+                    {
+                        roles.set(
+                            role,
+                            Some(spp_core::ai_hub::RoleAssignment {
+                                endpoint: endpoint.id.clone(),
+                                model: current.as_ref().and_then(|c| c.model.clone()),
+                            }),
+                        );
+                        changed = true;
+                    }
+                }
+            })
+            .response
+            .widget_info(|| {
+                egui::WidgetInfo::labeled(
+                    egui::Role::Button,
+                    ui.is_enabled(),
+                    format!("endpoint for {}: {selected_for_info}", role.as_str()),
+                )
+            });
+        self.hub_role_model_field(ui, db, role, &current, roles);
+        ui.label(
+            egui::RichText::new(role.note())
+                .small()
+                .color(t.muted_foreground),
+        );
+        if changed {
+            self.commit_role_map(db, roles);
+        }
+        ui.end_row();
+    }
+
+    fn hub_role_model_field(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        role: spp_core::ai_hub::AiRole,
+        current: &Option<spp_core::ai_hub::RoleAssignment>,
+        roles: &mut spp_core::ai_hub::RoleMap,
+    ) {
+        let model_text = current
+            .as_ref()
+            .and_then(|c| c.model.clone())
+            .unwrap_or_default();
+        let mut model_edit = model_text.clone();
+        let model_response =
+            ui.add_sized([180.0, 26.0], egui::TextEdit::singleline(&mut model_edit));
+        model_response.widget_info(|| {
+            egui::WidgetInfo::labeled(
+                egui::Role::TextInput,
+                ui.is_enabled(),
+                format!("model for {}", role.as_str()),
+            )
+        });
+        if model_edit != model_text {
+            roles.set(
+                role,
+                current.clone().map(|c| spp_core::ai_hub::RoleAssignment {
+                    endpoint: c.endpoint.clone(),
+                    model: (!model_edit.trim().is_empty()).then(|| model_edit.trim().to_string()),
+                }),
+            );
+            self.commit_role_map(db, roles);
+        }
     }
 
     fn hub_features_card_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
