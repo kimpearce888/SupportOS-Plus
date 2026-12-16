@@ -191,6 +191,23 @@ impl SupportGraphPage {
         design::page_header(ui, "Support Graph", Some(subtitle.as_str()), |ui| {
             design::page_counter(ui, &format!("{} nodes", self.results.len()));
         });
+        self.graph_search_bar(ui, db);
+
+        if let Some(err) = &self.error {
+            design::error_note(ui, err);
+        }
+        design::divider(ui);
+
+        if self.query.is_empty() {
+            return self.graph_empty_query_ui(ui, graph_empty);
+        }
+        self.graph_results_ui(ui, db);
+        design::divider(ui);
+        self.graph_neighborhood_ui(ui);
+        None
+    }
+
+    fn graph_search_bar(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         ui.horizontal(|ui| {
             let mut query = self.query_edit.clone();
             let response = ui.add_sized(
@@ -210,37 +227,34 @@ impl SupportGraphPage {
                 self.reload_results(db);
             }
         });
+    }
 
-        if let Some(err) = &self.error {
-            design::error_note(ui, err);
-        }
-        design::divider(ui);
-
-        if self.query.is_empty() {
-            if graph_empty {
-                if design::empty_state_cta_with(
-                    ui,
-                    Icon::ShareGraph,
-                    "No graph data yet",
-                    "The support graph links customers, conversations, organizations, \
-                     and incidents. Connect a data source and run a sync to build it.",
-                    Icon::Plug,
-                    "Connect a Data Source",
-                ) {
-                    return Some(NavRequest::Page(PageKey::Connectors));
-                }
-            } else {
-                design::empty_state(
-                    ui,
-                    Icon::ShareGraph,
-                    "Explore connections",
-                    "Search customers, conversations, organizations, users, or incidents \
-                     by name, subject, or number to see how they link.",
-                );
+    fn graph_empty_query_ui(&mut self, ui: &mut egui::Ui, graph_empty: bool) -> Option<NavRequest> {
+        if graph_empty {
+            if design::empty_state_cta_with(
+                ui,
+                Icon::ShareGraph,
+                "No graph data yet",
+                "The support graph links customers, conversations, organizations, \
+                 and incidents. Connect a data source and run a sync to build it.",
+                Icon::Plug,
+                "Connect a Data Source",
+            ) {
+                return Some(NavRequest::Page(PageKey::Connectors));
             }
-            return None;
+        } else {
+            design::empty_state(
+                ui,
+                Icon::ShareGraph,
+                "Explore connections",
+                "Search customers, conversations, organizations, users, or incidents \
+                 by name, subject, or number to see how they link.",
+            );
         }
+        None
+    }
 
+    fn graph_results_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         let results = self.results.clone();
         let mut clicked: Option<(String, i64)> = None;
         egui::ScrollArea::vertical()
@@ -261,8 +275,9 @@ impl SupportGraphPage {
             self.selected = Some((kind.clone(), id));
             self.load_neighborhood(db, &kind, id);
         }
-        design::divider(ui);
+    }
 
+    fn graph_neighborhood_ui(&self, ui: &mut egui::Ui) {
         let neighborhood = self.neighborhood.clone();
         if let Some(neighborhood) = neighborhood {
             design::card_titled(ui, "Neighborhood", None, |ui| {
@@ -320,7 +335,6 @@ impl SupportGraphPage {
                 }
             });
         }
-        None
     }
 }
 

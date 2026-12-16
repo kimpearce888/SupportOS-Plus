@@ -1087,6 +1087,20 @@ impl SettingsPage {
             ui.spinner();
             return;
         };
+        Self::general_sync_card(ui, &mut general);
+        ui.add_space(10.0);
+        Self::general_retention_card(ui, &mut general);
+        ui.add_space(10.0);
+        Self::general_ai_card(ui, &mut general);
+        ui.add_space(10.0);
+        self.poll_update_result();
+        self.general_updates_card(ui);
+        ui.add_space(10.0);
+        self.general_save_bar(ui, db, &general);
+        self.general = Some(general);
+    }
+
+    fn general_sync_card(ui: &mut egui::Ui, general: &mut GeneralSettings) {
         design::card_titled_wide(ui, "Synchronization", None, |ui| {
             design::form_grid(ui, "settings-general", |ui| {
                 let interval_label = design::field_label(ui, "Max quiet sync interval (minutes)");
@@ -1167,7 +1181,9 @@ impl SettingsPage {
                 ui.end_row();
             });
         });
-        ui.add_space(10.0);
+    }
+
+    fn general_retention_card(ui: &mut egui::Ui, general: &mut GeneralSettings) {
         design::card_titled_wide(
             ui,
             "Data retention",
@@ -1221,7 +1237,9 @@ impl SettingsPage {
                 }
             },
         );
-        ui.add_space(10.0);
+    }
+
+    fn general_ai_card(ui: &mut egui::Ui, general: &mut GeneralSettings) {
         design::card_titled_wide(
             ui,
             "AI behaviour",
@@ -1299,8 +1317,9 @@ impl SettingsPage {
                 ui.add_space(6.0);
             },
         );
-        ui.add_space(10.0);
-        self.poll_update_result();
+    }
+
+    fn general_updates_card(&mut self, ui: &mut egui::Ui) {
         design::card_titled_wide(ui, "About & updates", None, |ui| {
             ui.label(format!("Running version: v{}", env!("CARGO_PKG_VERSION")));
             if let Some(result) = self.update_snapshot() {
@@ -1335,8 +1354,10 @@ impl SettingsPage {
                 .color(ui.visuals().weak_text_color()),
             );
         });
-        ui.add_space(10.0);
-        let dirty = self.general_persisted.as_ref() != Some(&general);
+    }
+
+    fn general_save_bar(&mut self, ui: &mut egui::Ui, db: &DbHandle, general: &GeneralSettings) {
+        let dirty = self.general_persisted.as_ref() != Some(general);
         ui.horizontal(|ui| {
             if dirty {
                 if design::button(ui, "Save Changes", ButtonVariant::Primary).clicked() {
@@ -1348,7 +1369,6 @@ impl SettingsPage {
                 design::badge(ui, "All changes saved", BadgeTone::Success);
             }
         });
-        self.general = Some(general);
     }
 
     fn queue_webhook_health_check(&mut self, db: &DbHandle) {
@@ -1505,119 +1525,133 @@ impl SettingsPage {
                         .unwrap_or_default();
                 }
                 design::form_grid(ui, "settings-vector-index", |ui| {
-                    design::field_label(ui, "Store");
-                    ui.horizontal(|ui| {
-                        let path = if self.vector_store_path.is_empty() {
-                            "(unknown data directory)".to_string()
-                        } else {
-                            self.vector_store_path.clone()
-                        };
-                        ui.add(
-                            egui::Label::new(
-                                egui::RichText::new(path.as_str())
-                                    .size(12.5)
-                                    .color(design::tokens(ui).foreground),
-                            )
-                            .truncate(),
-                        )
-                        .on_hover_text(&path);
-                        if !self.vector_store_path.is_empty()
-                            && design::button(ui, "Copy Path", ButtonVariant::Ghost).clicked()
-                        {
-                            ui.ctx().output_mut(|o| {
-                                o.commands.push(egui::OutputCommand::CopyText(
-                                    self.vector_store_path.clone(),
-                                ));
-                            });
-                        }
-                    });
-                    ui.end_row();
-                    let prev = db
-                        .with_read(|conn| {
-                            spp_core::settings::get_bool(
-                                conn,
-                                spp_core::settings::VECTOR_INDEX_ENABLED_KEY,
-                                true,
-                            )
-                        })
-                        .unwrap_or(true);
-                    let enabled = prev;
-                    design::field_label(ui, "Semantic search");
-                    let mut next = prev;
-                    ui.horizontal(|ui| {
-                        ui.set_min_width(ui.available_width());
-                        ui.label(
-                            egui::RichText::new("Enabled")
-                                .size(design::scale::text::BODY)
-                                .color(design::tokens(ui).foreground),
-                        )
-                        .on_hover_text(
-                            "Dense vectors are embedded and searched while enabled; searches \
-                             fall back to FTS5 when disabled. Applies on the next start — \
-                             the workers open the store at boot.",
-                        );
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            next = design::switch(ui, enabled);
-                        });
-                    });
-                    ui.end_row();
-                    if next != prev {
-                        let result = db.with_write(|conn| {
-                            spp_core::settings::set_bool(
-                                conn,
-                                spp_core::settings::VECTOR_INDEX_ENABLED_KEY,
-                                next,
-                            )
-                        });
-                        match result {
-                            Ok(()) => {
-                                self.message = Some(
-                                    "vector index preference saved — applies on the next start"
-                                        .into(),
-                                );
-                            }
-                            Err(e) => self.error = Some(e.to_string()),
-                        }
-                    }
-                    design::field_label(ui, "Re-index");
-                    ui.horizontal(|ui| {
-                        if design::button(ui, "Rebuild vector index", ButtonVariant::Outline)
-                            .on_hover_text(
-                                "resets every chunk's embedding state (including \
-                                 permanently-failed ones), drops the local vector \
-                                 collection and re-embeds the whole corpus through \
-                                 the configured embedding endpoint",
-                            )
-                            .clicked()
-                        {
-                            let index = self.vector_index.clone();
-                            let result = db.with_write(|conn| {
-                                spp_core::embeddings::reindex_all(conn, index.as_deref())
-                            });
-                            match result {
-                                Ok(reset) => {
-                                    self.message = Some(format!(
-                                        "semantic re-index started — {reset} chunk(s) reset; \
-                                         embedding runs in the background through the \
-                                         configured endpoint"
-                                    ));
-                                }
-                                Err(e) => self.error = Some(e.to_string()),
-                            }
-                        }
-                        design::hint_text(
-                            ui,
-                            "use this after an LM Studio outage degraded semantic search, \
-                             or after switching embedding models",
-                        );
-                    });
-                    ui.end_row();
+                    self.vector_store_row(ui);
+                    self.vector_semantic_row(ui, db);
+                    self.vector_reindex_row(ui, db);
                 });
             },
         );
     }
 
+    fn vector_store_row(&mut self, ui: &mut egui::Ui) {
+        design::field_label(ui, "Store");
+        ui.horizontal(|ui| {
+            let path = if self.vector_store_path.is_empty() {
+                "(unknown data directory)".to_string()
+            } else {
+                self.vector_store_path.clone()
+            };
+            ui.add(
+                egui::Label::new(
+                    egui::RichText::new(path.as_str())
+                        .size(12.5)
+                        .color(design::tokens(ui).foreground),
+                )
+                .truncate(),
+            )
+            .on_hover_text(&path);
+            if !self.vector_store_path.is_empty()
+                && design::button(ui, "Copy Path", ButtonVariant::Ghost).clicked()
+            {
+                ui.ctx().output_mut(|o| {
+                    o.commands.push(egui::OutputCommand::CopyText(
+                        self.vector_store_path.clone(),
+                    ));
+                });
+            }
+        });
+        ui.end_row();
+    }
+
+    fn vector_semantic_row(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        let prev = db
+            .with_read(|conn| {
+                spp_core::settings::get_bool(
+                    conn,
+                    spp_core::settings::VECTOR_INDEX_ENABLED_KEY,
+                    true,
+                )
+            })
+            .unwrap_or(true);
+        let enabled = prev;
+        design::field_label(ui, "Semantic search");
+        let mut next = prev;
+        ui.horizontal(|ui| {
+            ui.set_min_width(ui.available_width());
+            ui.label(
+                egui::RichText::new("Enabled")
+                    .size(design::scale::text::BODY)
+                    .color(design::tokens(ui).foreground),
+            )
+            .on_hover_text(
+                "Dense vectors are embedded and searched while enabled; searches \
+                 fall back to FTS5 when disabled. Applies on the next start — \
+                 the workers open the store at boot.",
+            );
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                next = design::switch(ui, enabled);
+            });
+        });
+        ui.end_row();
+        if next != prev {
+            let result = db.with_write(|conn| {
+                spp_core::settings::set_bool(
+                    conn,
+                    spp_core::settings::VECTOR_INDEX_ENABLED_KEY,
+                    next,
+                )
+            });
+            match result {
+                Ok(()) => {
+                    self.message =
+                        Some("vector index preference saved — applies on the next start".into());
+                }
+                Err(e) => self.error = Some(e.to_string()),
+            }
+        }
+    }
+
+    fn vector_reindex_row(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        design::field_label(ui, "Re-index");
+        ui.horizontal(|ui| {
+            if design::button(ui, "Rebuild vector index", ButtonVariant::Outline)
+                .on_hover_text(
+                    "resets every chunk's embedding state (including \
+                     permanently-failed ones), drops the local vector \
+                     collection and re-embeds the whole corpus through \
+                     the configured embedding endpoint",
+                )
+                .clicked()
+            {
+                let index = self.vector_index.clone();
+                let result =
+                    db.with_write(|conn| spp_core::embeddings::reindex_all(conn, index.as_deref()));
+                match result {
+                    Ok(reset) => {
+                        self.message = Some(format!(
+                            "semantic re-index started — {reset} chunk(s) reset; \
+                             embedding runs in the background through the \
+                             configured endpoint"
+                        ));
+                    }
+                    Err(e) => self.error = Some(e.to_string()),
+                }
+            }
+            design::hint_text(
+                ui,
+                "use this after an LM Studio outage degraded semantic search, \
+                 or after switching embedding models",
+            );
+        });
+        ui.end_row();
+    }
+
     fn hours_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        self.hours_list_card(ui);
+        self.hours_edit_card(ui, db);
+    }
+
+    fn hours_list_card(&mut self, ui: &mut egui::Ui) {
         design::card_titled_wide(
             ui,
             "Business hours per mailbox",
@@ -1676,7 +1710,9 @@ impl SettingsPage {
                 }
             },
         );
+    }
 
+    fn hours_edit_card(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         let Some(mut row) = self.hours_edit.clone() else {
             return;
         };
@@ -1738,6 +1774,12 @@ impl SettingsPage {
     }
 
     fn backups_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        self.backups_export_card(ui, db);
+        ui.add_space(10.0);
+        self.backups_restore_card(ui, db);
+    }
+
+    fn backups_export_card(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         design::card_titled_wide(ui, "Back up or export your data", None, |ui| {
             ui.horizontal(|ui| {
                 if design::button_with_icon(
@@ -1776,7 +1818,9 @@ impl SettingsPage {
                  secrets.key with them.",
             );
         });
-        ui.add_space(10.0);
+    }
+
+    fn backups_restore_card(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         let backups = self.backups.clone();
         design::card_titled_wide(
             ui,

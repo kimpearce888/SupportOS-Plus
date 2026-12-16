@@ -492,7 +492,24 @@ impl SyncHealthPage {
         if self.status.is_none() {
             self.reload(db);
         }
+        let engine_running = engine.is_some_and(|e| e.is_running());
+        self.sync_health_header(ui, engine_running);
+        ui.add_space(8.0);
+        let status = self.status.clone().unwrap_or_default();
+        Self::sync_health_hero(ui, &status);
+        Self::sync_health_engine_card(ui, &status);
+        ui.add_space(8.0);
+        self.sync_health_ping_card(ui, db);
+        ui.add_space(8.0);
+        self.sync_health_action_bar(ui, db, engine);
+        ui.add_space(8.0);
+        Self::sync_health_checkpoints_card(ui, &status);
+        ui.add_space(8.0);
+        Self::sync_health_runs_card(ui, &status);
+        ui.add_space(8.0);
+    }
 
+    fn sync_health_header(&mut self, ui: &mut egui::Ui, engine_running: bool) {
         design::page_header(
             ui,
             "Sync Health",
@@ -510,16 +527,15 @@ impl SyncHealthPage {
             };
             design::hint_text(ui, &stage_line);
         }
-        let engine_running = engine.is_some_and(|e| e.is_running());
         if engine_running {
             design::hint_text(ui, "engine: running");
         }
         if let Some(message) = &self.message {
             design::success_text(ui, &format!("status: {message}"));
         }
-        ui.add_space(8.0);
+    }
 
-        let status = self.status.clone().unwrap_or_default();
+    fn sync_health_hero(ui: &mut egui::Ui, status: &SyncStatus) {
         let state_tone = match status.state.as_str() {
             "LIVE" => crate::design::BadgeTone::Success,
             "ERROR" => crate::design::BadgeTone::Destructive,
@@ -547,6 +563,9 @@ impl SyncHealthPage {
                 design::badge(ui, &state_label, state_tone);
             },
         );
+    }
+
+    fn sync_health_engine_card(ui: &mut egui::Ui, status: &SyncStatus) {
         design::card_titled(ui, "Engine", None, |ui| {
             design::hint_text(
                 ui,
@@ -570,7 +589,9 @@ impl SyncHealthPage {
                 );
             }
         });
-        ui.add_space(8.0);
+    }
+
+    fn sync_health_ping_card(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         design::card_titled(ui, "Provider round-trip", None, |ui| {
             let last_ping = db.with_read(spp_core::operations::read_last_ping);
             if let Some(ping) = &last_ping {
@@ -605,8 +626,14 @@ impl SyncHealthPage {
                 self.message = Some("ping sent…".into());
             }
         });
-        ui.add_space(8.0);
+    }
 
+    fn sync_health_action_bar(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        engine: Option<&Arc<SyncEngine>>,
+    ) {
         ui.horizontal(|ui| {
             for action in [
                 SyncAction::Initial,
@@ -647,8 +674,9 @@ impl SyncHealthPage {
                 }
             });
         });
-        ui.add_space(8.0);
+    }
 
+    fn sync_health_checkpoints_card(ui: &mut egui::Ui, status: &SyncStatus) {
         design::card_titled_wide(ui, "Checkpoints", None, |ui| {
             if status.checkpoints.is_empty() {
                 design::empty_state(
@@ -702,8 +730,9 @@ impl SyncHealthPage {
                 );
             }
         });
-        ui.add_space(8.0);
+    }
 
+    fn sync_health_runs_card(ui: &mut egui::Ui, status: &SyncStatus) {
         design::card_titled_wide(ui, "Recent runs", None, |ui| {
             if status.runs.is_empty() {
                 design::empty_state(
@@ -753,7 +782,6 @@ impl SyncHealthPage {
                 );
             }
         });
-        ui.add_space(8.0);
     }
 }
 

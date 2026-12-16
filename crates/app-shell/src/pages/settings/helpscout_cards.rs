@@ -51,131 +51,157 @@ impl SettingsPage {
                  no redirect URL) or the advanced browser flow",
             ),
             |ui| {
-                design::form_grid(ui, "settings-helpscout", |ui| {
-                    design::field_label(ui, "Credentials stored");
-                    ui.horizontal(|ui| {
-                        design::badge(
-                            ui,
-                            if status.configured {
-                                "connected"
-                            } else if status.credentials {
-                                "credentials saved"
-                            } else {
-                                "not configured"
-                            },
-                            if status.configured {
-                                BadgeTone::Success
-                            } else {
-                                BadgeTone::Neutral
-                            },
-                        );
-                    });
-                    ui.end_row();
-                    design::field_label(ui, "Redirect URI");
-                    ui.horizontal(|ui| {
-                        ui.monospace(
-                            egui::RichText::new(status.redirect_uri.as_str())
-                                .size(12.5)
-                                .color(design::tokens(ui).foreground),
-                        )
-                        .on_hover_text(
-                            "only for the browser flow: register this EXACT URL as \
-                             the callback URL of your Help Scout custom app \
-                             (Profile → Apps & Integrations). Help Scout matches \
-                             the redirect exactly. The local listener binds its \
-                             port when SupportOS+ starts; change it with \
-                             HELPSCOUT_REDIRECT_URI.",
-                        );
-                    });
-                    ui.end_row();
-                });
+                Self::hs_connection_grid(ui, status);
                 ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    if status.configured
-                        && design::button(ui, "Disconnect", ButtonVariant::Destructive)
-                            .on_hover_text("drops the stored tokens; local data is fully preserved")
-                            .clicked()
-                    {
-                        self.disconnect_helpscout(db);
-                    }
-                    if !status.configured
-                        && status.credentials
-                        && !self.hs_connecting
-                        && design::button(
-                            ui,
-                            "Connect with Client Credentials (Recommended)",
-                            ButtonVariant::Primary,
-                        )
-                        .on_hover_text(
-                            "no browser round-trip: verifies the stored client \
-                             id/secret against Help Scout and stores the token \
-                             directly",
-                        )
-                        .clicked()
-                    {
-                        self.connect_client_credentials();
-                    }
-                    if self.hs_connecting {
-                        ui.spinner();
-                    }
-                });
+                self.hs_connection_actions(ui, db, status);
                 if status.credentials {
-                    ui.add_space(4.0);
-                    ui.collapsing(
-                        egui::RichText::new("advanced: browser authorization flow")
-                            .small()
-                            .color(design::tokens(ui).muted_foreground),
-                        |ui| {
-                            design::hint_text(
-                                ui,
-                                "Help Scout redirects the browser to the callback URL \
-                                 registered on your custom app — it must match the \
-                                 redirect URI above EXACTLY, and loopback \
-                                 (localhost) redirects are undocumented on the \
-                                 platform. This flow signs in as your Help Scout \
-                                 user; the client-credentials path above is the \
-                                 recommended default.",
-                            );
-                            ui.add_space(4.0);
-                            let blocked = super::oauth::callback_gate(route).err();
-                            let pressed = ui
-                                .scope(|ui| {
-                                    if blocked.is_some() {
-                                        ui.disable();
-                                        ui.multiply_opacity(0.5);
-                                    }
-                                    design::button(
-                                        ui,
-                                        "Open the Authorization Page in the Browser",
-                                        ButtonVariant::Outline,
-                                    )
-                                })
-                                .inner
-                                .clicked();
-                            if let Some(problem) = blocked {
-                                ui.add_space(4.0);
-                                design::error_text(ui, &problem);
-                            } else if pressed {
-                                self.begin_oauth(db);
-                            }
-                        },
-                    );
+                    self.hs_browser_flow_section(ui, db, route);
                 }
-                if let Some(url) = &self.authorize_url {
-                    ui.add_space(6.0);
-                    ui.hyperlink_to(
-                        egui::RichText::new("open the Help Scout authorization page").size(13.0),
-                        url.clone(),
-                    );
-                    ui.add_space(2.0);
-                    design::hint_text(
-                        ui,
-                        "after approving, Help Scout redirects the browser to the \
-                         redirect URI above; leave SupportOS+ running.",
-                    );
+                self.hs_authorize_link(ui);
+            },
+        );
+    }
+
+    fn hs_connection_grid(ui: &mut egui::Ui, status: &HelpScoutStatus) {
+        design::form_grid(ui, "settings-helpscout", |ui| {
+            design::field_label(ui, "Credentials stored");
+            ui.horizontal(|ui| {
+                design::badge(
+                    ui,
+                    if status.configured {
+                        "connected"
+                    } else if status.credentials {
+                        "credentials saved"
+                    } else {
+                        "not configured"
+                    },
+                    if status.configured {
+                        BadgeTone::Success
+                    } else {
+                        BadgeTone::Neutral
+                    },
+                );
+            });
+            ui.end_row();
+            design::field_label(ui, "Redirect URI");
+            ui.horizontal(|ui| {
+                ui.monospace(
+                    egui::RichText::new(status.redirect_uri.as_str())
+                        .size(12.5)
+                        .color(design::tokens(ui).foreground),
+                )
+                .on_hover_text(
+                    "only for the browser flow: register this EXACT URL as \
+                     the callback URL of your Help Scout custom app \
+                     (Profile → Apps & Integrations). Help Scout matches \
+                     the redirect exactly. The local listener binds its \
+                     port when SupportOS+ starts; change it with \
+                     HELPSCOUT_REDIRECT_URI.",
+                );
+            });
+            ui.end_row();
+        });
+    }
+
+    fn hs_connection_actions(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        status: &HelpScoutStatus,
+    ) {
+        ui.horizontal(|ui| {
+            if status.configured
+                && design::button(ui, "Disconnect", ButtonVariant::Destructive)
+                    .on_hover_text("drops the stored tokens; local data is fully preserved")
+                    .clicked()
+            {
+                self.disconnect_helpscout(db);
+            }
+            if !status.configured
+                && status.credentials
+                && !self.hs_connecting
+                && design::button(
+                    ui,
+                    "Connect with Client Credentials (Recommended)",
+                    ButtonVariant::Primary,
+                )
+                .on_hover_text(
+                    "no browser round-trip: verifies the stored client \
+                     id/secret against Help Scout and stores the token \
+                     directly",
+                )
+                .clicked()
+            {
+                self.connect_client_credentials();
+            }
+            if self.hs_connecting {
+                ui.spinner();
+            }
+        });
+    }
+
+    fn hs_browser_flow_section(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        route: spp_core::loopback::CallbackRoute,
+    ) {
+        ui.add_space(4.0);
+        ui.collapsing(
+            egui::RichText::new("advanced: browser authorization flow")
+                .small()
+                .color(design::tokens(ui).muted_foreground),
+            |ui| {
+                design::hint_text(
+                    ui,
+                    "Help Scout redirects the browser to the callback URL \
+                     registered on your custom app — it must match the \
+                     redirect URI above EXACTLY, and loopback \
+                     (localhost) redirects are undocumented on the \
+                     platform. This flow signs in as your Help Scout \
+                     user; the client-credentials path above is the \
+                     recommended default.",
+                );
+                ui.add_space(4.0);
+                let blocked = super::oauth::callback_gate(route).err();
+                let pressed = ui
+                    .scope(|ui| {
+                        if blocked.is_some() {
+                            ui.disable();
+                            ui.multiply_opacity(0.5);
+                        }
+                        design::button(
+                            ui,
+                            "Open the Authorization Page in the Browser",
+                            ButtonVariant::Outline,
+                        )
+                    })
+                    .inner
+                    .clicked();
+                if let Some(problem) = blocked {
+                    ui.add_space(4.0);
+                    design::error_text(ui, &problem);
+                } else if pressed {
+                    self.begin_oauth(db);
                 }
             },
         );
+    }
+
+    fn hs_authorize_link(&mut self, ui: &mut egui::Ui) {
+        if let Some(url) = &self.authorize_url {
+            ui.add_space(6.0);
+            ui.hyperlink_to(
+                egui::RichText::new("open the Help Scout authorization page").size(13.0),
+                url.clone(),
+            );
+            ui.add_space(2.0);
+            design::hint_text(
+                ui,
+                "after approving, Help Scout redirects the browser to the \
+                 redirect URI above; leave SupportOS+ running.",
+            );
+        }
     }
 
     fn hs_credentials_card_ui(
@@ -194,97 +220,110 @@ impl SettingsPage {
                  variables override these values.",
             ),
             |ui| {
-                let mask = !self.hs_show_secrets;
-                design::form_grid(ui, "settings-hs-creds", |ui| {
-                    let cid_label = design::field_label(ui, "Client id");
-                    ui.add_sized(
-                        [320.0, design::scale::CONTROL_H],
-                        egui::TextEdit::singleline(&mut self.hs_client_id)
-                            .hint_text("Help Scout custom app — client ID"),
-                    )
-                    .labelled_by(cid_label.id);
-                    ui.end_row();
-                    let secret_label = design::field_label(ui, "Client secret");
-                    ui.add_sized(
-                        [320.0, design::scale::CONTROL_H],
-                        egui::TextEdit::singleline(&mut self.hs_client_secret)
-                            .password(mask)
-                            .hint_text("leave blank to keep the stored value"),
-                    )
-                    .labelled_by(secret_label.id);
-                    ui.end_row();
-                    let whs_label = design::field_label(ui, "Webhook secret");
-                    ui.add_sized(
-                        [320.0, design::scale::CONTROL_H],
-                        egui::TextEdit::singleline(&mut self.hs_webhook_secret)
-                            .password(mask)
-                            .hint_text("verifies incoming Help Scout webhooks"),
-                    )
-                    .labelled_by(whs_label.id)
-                    .on_hover_text(
-                        "Help Scout signs each delivery with the full secret you \
-                         set there, and SupportOS+ verifies against the full \
-                         secret too — paste the exact same value on both sides.",
-                    );
-                    ui.end_row();
-                    let docs_label = design::field_label(ui, "Docs API key");
-                    ui.add_sized(
-                        [320.0, design::scale::CONTROL_H],
-                        egui::TextEdit::singleline(&mut self.hs_docs_api_key)
-                            .password(mask)
-                            .hint_text("optional — leave blank to keep the stored value"),
-                    )
-                    .labelled_by(docs_label.id);
-                    ui.end_row();
-                });
+                self.hs_credentials_fields(ui);
                 ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    let next = design::switch(ui, self.hs_show_secrets);
-                    if next != self.hs_show_secrets {
-                        self.hs_show_secrets = next;
-                    }
-                    ui.label("Show secrets");
-                    if design::button(ui, "Save Credentials", ButtonVariant::Primary).clicked() {
-                        self.save_helpscout_credentials(db);
-                    }
-                    let any_stored = status.sources.client_id.is_set()
-                        || status.sources.client_secret.is_set()
-                        || status.sources.webhook_secret.is_set()
-                        || status.sources.docs_api_key.is_set();
-                    if any_stored
-                        && design::button(
-                            ui,
-                            "Clear Stored Credentials",
-                            ButtonVariant::Destructive,
-                        )
-                        .clicked()
-                    {
-                        self.clear_helpscout_credentials(db);
-                    }
-                });
+                self.hs_credentials_actions(ui, db, status);
                 ui.add_space(6.0);
-                ui.horizontal(|ui| {
-                    let sources = status.sources;
-                    for (label, source) in [
-                        ("client id", sources.client_id),
-                        ("client secret", sources.client_secret),
-                        ("webhook secret", sources.webhook_secret),
-                        ("docs api key", sources.docs_api_key),
-                    ] {
-                        design::hint_text(ui, &format!("{label}:"));
-                        design::badge(
-                            ui,
-                            source.label(),
-                            if source.is_set() {
-                                BadgeTone::Success
-                            } else {
-                                BadgeTone::Neutral
-                            },
-                        );
-                    }
-                });
+                Self::hs_credentials_sources(ui, status);
             },
         );
+    }
+
+    fn hs_credentials_fields(&mut self, ui: &mut egui::Ui) {
+        let mask = !self.hs_show_secrets;
+        design::form_grid(ui, "settings-hs-creds", |ui| {
+            let cid_label = design::field_label(ui, "Client id");
+            ui.add_sized(
+                [320.0, design::scale::CONTROL_H],
+                egui::TextEdit::singleline(&mut self.hs_client_id)
+                    .hint_text("Help Scout custom app — client ID"),
+            )
+            .labelled_by(cid_label.id);
+            ui.end_row();
+            let secret_label = design::field_label(ui, "Client secret");
+            ui.add_sized(
+                [320.0, design::scale::CONTROL_H],
+                egui::TextEdit::singleline(&mut self.hs_client_secret)
+                    .password(mask)
+                    .hint_text("leave blank to keep the stored value"),
+            )
+            .labelled_by(secret_label.id);
+            ui.end_row();
+            let whs_label = design::field_label(ui, "Webhook secret");
+            ui.add_sized(
+                [320.0, design::scale::CONTROL_H],
+                egui::TextEdit::singleline(&mut self.hs_webhook_secret)
+                    .password(mask)
+                    .hint_text("verifies incoming Help Scout webhooks"),
+            )
+            .labelled_by(whs_label.id)
+            .on_hover_text(
+                "Help Scout signs each delivery with the full secret you \
+                 set there, and SupportOS+ verifies against the full \
+                 secret too — paste the exact same value on both sides.",
+            );
+            ui.end_row();
+            let docs_label = design::field_label(ui, "Docs API key");
+            ui.add_sized(
+                [320.0, design::scale::CONTROL_H],
+                egui::TextEdit::singleline(&mut self.hs_docs_api_key)
+                    .password(mask)
+                    .hint_text("optional — leave blank to keep the stored value"),
+            )
+            .labelled_by(docs_label.id);
+            ui.end_row();
+        });
+    }
+
+    fn hs_credentials_actions(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        status: &HelpScoutStatus,
+    ) {
+        ui.horizontal(|ui| {
+            let next = design::switch(ui, self.hs_show_secrets);
+            if next != self.hs_show_secrets {
+                self.hs_show_secrets = next;
+            }
+            ui.label("Show secrets");
+            if design::button(ui, "Save Credentials", ButtonVariant::Primary).clicked() {
+                self.save_helpscout_credentials(db);
+            }
+            let any_stored = status.sources.client_id.is_set()
+                || status.sources.client_secret.is_set()
+                || status.sources.webhook_secret.is_set()
+                || status.sources.docs_api_key.is_set();
+            if any_stored
+                && design::button(ui, "Clear Stored Credentials", ButtonVariant::Destructive)
+                    .clicked()
+            {
+                self.clear_helpscout_credentials(db);
+            }
+        });
+    }
+
+    fn hs_credentials_sources(ui: &mut egui::Ui, status: &HelpScoutStatus) {
+        ui.horizontal(|ui| {
+            let sources = status.sources;
+            for (label, source) in [
+                ("client id", sources.client_id),
+                ("client secret", sources.client_secret),
+                ("webhook secret", sources.webhook_secret),
+                ("docs api key", sources.docs_api_key),
+            ] {
+                design::hint_text(ui, &format!("{label}:"));
+                design::badge(
+                    ui,
+                    source.label(),
+                    if source.is_set() {
+                        BadgeTone::Success
+                    } else {
+                        BadgeTone::Neutral
+                    },
+                );
+            }
+        });
     }
 
     fn webhook_relay_card_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {

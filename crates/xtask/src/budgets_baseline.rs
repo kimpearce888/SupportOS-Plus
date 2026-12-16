@@ -2,46 +2,6 @@ use super::{Discard, LongFunction};
 
 pub(super) const LONG_FUNCTIONS: &[LongFunction] = &[
     LongFunction {
-        file: "crates/app-shell/src/pages/settings/helpscout_cards.rs",
-        name: "hs_connection_card_ui",
-        lines: 141,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/settings/helpscout_cards.rs",
-        name: "hs_credentials_card_ui",
-        lines: 108,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/settings/mod.rs",
-        name: "general_ui",
-        lines: 268,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/settings/mod.rs",
-        name: "vector_index_ui",
-        lines: 130,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/settings/mod.rs",
-        name: "hours_ui",
-        lines: 119,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/settings/mod.rs",
-        name: "backups_ui",
-        lines: 130,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/support_graph.rs",
-        name: "ui",
-        lines: 161,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/sync_health.rs",
-        name: "ui",
-        lines: 267,
-    },
-    LongFunction {
         file: "crates/core/src/ai_attributes/extraction.rs",
         name: "derive_signals",
         lines: 149,
