@@ -108,67 +108,36 @@ impl OnboardingPage {
         let credentials_step = status.hs_configured;
         let sync_step = status.conversations > 0 || status.sync_state == "receiving";
         let complete_step = status.completed;
-        design::card_titled(
-            ui,
-            "Setup checklist",
-            Some("three steps and the workspace is yours"),
-            |ui| {
-                let t = design::tokens(ui);
-                let steps: [(&str, &str, bool, &str); 3] = [
-                    (
-                        "1. Connect Help Scout",
-                        "Add your app credentials in Settings → Help Scout.",
-                        credentials_step,
-                        "Done — credentials are configured.",
-                    ),
-                    (
-                        "2. Pull your history",
-                        "Run the initial sync to mirror conversations, customers \
-                         and docs into this machine.",
-                        sync_step,
-                        "Done — your Help Scout history is in the local mirror.",
-                    ),
-                    (
-                        "3. Finish setup",
-                        "Mark onboarding complete once the first sync looks right.",
-                        complete_step,
-                        "Done — setup is complete.",
-                    ),
-                ];
-                for (title, todo, done, done_note) in steps {
-                    ui.horizontal(|ui| {
-                        design::status_dot(
-                            ui,
-                            if done {
-                                crate::design::BadgeTone::Success
-                            } else {
-                                crate::design::BadgeTone::Neutral
-                            },
-                            false,
-                        );
-                        ui.vertical(|ui| {
-                            ui.label(
-                                egui::RichText::new(title)
-                                    .size(14.0)
-                                    .strong()
-                                    .color(t.foreground),
-                            );
-                            ui.label(
-                                egui::RichText::new(if done { done_note } else { todo })
-                                    .size(design::scale::text::SMALL)
-                                    .color(t.muted_foreground),
-                            );
-                        });
-                    });
-                    ui.add_space(6.0);
-                }
-            },
-        );
+        setup_checklist_ui(ui, credentials_step, sync_step, complete_step);
 
         if let Some(message) = &self.message {
             design::success_text(ui, &format!("status: {message}"));
         }
 
+        self.onboarding_action_row_ui(ui, db, engine);
+        if !status.completed || !status.hs_configured {
+            onboarding_warnings_ui(ui, &status);
+        }
+        let done_steps = [credentials_step, sync_step, complete_step]
+            .iter()
+            .filter(|done| **done)
+            .count();
+        design::list_end_note(
+            ui,
+            &format!(
+                "setup {done_steps}/3 steps complete · {} conversation{} in the local mirror",
+                status.conversations,
+                if status.conversations == 1 { "" } else { "s" }
+            ),
+        );
+    }
+
+    fn onboarding_action_row_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        engine: Option<&Arc<SyncEngine>>,
+    ) {
         ui.horizontal(|ui| {
             if design::button(ui, "Run initial sync", ButtonVariant::Primary).clicked() {
                 match engine {
@@ -195,32 +164,85 @@ impl OnboardingPage {
                 self.complete(db);
             }
         });
-        if !status.completed || !status.hs_configured {
-            design::card(ui, |ui| {
-                if !status.completed {
-                    design::hint_text(ui, "Onboarding is not marked complete yet.");
-                }
-                if !status.hs_configured {
-                    design::hint_text(
-                        ui,
-                        "No Help Scout credentials yet — add them in Settings → Help Scout first.",
-                    );
-                }
-            });
-        }
-        let done_steps = [credentials_step, sync_step, complete_step]
-            .iter()
-            .filter(|done| **done)
-            .count();
-        design::list_end_note(
-            ui,
-            &format!(
-                "setup {done_steps}/3 steps complete · {} conversation{} in the local mirror",
-                status.conversations,
-                if status.conversations == 1 { "" } else { "s" }
-            ),
-        );
     }
+}
+
+fn setup_checklist_ui(
+    ui: &mut egui::Ui,
+    credentials_step: bool,
+    sync_step: bool,
+    complete_step: bool,
+) {
+    design::card_titled(
+        ui,
+        "Setup checklist",
+        Some("three steps and the workspace is yours"),
+        |ui| {
+            let t = design::tokens(ui);
+            let steps: [(&str, &str, bool, &str); 3] = [
+                (
+                    "1. Connect Help Scout",
+                    "Add your app credentials in Settings → Help Scout.",
+                    credentials_step,
+                    "Done — credentials are configured.",
+                ),
+                (
+                    "2. Pull your history",
+                    "Run the initial sync to mirror conversations, customers \
+                     and docs into this machine.",
+                    sync_step,
+                    "Done — your Help Scout history is in the local mirror.",
+                ),
+                (
+                    "3. Finish setup",
+                    "Mark onboarding complete once the first sync looks right.",
+                    complete_step,
+                    "Done — setup is complete.",
+                ),
+            ];
+            for (title, todo, done, done_note) in steps {
+                ui.horizontal(|ui| {
+                    design::status_dot(
+                        ui,
+                        if done {
+                            crate::design::BadgeTone::Success
+                        } else {
+                            crate::design::BadgeTone::Neutral
+                        },
+                        false,
+                    );
+                    ui.vertical(|ui| {
+                        ui.label(
+                            egui::RichText::new(title)
+                                .size(14.0)
+                                .strong()
+                                .color(t.foreground),
+                        );
+                        ui.label(
+                            egui::RichText::new(if done { done_note } else { todo })
+                                .size(design::scale::text::SMALL)
+                                .color(t.muted_foreground),
+                        );
+                    });
+                });
+                ui.add_space(6.0);
+            }
+        },
+    );
+}
+
+fn onboarding_warnings_ui(ui: &mut egui::Ui, status: &OnboardingStatus) {
+    design::card(ui, |ui| {
+        if !status.completed {
+            design::hint_text(ui, "Onboarding is not marked complete yet.");
+        }
+        if !status.hs_configured {
+            design::hint_text(
+                ui,
+                "No Help Scout credentials yet — add them in Settings → Help Scout first.",
+            );
+        }
+    });
 }
 
 impl Default for OnboardingPage {

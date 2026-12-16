@@ -1,5 +1,126 @@
 use super::*;
 
+fn copilot_signals_card_ui(ui: &mut egui::Ui, report: &spp_core::ai_local::CopilotReport) {
+    let a = &report.analysis;
+
+    design::card_titled(ui, "Signals", None, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            design::badge(ui, &a.intent, design::BadgeTone::Info);
+            let urgency_tone = match a.urgency.as_str() {
+                "high" => design::BadgeTone::Destructive,
+                "medium" => design::BadgeTone::Warning,
+                _ => design::BadgeTone::Neutral,
+            };
+            design::badge(ui, &format!("urgency: {}", a.urgency), urgency_tone);
+            if a.escalation {
+                design::badge(ui, "escalation risk", design::BadgeTone::Destructive);
+            }
+        });
+    });
+}
+
+fn copilot_summary_card_ui(ui: &mut egui::Ui, report: &spp_core::ai_local::CopilotReport) {
+    let a = &report.analysis;
+
+    if !a.summary.is_empty() || !a.questions.is_empty() {
+        design::card_titled(ui, "Summary", None, |ui| {
+            for line in &a.summary {
+                ui.label(
+                    egui::RichText::new(format!(
+                        "• {}",
+                        spp_core::richtext::break_long_tokens(line, 40)
+                    ))
+                    .small()
+                    .color(design::tokens(ui).foreground),
+                );
+            }
+            for q in &a.questions {
+                ui.label(
+                    egui::RichText::new(format!(
+                        "? {}",
+                        spp_core::richtext::break_long_tokens(q, 40)
+                    ))
+                    .small()
+                    .color(design::tokens(ui).muted_foreground),
+                );
+            }
+        });
+        ui.add_space(design::scale::space::SP2);
+    }
+}
+
+fn copilot_similar_card_ui(ui: &mut egui::Ui, report: &spp_core::ai_local::CopilotReport) {
+    if report.similar.is_empty() {
+        design::hint_text(ui, "No similar past conversations found yet.");
+    } else {
+        design::card_titled(ui, "Similar past issues", None, |ui| {
+            for s in report.similar.iter().take(3) {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    design::badge(
+                        ui,
+                        &format!("{}%", (s.score * 100.0) as u32),
+                        design::BadgeTone::Ai,
+                    );
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(format!("#{} {}", s.number, s.subject))
+                                .small()
+                                .strong()
+                                .color(design::tokens(ui).foreground),
+                        )
+                        .truncate(),
+                    );
+                });
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(format!(
+                            "resolved with: {}",
+                            ellipsize(&s.resolution, 160)
+                        ))
+                        .small()
+                        .color(design::tokens(ui).muted_foreground),
+                    )
+                    .wrap(),
+                );
+                if !s.why.is_empty() {
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(format!("why: {}", s.why.join(", ")))
+                                .small()
+                                .weak(),
+                        )
+                        .wrap(),
+                    );
+                }
+                ui.add_space(design::scale::space::SP1);
+            }
+        });
+        ui.add_space(design::scale::space::SP2);
+    }
+}
+
+fn copilot_articles_card_ui(ui: &mut egui::Ui, report: &spp_core::ai_local::CopilotReport) {
+    if !report.articles.is_empty() {
+        design::card_titled(ui, "Relevant help articles", None, |ui| {
+            for art in report.articles.iter().take(3) {
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(format!(
+                            "• {} — {}",
+                            art.name,
+                            ellipsize(&art.snippet, 120)
+                        ))
+                        .small()
+                        .color(design::tokens(ui).muted_foreground),
+                    )
+                    .wrap(),
+                );
+            }
+        });
+        ui.add_space(design::scale::space::SP2);
+    }
+}
+
 impl InboxPage {
     pub(super) fn copilot_pane_ui(
         &mut self,
@@ -52,49 +173,9 @@ impl InboxPage {
     }
 
     fn copilot_cards_ui(&mut self, ui: &mut egui::Ui, report: &spp_core::ai_local::CopilotReport) {
-        let a = &report.analysis;
-
-        design::card_titled(ui, "Signals", None, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                design::badge(ui, &a.intent, design::BadgeTone::Info);
-                let urgency_tone = match a.urgency.as_str() {
-                    "high" => design::BadgeTone::Destructive,
-                    "medium" => design::BadgeTone::Warning,
-                    _ => design::BadgeTone::Neutral,
-                };
-                design::badge(ui, &format!("urgency: {}", a.urgency), urgency_tone);
-                if a.escalation {
-                    design::badge(ui, "escalation risk", design::BadgeTone::Destructive);
-                }
-            });
-        });
+        copilot_signals_card_ui(ui, report);
         ui.add_space(design::scale::space::SP2);
-
-        if !a.summary.is_empty() || !a.questions.is_empty() {
-            design::card_titled(ui, "Summary", None, |ui| {
-                for line in &a.summary {
-                    ui.label(
-                        egui::RichText::new(format!(
-                            "• {}",
-                            spp_core::richtext::break_long_tokens(line, 40)
-                        ))
-                        .small()
-                        .color(design::tokens(ui).foreground),
-                    );
-                }
-                for q in &a.questions {
-                    ui.label(
-                        egui::RichText::new(format!(
-                            "? {}",
-                            spp_core::richtext::break_long_tokens(q, 40)
-                        ))
-                        .small()
-                        .color(design::tokens(ui).muted_foreground),
-                    );
-                }
-            });
-            ui.add_space(design::scale::space::SP2);
-        }
+        copilot_summary_card_ui(ui, report);
 
         design::hint_text(
             ui,
@@ -116,74 +197,18 @@ impl InboxPage {
         );
         ui.add_space(design::scale::space::SP1);
 
-        if report.similar.is_empty() {
-            design::hint_text(ui, "No similar past conversations found yet.");
-        } else {
-            design::card_titled(ui, "Similar past issues", None, |ui| {
-                for s in report.similar.iter().take(3) {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        design::badge(
-                            ui,
-                            &format!("{}%", (s.score * 100.0) as u32),
-                            design::BadgeTone::Ai,
-                        );
-                        ui.add(
-                            egui::Label::new(
-                                egui::RichText::new(format!("#{} {}", s.number, s.subject))
-                                    .small()
-                                    .strong()
-                                    .color(design::tokens(ui).foreground),
-                            )
-                            .truncate(),
-                        );
-                    });
-                    ui.add(
-                        egui::Label::new(
-                            egui::RichText::new(format!(
-                                "resolved with: {}",
-                                ellipsize(&s.resolution, 160)
-                            ))
-                            .small()
-                            .color(design::tokens(ui).muted_foreground),
-                        )
-                        .wrap(),
-                    );
-                    if !s.why.is_empty() {
-                        ui.add(
-                            egui::Label::new(
-                                egui::RichText::new(format!("why: {}", s.why.join(", ")))
-                                    .small()
-                                    .weak(),
-                            )
-                            .wrap(),
-                        );
-                    }
-                    ui.add_space(design::scale::space::SP1);
-                }
-            });
-            ui.add_space(design::scale::space::SP2);
-        }
+        copilot_similar_card_ui(ui, report);
 
-        if !report.articles.is_empty() {
-            design::card_titled(ui, "Relevant help articles", None, |ui| {
-                for art in report.articles.iter().take(3) {
-                    ui.add(
-                        egui::Label::new(
-                            egui::RichText::new(format!(
-                                "• {} — {}",
-                                art.name,
-                                ellipsize(&art.snippet, 120)
-                            ))
-                            .small()
-                            .color(design::tokens(ui).muted_foreground),
-                        )
-                        .wrap(),
-                    );
-                }
-            });
-            ui.add_space(design::scale::space::SP2);
-        }
+        copilot_articles_card_ui(ui, report);
 
+        self.copilot_suggested_reply_ui(ui, report);
+    }
+
+    fn copilot_suggested_reply_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        report: &spp_core::ai_local::CopilotReport,
+    ) {
         if design::cop_suggest(
             ui,
             "Suggested reply",
@@ -315,89 +340,107 @@ impl InboxPage {
             if let Some(err) = self.assistant_error.clone() {
                 design::error_text(ui, &format!("assistant: {err}"));
             }
-            if !self.assistant_messages.is_empty() {
-                egui::ScrollArea::vertical()
-                    .id_salt("assistant-messages")
-                    .max_height(180.0)
-                    .stick_to_bottom(true)
-                    .show(ui, |ui| {
-                        for message in &self.assistant_messages {
-                            let role = message.get("role").and_then(|v| v.as_str()).unwrap_or("?");
-                            if role == "tool" {
-                                continue;
-                            }
-                            let content = message
-                                .get("content")
-                                .and_then(|v| v.as_str())
-                                .unwrap_or("");
-                            design::cop_chat(ui, role == "assistant", content);
+            self.assistant_messages_ui(ui);
+            self.assistant_ask_row_ui(ui, db, detail);
+            self.assistant_starters_ui(ui, db, detail);
+        }
+    }
+
+    fn assistant_messages_ui(&self, ui: &mut egui::Ui) {
+        if !self.assistant_messages.is_empty() {
+            egui::ScrollArea::vertical()
+                .id_salt("assistant-messages")
+                .max_height(180.0)
+                .stick_to_bottom(true)
+                .show(ui, |ui| {
+                    for message in &self.assistant_messages {
+                        let role = message.get("role").and_then(|v| v.as_str()).unwrap_or("?");
+                        if role == "tool" {
+                            continue;
                         }
-                    });
+                        let content = message
+                            .get("content")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("");
+                        design::cop_chat(ui, role == "assistant", content);
+                    }
+                });
+        }
+    }
+
+    fn assistant_ask_row_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        detail: &ConversationDetail,
+    ) {
+        let busy = self.assistant_pending.is_some();
+        ui.horizontal(|ui| {
+            let mut question = self.assistant_input.clone();
+            let response = ui.add_sized(
+                [ui.available_width() - 64.0, 26.0],
+                egui::TextEdit::singleline(&mut question).hint_text("ask about this conversation…"),
+            );
+            if response.changed() {
+                self.assistant_input = question;
             }
-            let busy = self.assistant_pending.is_some();
-            ui.horizontal(|ui| {
-                let mut question = self.assistant_input.clone();
-                let response = ui.add_sized(
-                    [ui.available_width() - 64.0, 26.0],
-                    egui::TextEdit::singleline(&mut question)
-                        .hint_text("ask about this conversation…"),
-                );
-                if response.changed() {
-                    self.assistant_input = question;
-                }
-                if (design::button(
-                    ui,
-                    if busy { "Thinking…" } else { "Ask" },
-                    ButtonVariant::Ai,
-                )
-                .clicked()
-                    && !busy)
-                    || (ui.input(|i| i.key_pressed(egui::Key::Enter))
-                        && response.lost_focus()
-                        && !busy)
-                {
-                    let question = self.assistant_input.trim().to_string();
-                    if !question.is_empty() {
-                        let payload = json!({
-                            "question": question,
-                            "conversationId": detail.id,
-                            "sessionId": self.assistant_session,
-                        });
-                        let job = db.with_write(|conn| {
-                            spp_core::jobs::enqueue_on(
-                                conn,
-                                "ai",
-                                "copilot_chat",
-                                &payload.to_string(),
-                                3,
-                                2,
-                            )
-                        });
-                        match job {
-                            Ok(job_id) => {
-                                self.assistant_pending = Some(job_id);
-                                self.assistant_input.clear();
-                            }
-                            Err(e) => self.assistant_error = Some(e.to_string()),
+            if (design::button(
+                ui,
+                if busy { "Thinking…" } else { "Ask" },
+                ButtonVariant::Ai,
+            )
+            .clicked()
+                && !busy)
+                || (ui.input(|i| i.key_pressed(egui::Key::Enter)) && response.lost_focus() && !busy)
+            {
+                let question = self.assistant_input.trim().to_string();
+                if !question.is_empty() {
+                    let payload = json!({
+                        "question": question,
+                        "conversationId": detail.id,
+                        "sessionId": self.assistant_session,
+                    });
+                    let job = db.with_write(|conn| {
+                        spp_core::jobs::enqueue_on(
+                            conn,
+                            "ai",
+                            "copilot_chat",
+                            &payload.to_string(),
+                            3,
+                            2,
+                        )
+                    });
+                    match job {
+                        Ok(job_id) => {
+                            self.assistant_pending = Some(job_id);
+                            self.assistant_input.clear();
                         }
+                        Err(e) => self.assistant_error = Some(e.to_string()),
+                    }
+                }
+            }
+        });
+    }
+
+    fn assistant_starters_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        detail: &ConversationDetail,
+    ) {
+        let starters = db.with_read(|conn| spp_core::copilot::starter_questions(conn, detail.id));
+        if !starters.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                for (question, hint) in starters.iter().take(4) {
+                    if design::chip(ui, false, &ellipsize(question, 34))
+                        .on_hover_text(hint)
+                        .clicked()
+                        && self.assistant_pending.is_none()
+                    {
+                        self.assistant_input = question.clone();
                     }
                 }
             });
-            let starters =
-                db.with_read(|conn| spp_core::copilot::starter_questions(conn, detail.id));
-            if !starters.is_empty() {
-                ui.horizontal_wrapped(|ui| {
-                    for (question, hint) in starters.iter().take(4) {
-                        if design::chip(ui, false, &ellipsize(question, 34))
-                            .on_hover_text(hint)
-                            .clicked()
-                            && self.assistant_pending.is_none()
-                        {
-                            self.assistant_input = question.clone();
-                        }
-                    }
-                });
-            }
         }
     }
 

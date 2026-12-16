@@ -501,91 +501,96 @@ impl InboxPage {
             }
         }
         if let Some(id) = id {
-            let (note, report) = db.with_read(|conn| {
-                let note = spp_core::outbound::latest_for_conversation(conn, id).map(|o| {
-                    let label = match o.kind.as_str() {
-                        "create_reply" => "Reply",
-                        "create_note" => "Note",
-                        "update_status" => "Status change",
-                        "assign" => "Assignment",
-                        other => other,
-                    };
-                    match o.status.as_str() {
-                        "queued" => (format!("{label}: queued for delivery…"), false),
-                        "sending" => (format!("{label}: sending to Help Scout…"), false),
-                        "confirmed" => (format!("{label} delivered to Help Scout ✓"), false),
-                        "failed" => (
-                            format!(
-                                "{label} failed: {}",
-                                o.error.as_deref().unwrap_or("unknown error")
-                            ),
-                            true,
-                        ),
-                        other => (format!("{label}: {other}"), false),
-                    }
-                });
-                let report = if self.copilot_open {
-                    Some(spp_core::ai_local::copilot_report(
-                        conn,
-                        self.vector_index.as_deref(),
-                        id,
-                    ))
-                } else {
-                    None
-                };
-                (note, report)
-            });
-            self.outbound_note = note;
-            match report {
-                Some(Ok(r)) => {
-                    self.copilot = Some(r);
-                    self.copilot_error = None;
-                }
-                Some(Err(e)) => {
-                    self.copilot = None;
-                    self.copilot_error = Some(e.to_string());
-                }
-                None => {}
-            }
-            let (coaching, qa, assistant) = db.with_read(|conn| {
-                let coaching = spp_core::coaching::get(conn, id).ok().flatten();
-                let status: Option<String> = conn
-                    .query_row(
-                        "SELECT status FROM conversations WHERE id = ?1",
-                        rusqlite::params![id],
-                        |r| r.get(0),
-                    )
-                    .ok();
-                let qa = if status.as_deref() == Some("closed") {
-                    let ai_ok = !matches!(
-                        spp_core::ai_hub::backend_for_role(
-                            conn,
-                            spp_core::ai_hub::AiRole::Classify
-                        ),
-                        spp_core::ai_pipeline::AiBackend::Disabled,
-                    );
-                    spp_core::quality::get_qa(conn, id, ai_ok)
-                } else {
-                    None
-                };
-                let session: Option<i64> = conn
-                    .query_row(
-                        "SELECT id FROM copilot_sessions WHERE conversation_id = ?1
-                          ORDER BY updated_at DESC LIMIT 1",
-                        rusqlite::params![id],
-                        |r| r.get(0),
-                    )
-                    .ok();
-                let assistant = session
-                    .map(|sid| spp_core::copilot::list_messages(conn, sid))
-                    .unwrap_or_default();
-                (coaching, qa, (session, assistant))
-            });
-            self.coaching_review = coaching;
-            self.qa_review = qa;
-            (self.assistant_session, self.assistant_messages) = assistant;
+            self.reload_outbound_and_copilot(db, id);
+            self.reload_review_state(db, id);
             self.reload_triage(db);
         }
+    }
+
+    fn reload_outbound_and_copilot(&mut self, db: &DbHandle, id: i64) {
+        let (note, report) = db.with_read(|conn| {
+            let note = spp_core::outbound::latest_for_conversation(conn, id).map(|o| {
+                let label = match o.kind.as_str() {
+                    "create_reply" => "Reply",
+                    "create_note" => "Note",
+                    "update_status" => "Status change",
+                    "assign" => "Assignment",
+                    other => other,
+                };
+                match o.status.as_str() {
+                    "queued" => (format!("{label}: queued for delivery…"), false),
+                    "sending" => (format!("{label}: sending to Help Scout…"), false),
+                    "confirmed" => (format!("{label} delivered to Help Scout ✓"), false),
+                    "failed" => (
+                        format!(
+                            "{label} failed: {}",
+                            o.error.as_deref().unwrap_or("unknown error")
+                        ),
+                        true,
+                    ),
+                    other => (format!("{label}: {other}"), false),
+                }
+            });
+            let report = if self.copilot_open {
+                Some(spp_core::ai_local::copilot_report(
+                    conn,
+                    self.vector_index.as_deref(),
+                    id,
+                ))
+            } else {
+                None
+            };
+            (note, report)
+        });
+        self.outbound_note = note;
+        match report {
+            Some(Ok(r)) => {
+                self.copilot = Some(r);
+                self.copilot_error = None;
+            }
+            Some(Err(e)) => {
+                self.copilot = None;
+                self.copilot_error = Some(e.to_string());
+            }
+            None => {}
+        }
+    }
+
+    fn reload_review_state(&mut self, db: &DbHandle, id: i64) {
+        let (coaching, qa, assistant) = db.with_read(|conn| {
+            let coaching = spp_core::coaching::get(conn, id).ok().flatten();
+            let status: Option<String> = conn
+                .query_row(
+                    "SELECT status FROM conversations WHERE id = ?1",
+                    rusqlite::params![id],
+                    |r| r.get(0),
+                )
+                .ok();
+            let qa = if status.as_deref() == Some("closed") {
+                let ai_ok = !matches!(
+                    spp_core::ai_hub::backend_for_role(conn, spp_core::ai_hub::AiRole::Classify),
+                    spp_core::ai_pipeline::AiBackend::Disabled,
+                );
+                spp_core::quality::get_qa(conn, id, ai_ok)
+            } else {
+                None
+            };
+            let session: Option<i64> = conn
+                .query_row(
+                    "SELECT id FROM copilot_sessions WHERE conversation_id = ?1
+                      ORDER BY updated_at DESC LIMIT 1",
+                    rusqlite::params![id],
+                    |r| r.get(0),
+                )
+                .ok();
+            let assistant = session
+                .map(|sid| spp_core::copilot::list_messages(conn, sid))
+                .unwrap_or_default();
+            (coaching, qa, (session, assistant))
+        });
+        self.coaching_review = coaching;
+        self.qa_review = qa;
+        (self.assistant_session, self.assistant_messages) = assistant;
     }
 
     fn reload_triage(&mut self, db: &DbHandle) {
@@ -1334,6 +1339,44 @@ impl InboxPage {
                  Settings (Help Scout tab), press connect, and this inbox fills automatically.",
             );
         }
+        self.ops_filter_row_ui(ui, db, t);
+
+        let detail = self.detail.clone();
+
+        let avail = ui.available_width();
+        let rail_fits = avail >= inbox_geo::RAIL_FOLD_W;
+        let mut rail_w = if rail_fits { inbox_geo::RAIL_W } else { 0.0 };
+        let list_est = ((avail - rail_w) * inbox_geo::LIST_SHARE)
+            .clamp(inbox_geo::LIST_MIN_W, inbox_geo::LIST_RESIZE_MAX_W);
+        if self.copilot_open {
+            let fits_with_rail =
+                avail - rail_w - list_est >= inbox_geo::COPILOT_W + inbox_geo::READER_FLOOR;
+            let fits_folded = avail - list_est >= inbox_geo::COPILOT_W + inbox_geo::READER_FLOOR;
+            if !fits_with_rail && fits_folded {
+                rail_w = 0.0;
+            }
+        }
+
+        self.reset_panel_geometry();
+
+        if rail_w > 0.0 {
+            self.views_rail_panel_ui(ui, db, t, rail_w);
+        }
+        self.list_panel_ui(ui, db, engine, rail_w, avail, t);
+        let remaining = ui.available_width();
+        let copilot_docked =
+            self.copilot_open && remaining >= inbox_geo::COPILOT_W + inbox_geo::READER_FLOOR;
+
+        if detail.is_some() && !(self.copilot_open && !copilot_docked) {
+            self.composer_panel_ui(ui, db, bus, &detail, t);
+        }
+        if copilot_docked {
+            self.copilot_dock_panel_ui(ui, db, detail.as_ref(), t);
+        }
+        self.reader_panel_ui(ui, db, bus, detail, copilot_docked);
+    }
+
+    fn ops_filter_row_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, t: &'static design::Tokens) {
         if let Some(ops) = self.bar.ops.clone() {
             ui.horizontal(|ui| {
                 let (id, rect) = ui.allocate_space(egui::vec2(16.0, 16.0));
@@ -1360,43 +1403,42 @@ impl InboxPage {
             });
             ui.add_space(design::scale::space::SP1);
         }
+    }
 
-        let detail = self.detail.clone();
+    fn views_rail_panel_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        t: &'static design::Tokens,
+        rail_w: f32,
+    ) {
+        egui::Panel::left("inbox-views")
+            .exact_size(rail_w)
+            .resizable(false)
+            .show_separator_line(false)
+            .frame(
+                egui::Frame::new()
+                    .fill(t.sidebar)
+                    .inner_margin(egui::Margin::symmetric(
+                        design::scale::space::SP3 as i8,
+                        design::scale::space::SP3 as i8,
+                    )),
+            )
+            .show(ui, |ui| {
+                self.record_panel_rect(InboxPanel::Rail, ui.max_rect());
+                self.views_rail_ui(ui, db);
+            });
+    }
 
-        let avail = ui.available_width();
-        let rail_fits = avail >= inbox_geo::RAIL_FOLD_W;
-        let mut rail_w = if rail_fits { inbox_geo::RAIL_W } else { 0.0 };
-        let list_est = ((avail - rail_w) * inbox_geo::LIST_SHARE)
-            .clamp(inbox_geo::LIST_MIN_W, inbox_geo::LIST_RESIZE_MAX_W);
-        if self.copilot_open {
-            let fits_with_rail =
-                avail - rail_w - list_est >= inbox_geo::COPILOT_W + inbox_geo::READER_FLOOR;
-            let fits_folded = avail - list_est >= inbox_geo::COPILOT_W + inbox_geo::READER_FLOOR;
-            if !fits_with_rail && fits_folded {
-                rail_w = 0.0;
-            }
-        }
-
-        self.reset_panel_geometry();
-
-        if rail_w > 0.0 {
-            egui::Panel::left("inbox-views")
-                .exact_size(rail_w)
-                .resizable(false)
-                .show_separator_line(false)
-                .frame(
-                    egui::Frame::new()
-                        .fill(t.sidebar)
-                        .inner_margin(egui::Margin::symmetric(
-                            design::scale::space::SP3 as i8,
-                            design::scale::space::SP3 as i8,
-                        )),
-                )
-                .show(ui, |ui| {
-                    self.record_panel_rect(InboxPanel::Rail, ui.max_rect());
-                    self.views_rail_ui(ui, db);
-                });
-        }
+    fn list_panel_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        engine: Option<&std::sync::Arc<SyncEngine>>,
+        rail_w: f32,
+        avail: f32,
+        t: &'static design::Tokens,
+    ) {
         egui::Panel::left("inbox-list")
             .default_size(
                 (avail - rail_w)
@@ -1416,65 +1458,85 @@ impl InboxPage {
                 self.record_panel_rect(InboxPanel::List, ui.max_rect());
                 self.list_ui(ui, db, engine, rail_w == 0.0);
             });
-        let remaining = ui.available_width();
-        let copilot_docked =
-            self.copilot_open && remaining >= inbox_geo::COPILOT_W + inbox_geo::READER_FLOOR;
+    }
 
-        if detail.is_some() && !(self.copilot_open && !copilot_docked) {
-            let composer_h = self
-                .composer_panel_h
-                .unwrap_or(inbox_geo::COMPOSER_DEFAULT_H)
-                .clamp(
-                    inbox_geo::COMPOSER_MIN_H,
-                    (ui.available_height() - design::scale::space::SP3)
-                        .max(inbox_geo::COMPOSER_MIN_H),
-                );
-            egui::Panel::bottom("inbox-composer")
-                .exact_size(composer_h)
-                .frame(
-                    egui::Frame::new()
-                        .fill(t.background)
-                        .inner_margin(egui::Margin {
-                            left: design::scale::space::SP5 as i8,
-                            right: design::scale::space::SP5 as i8,
-                            top: design::scale::space::SP2 as i8,
-                            bottom: design::scale::space::SP2 as i8,
-                        }),
-                )
-                .show(ui, |ui| {
-                    self.record_panel_rect(InboxPanel::Composer, ui.max_rect());
-                    if let Some(d) = detail.clone() {
-                        let max_h = ui.available_height();
-                        egui::ScrollArea::vertical()
-                            .id_salt("inbox-composer-scroll")
-                            .max_height(max_h)
-                            .auto_shrink([false, true])
-                            .show(ui, |ui| {
-                                design::centered_column(ui, design::scale::READER_MEASURE, |ui| {
-                                    self.composer_pane_ui(ui, db, bus, &d);
-                                });
+    fn composer_panel_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        bus: &EventBus,
+        detail: &Option<ConversationDetail>,
+        t: &'static design::Tokens,
+    ) {
+        let composer_h = self
+            .composer_panel_h
+            .unwrap_or(inbox_geo::COMPOSER_DEFAULT_H)
+            .clamp(
+                inbox_geo::COMPOSER_MIN_H,
+                (ui.available_height() - design::scale::space::SP3).max(inbox_geo::COMPOSER_MIN_H),
+            );
+        egui::Panel::bottom("inbox-composer")
+            .exact_size(composer_h)
+            .frame(
+                egui::Frame::new()
+                    .fill(t.background)
+                    .inner_margin(egui::Margin {
+                        left: design::scale::space::SP5 as i8,
+                        right: design::scale::space::SP5 as i8,
+                        top: design::scale::space::SP2 as i8,
+                        bottom: design::scale::space::SP2 as i8,
+                    }),
+            )
+            .show(ui, |ui| {
+                self.record_panel_rect(InboxPanel::Composer, ui.max_rect());
+                if let Some(d) = detail.clone() {
+                    let max_h = ui.available_height();
+                    egui::ScrollArea::vertical()
+                        .id_salt("inbox-composer-scroll")
+                        .max_height(max_h)
+                        .auto_shrink([false, true])
+                        .show(ui, |ui| {
+                            design::centered_column(ui, design::scale::READER_MEASURE, |ui| {
+                                self.composer_pane_ui(ui, db, bus, &d);
                             });
-                    }
-                });
-        }
-        if copilot_docked {
-            egui::Panel::right("inbox-copilot")
-                .exact_size(inbox_geo::COPILOT_W)
-                .resizable(false)
-                .show_separator_line(false)
-                .frame(
-                    egui::Frame::new()
-                        .fill(t.sidebar)
-                        .inner_margin(egui::Margin::symmetric(
-                            design::scale::space::SP3 as i8,
-                            design::scale::space::SP3 as i8,
-                        )),
-                )
-                .show(ui, |ui| {
-                    self.record_panel_rect(InboxPanel::Copilot, ui.max_rect());
-                    self.copilot_pane_ui(ui, db, detail.as_ref());
-                });
-        }
+                        });
+                }
+            });
+    }
+
+    fn copilot_dock_panel_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        detail: Option<&ConversationDetail>,
+        t: &'static design::Tokens,
+    ) {
+        egui::Panel::right("inbox-copilot")
+            .exact_size(inbox_geo::COPILOT_W)
+            .resizable(false)
+            .show_separator_line(false)
+            .frame(
+                egui::Frame::new()
+                    .fill(t.sidebar)
+                    .inner_margin(egui::Margin::symmetric(
+                        design::scale::space::SP3 as i8,
+                        design::scale::space::SP3 as i8,
+                    )),
+            )
+            .show(ui, |ui| {
+                self.record_panel_rect(InboxPanel::Copilot, ui.max_rect());
+                self.copilot_pane_ui(ui, db, detail);
+            });
+    }
+
+    fn reader_panel_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        bus: &EventBus,
+        detail: Option<ConversationDetail>,
+        copilot_docked: bool,
+    ) {
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()

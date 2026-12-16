@@ -2,66 +2,6 @@ use super::{Discard, LongFunction};
 
 pub(super) const LONG_FUNCTIONS: &[LongFunction] = &[
     LongFunction {
-        file: "crates/app-shell/src/pages/inbox/composer.rs",
-        name: "composer_pane_ui",
-        lines: 121,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/inbox/copilot.rs",
-        name: "copilot_cards_ui",
-        lines: 150,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/inbox/copilot.rs",
-        name: "assistant_ui",
-        lines: 108,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/inbox/list.rs",
-        name: "conversation_rows_ui",
-        lines: 133,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/inbox/list.rs",
-        name: "action_bar_ui",
-        lines: 304,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/inbox/mod.rs",
-        name: "reload_detail",
-        lines: 111,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/inbox/mod.rs",
-        name: "ui",
-        lines: 185,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/live_chats.rs",
-        name: "ui",
-        lines: 106,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/live_chats.rs",
-        name: "chat_row_ui",
-        lines: 103,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/live_chats.rs",
-        name: "chat_detail_ui",
-        lines: 195,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/notifications.rs",
-        name: "ui",
-        lines: 140,
-    },
-    LongFunction {
-        file: "crates/app-shell/src/pages/onboarding.rs",
-        name: "ui",
-        lines: 133,
-    },
-    LongFunction {
         file: "crates/app-shell/src/pages/operations.rs",
         name: "workload_ui",
         lines: 151,

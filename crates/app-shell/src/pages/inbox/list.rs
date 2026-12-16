@@ -1,5 +1,99 @@
 use super::*;
 
+fn row_label(ui: &mut egui::Ui, text: &str) {
+    ui.allocate_ui(egui::vec2(64.0, design::scale::CONTROL_H), |ui| {
+        ui.vertical(|ui| {
+            ui.label(
+                egui::RichText::new(text)
+                    .size(design::scale::text::SMALL)
+                    .color(design::tokens(ui).muted_foreground),
+            );
+        });
+    });
+}
+
+fn conversation_row_card_ui(
+    ui: &mut egui::Ui,
+    t: &'static design::Tokens,
+    item: &ConversationListItem,
+    subject: &str,
+    fill: egui::Color32,
+    selected: bool,
+) -> egui::Response {
+    let response = egui::Frame::new()
+        .fill(fill)
+        .corner_radius(egui::CornerRadius::same(8))
+        .inner_margin(egui::Margin::same(design::scale::space::SP3 as i8))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(
+                            item.customer_name.as_deref().unwrap_or("(no customer)"),
+                        )
+                        .size(design::scale::text::CONTROL)
+                        .color(t.muted_foreground),
+                    )
+                    .truncate(),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(
+                        egui::RichText::new(
+                            item.updated_at
+                                .as_deref()
+                                .map(compact_time)
+                                .unwrap_or_default(),
+                        )
+                        .size(design::scale::text::META)
+                        .color(t.muted_foreground),
+                    );
+                });
+            });
+            ui.add_space(design::scale::space::SP1);
+            ui.add(
+                egui::Label::new(
+                    egui::RichText::new(subject)
+                        .size(design::scale::text::CONTROL)
+                        .strong()
+                        .color(t.foreground),
+                )
+                .truncate(),
+            );
+            ui.add_space(design::scale::space::SP1);
+            ui.horizontal(|ui| {
+                let assignee_label = item.assignee_name.clone().or_else(|| {
+                    item.assigned_team_name
+                        .as_deref()
+                        .map(|team| format!("team: {team}"))
+                });
+                design::assignee(ui, assignee_label.as_deref());
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let (tone, label) = design::status_tone(&item.status);
+                    design::badge(ui, label, tone);
+                });
+            });
+        })
+        .response;
+    if selected {
+        let r = response.rect;
+        ui.painter().rect_filled(
+            egui::Rect::from_min_max(
+                egui::pos2(r.min.x, r.min.y),
+                egui::pos2(r.min.x + 3.0, r.max.y),
+            ),
+            egui::CornerRadius {
+                nw: 8,
+                sw: 8,
+                ne: 0,
+                se: 0,
+            },
+            t.primary,
+        );
+    }
+    response
+}
+
 impl InboxPage {
     pub(super) fn list_ui(
         &mut self,
@@ -253,85 +347,7 @@ impl InboxPage {
                             .as_deref()
                             .unwrap_or(spp_core::catalog::NO_SUBJECT),
                     );
-                    let response = egui::Frame::new()
-                        .fill(fill)
-                        .corner_radius(egui::CornerRadius::same(8))
-                        .inner_margin(egui::Margin::same(design::scale::space::SP3 as i8))
-                        .show(ui, |ui| {
-                            ui.set_width(ui.available_width());
-                            ui.horizontal(|ui| {
-                                ui.add(
-                                    egui::Label::new(
-                                        egui::RichText::new(
-                                            item.customer_name
-                                                .as_deref()
-                                                .unwrap_or("(no customer)"),
-                                        )
-                                        .size(design::scale::text::CONTROL)
-                                        .color(t.muted_foreground),
-                                    )
-                                    .truncate(),
-                                );
-                                ui.with_layout(
-                                    egui::Layout::right_to_left(egui::Align::Center),
-                                    |ui| {
-                                        ui.label(
-                                            egui::RichText::new(
-                                                item.updated_at
-                                                    .as_deref()
-                                                    .map(compact_time)
-                                                    .unwrap_or_default(),
-                                            )
-                                            .size(design::scale::text::META)
-                                            .color(t.muted_foreground),
-                                        );
-                                    },
-                                );
-                            });
-                            ui.add_space(design::scale::space::SP1);
-                            ui.add(
-                                egui::Label::new(
-                                    egui::RichText::new(&subject)
-                                        .size(design::scale::text::CONTROL)
-                                        .strong()
-                                        .color(t.foreground),
-                                )
-                                .truncate(),
-                            );
-                            ui.add_space(design::scale::space::SP1);
-                            ui.horizontal(|ui| {
-                                let assignee_label = item.assignee_name.clone().or_else(|| {
-                                    item.assigned_team_name
-                                        .as_deref()
-                                        .map(|team| format!("team: {team}"))
-                                });
-                                design::assignee(ui, assignee_label.as_deref());
-                                ui.with_layout(
-                                    egui::Layout::right_to_left(egui::Align::Center),
-                                    |ui| {
-                                        let (tone, label) = design::status_tone(&item.status);
-                                        design::badge(ui, label, tone);
-                                    },
-                                );
-                            });
-                        })
-                        .response;
-                    if selected {
-                        let r = response.rect;
-                        ui.painter().rect_filled(
-                            egui::Rect::from_min_max(
-                                egui::pos2(r.min.x, r.min.y),
-                                egui::pos2(r.min.x + 3.0, r.max.y),
-                            ),
-                            egui::CornerRadius {
-                                nw: 8,
-                                sw: 8,
-                                ne: 0,
-                                se: 0,
-                            },
-                            t.primary,
-                        );
-                    }
+                    let response = conversation_row_card_ui(ui, t, &item, &subject, fill, selected);
                     let response = ui
                         .interact(response.rect, row_id, egui::Sense::click())
                         .on_hover_text(item.preview.clone().unwrap_or_else(|| subject.clone()));
@@ -528,301 +544,374 @@ impl InboxPage {
         detail: &ConversationDetail,
     ) {
         design::card_titled(ui, "Conversation", None, |ui| {
-            fn row_label(ui: &mut egui::Ui, text: &str) {
-                ui.allocate_ui(egui::vec2(64.0, design::scale::CONTROL_H), |ui| {
-                    ui.vertical(|ui| {
-                        ui.label(
-                            egui::RichText::new(text)
-                                .size(design::scale::text::SMALL)
-                                .color(design::tokens(ui).muted_foreground),
-                        );
-                    });
-                });
+            self.action_status_row(ui, db, bus, detail);
+            ui.add_space(design::scale::space::SP2);
+            self.action_assignee_row(ui, db, bus, detail);
+            ui.add_space(design::scale::space::SP2);
+            self.action_priority_row(ui, db, bus, detail);
+            ui.add_space(design::scale::space::SP2);
+            self.action_state_row(ui, db, bus, detail);
+            ui.add_space(design::scale::space::SP2);
+            self.action_tags_row(ui, db, bus, detail);
+            self.action_fields_ui(ui, db, bus, detail);
+            ui.add_space(design::scale::space::SP2);
+            self.action_snooze_row(ui, db, bus, detail);
+            ui.add_space(design::scale::space::SP2);
+            self.action_rating_row(ui, db, bus, detail);
+            ui.add_space(design::scale::space::SP2);
+            self.action_status_message_ui(ui);
+        });
+    }
+
+    fn action_status_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        bus: &EventBus,
+        detail: &ConversationDetail,
+    ) {
+        ui.horizontal(|ui| {
+            row_label(ui, "Status");
+            let statuses = ["active", "pending", "closed", "spam"];
+            let active_idx = statuses
+                .iter()
+                .position(|s| *s == detail.status)
+                .unwrap_or(0);
+            if let Some(i) = design::segmented(ui, "inbox-status", &statuses, active_idx) {
+                let status = statuses[i];
+                self.change_status(db, bus, status);
             }
-            ui.horizontal(|ui| {
-                row_label(ui, "Status");
-                let statuses = ["active", "pending", "closed", "spam"];
-                let active_idx = statuses
-                    .iter()
-                    .position(|s| *s == detail.status)
-                    .unwrap_or(0);
-                if let Some(i) = design::segmented(ui, "inbox-status", &statuses, active_idx) {
-                    let status = statuses[i];
-                    self.change_status(db, bus, status);
+        });
+    }
+
+    fn action_assignee_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        bus: &EventBus,
+        detail: &ConversationDetail,
+    ) {
+        ui.horizontal(|ui| {
+            row_label(ui, "Assignee");
+            let assign_label: String = detail
+                .assignee_name
+                .clone()
+                .or_else(|| {
+                    detail
+                        .assigned_team_name
+                        .as_deref()
+                        .map(|team| format!("team: {team}"))
+                })
+                .unwrap_or_else(|| "Unassigned".into());
+            design::select(ui, "inbox-assign", &assign_label, 200.0, |ui| {
+                ui.selectable_value(&mut self.assign_pick, None, "Unassigned");
+                for (id, name) in self.users.clone() {
+                    ui.selectable_value(&mut self.assign_pick, Some(id), name);
                 }
             });
-            ui.add_space(design::scale::space::SP2);
-            ui.horizontal(|ui| {
-                row_label(ui, "Assignee");
-                let assign_label: String = detail
-                    .assignee_name
-                    .clone()
-                    .or_else(|| {
-                        detail
-                            .assigned_team_name
-                            .as_deref()
-                            .map(|team| format!("team: {team}"))
-                    })
-                    .unwrap_or_else(|| "Unassigned".into());
-                design::select(ui, "inbox-assign", &assign_label, 200.0, |ui| {
-                    ui.selectable_value(&mut self.assign_pick, None, "Unassigned");
-                    for (id, name) in self.users.clone() {
-                        ui.selectable_value(&mut self.assign_pick, Some(id), name);
-                    }
-                });
-                if design::button(ui, "Assign", ButtonVariant::Secondary).clicked() {
-                    self.assign(db, bus, self.assign_pick);
-                }
-            });
-            ui.add_space(design::scale::space::SP2);
-            ui.horizontal(|ui| {
-                row_label(ui, "Priority");
-                let priorities = ["low", "normal", "high", "urgent"];
-                let active_idx = priorities
-                    .iter()
-                    .position(|p| Some(*p) == detail.priority.as_deref())
-                    .unwrap_or(usize::MAX);
-                if let Some(i) = design::segmented(ui, "inbox-priority", &priorities, active_idx)
-                    && detail.priority.as_deref() != Some(priorities[i])
-                {
-                    self.set_priority(db, bus, priorities[i]);
-                }
-            });
-            ui.add_space(design::scale::space::SP2);
-            ui.horizontal(|ui| {
-                row_label(ui, "State");
-                let states = spp_core::ticket_states::TICKET_WORKFLOW_STATES;
-                let active_idx = states
-                    .iter()
-                    .position(|s| Some(*s) == detail.workflow_state.as_deref())
-                    .unwrap_or(usize::MAX);
-                if let Some(i) = design::segmented(ui, "inbox-workflow-state", &states, active_idx)
-                    && detail.workflow_state.as_deref() != Some(states[i])
-                {
-                    self.set_workflow_state(db, bus, states[i]);
-                }
-            });
-            ui.add_space(design::scale::space::SP2);
-            ui.horizontal(|ui| {
-                row_label(ui, "Tags");
-                for tag in &detail.tags {
-                    if design::chip(ui, false, tag.as_str())
-                        .on_hover_text("click to remove this tag")
-                        .clicked()
-                    {
-                        let remaining: Vec<String> = detail
-                            .tags
-                            .iter()
-                            .filter(|t| !t.eq_ignore_ascii_case(tag))
-                            .cloned()
-                            .collect();
-                        self.set_tags(db, bus, remaining);
-                    }
-                }
-                let add_clicked = ui
-                    .add_sized(
-                        [110.0, 26.0],
-                        egui::TextEdit::singleline(&mut self.tag_edit).hint_text("add tag…"),
-                    )
-                    .lost_focus()
-                    && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                if add_clicked
-                    || (design::button(ui, "Add", ButtonVariant::Secondary)
-                        .on_hover_text("adds the tag locally and queues the Help Scout update")
-                        .clicked()
-                        && !self.tag_edit.trim().is_empty())
-                {
-                    let tag = self.tag_edit.trim().to_string();
-                    if !tag.is_empty() {
-                        let mut next = detail.tags.clone();
-                        if !next.iter().any(|t| t.eq_ignore_ascii_case(&tag)) {
-                            next.push(tag);
-                        }
-                        self.set_tags(db, bus, next);
-                        self.tag_edit.clear();
-                    }
-                }
-            });
-            if !detail.custom_fields.is_empty() {
-                for field in &detail.custom_fields {
-                    ui.add_space(design::scale::space::SP2);
-                    ui.horizontal(|ui| {
-                        row_label(ui, &ellipsize(&field.name, 12));
-                        let current = self
-                            .field_edits
-                            .get(&field.field_remote_id)
-                            .cloned()
-                            .or_else(|| field.value.clone())
-                            .unwrap_or_default();
-                        if field.options.is_empty() {
-                            let mut buf = current;
-                            let changed = ui
-                                .add_sized(
-                                    [180.0, 26.0],
-                                    egui::TextEdit::singleline(&mut buf).hint_text("set value…"),
-                                )
-                                .changed();
-                            if changed {
-                                self.field_edits.insert(field.field_remote_id, buf);
-                            }
-                        } else {
-                            let selected_label = field
-                                .options
-                                .iter()
-                                .find(|(value, _)| *value == current)
-                                .map(|(_, label)| label.clone())
-                                .unwrap_or_else(|| {
-                                    if current.is_empty() {
-                                        "pick…".to_string()
-                                    } else {
-                                        current.clone()
-                                    }
-                                });
-                            design::select(
-                                ui,
-                                &format!("inbox-field-{}", field.field_remote_id),
-                                &selected_label,
-                                180.0,
-                                |ui| {
-                                    for (value, label) in &field.options {
-                                        if ui
-                                            .selectable_label(selected_label == *label, label)
-                                            .clicked()
-                                        {
-                                            self.field_edits
-                                                .insert(field.field_remote_id, value.clone());
-                                        }
-                                    }
-                                },
-                            );
-                        }
-                        if let Some(text) = field.text.as_deref().filter(|t| !t.is_empty()) {
-                            design::hint_text(ui, text);
-                        }
-                    });
-                }
-                ui.add_space(design::scale::space::SP2);
-                ui.horizontal(|ui| {
-                    row_label(ui, "Fields");
-                    if design::button(ui, "Save fields", ButtonVariant::Secondary)
-                        .on_hover_text("send every custom field on this conversation to Help Scout")
-                        .clicked()
-                    {
-                        self.set_custom_fields(db, bus, detail);
-                    }
-                    if !self.field_edits.is_empty()
-                        && design::button(ui, "Discard edits", ButtonVariant::Ghost)
-                            .on_hover_text("drop the unsaved custom field edits")
-                            .clicked()
-                    {
-                        self.field_edits.clear();
-                    }
-                });
+            if design::button(ui, "Assign", ButtonVariant::Secondary).clicked() {
+                self.assign(db, bus, self.assign_pick);
             }
-            ui.add_space(design::scale::space::SP2);
-            ui.horizontal(|ui| {
-                row_label(ui, "Snooze");
-                if let Some(until) = detail.snoozed_until.as_deref() {
-                    design::badge(ui, until, BadgeTone::Warning)
-                        .on_hover_text("snoozed until this moment (Help Scout)");
-                    if design::button(ui, "Unsnooze", ButtonVariant::Secondary)
-                        .on_hover_text("wake the conversation up now — local and Help Scout")
-                        .clicked()
-                    {
-                        self.unsnooze(db, bus);
-                    }
-                } else {
-                    let now = jiff::Timestamp::now();
-                    let presets = [
-                        ("2h", spp_core::timefmt::hours_after(now, 2)),
-                        ("tomorrow", spp_core::timefmt::hours_after(now, 24)),
-                        ("3d", spp_core::timefmt::hours_after(now, 72)),
-                    ];
-                    for (label, at) in presets {
-                        if design::chip(ui, false, label)
-                            .on_hover_text(format!(
-                                "snooze until {} (Help Scout); a customer reply wakes it up",
-                                at.strftime("%Y-%m-%d %H:%M UTC")
-                            ))
-                            .clicked()
-                        {
-                            let until = at.strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
-                            self.snooze(db, bus, until);
-                        }
-                    }
-                }
-            });
-            ui.add_space(design::scale::space::SP2);
-            ui.horizontal(|ui| {
-                row_label(ui, "Rating");
-                if let Some(rating) = &detail.rating {
-                    let tone = match rating.rating.as_deref() {
-                        Some("Great") => BadgeTone::Success,
-                        Some("Not Good") => BadgeTone::Destructive,
-                        _ => BadgeTone::Neutral,
-                    };
-                    let badge_text = rating
-                        .rating
-                        .clone()
-                        .unwrap_or_else(|| "rating".to_string());
-                    let hover = format!(
-                        "{}{}",
-                        rating.comment.as_deref().unwrap_or("no comment"),
-                        if rating.recorded_locally {
-                            " — recorded locally (Help Scout documents no rating-creation API)"
-                        } else {
-                            " — received from Help Scout"
-                        }
-                    );
-                    design::badge(ui, &badge_text, tone).on_hover_text(hover);
-                }
-                for value in ["Great", "Okay", "Not Good"] {
-                    if design::chip(ui, self.rating_pick == value, value)
-                        .on_hover_text("record a rating the customer gave outside the survey")
-                        .clicked()
-                    {
-                        self.rating_pick = if self.rating_pick == value {
-                            String::new()
-                        } else {
-                            value.to_string()
-                        };
-                    }
-                }
-                let comment_changed = ui
-                    .add_sized(
-                        [150.0, 26.0],
-                        egui::TextEdit::singleline(&mut self.rating_comment)
-                            .hint_text("comment (optional)…"),
-                    )
-                    .changed();
-                let _ = comment_changed;
-                if design::button(ui, "Record", ButtonVariant::Secondary)
-                    .on_hover_text(
-                        "keep this rating in the local mirror; Help Scout documents no \
-                         API for submitting one",
-                    )
+        });
+    }
+
+    fn action_priority_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        bus: &EventBus,
+        detail: &ConversationDetail,
+    ) {
+        ui.horizontal(|ui| {
+            row_label(ui, "Priority");
+            let priorities = ["low", "normal", "high", "urgent"];
+            let active_idx = priorities
+                .iter()
+                .position(|p| Some(*p) == detail.priority.as_deref())
+                .unwrap_or(usize::MAX);
+            if let Some(i) = design::segmented(ui, "inbox-priority", &priorities, active_idx)
+                && detail.priority.as_deref() != Some(priorities[i])
+            {
+                self.set_priority(db, bus, priorities[i]);
+            }
+        });
+    }
+
+    fn action_state_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        bus: &EventBus,
+        detail: &ConversationDetail,
+    ) {
+        ui.horizontal(|ui| {
+            row_label(ui, "State");
+            let states = spp_core::ticket_states::TICKET_WORKFLOW_STATES;
+            let active_idx = states
+                .iter()
+                .position(|s| Some(*s) == detail.workflow_state.as_deref())
+                .unwrap_or(usize::MAX);
+            if let Some(i) = design::segmented(ui, "inbox-workflow-state", &states, active_idx)
+                && detail.workflow_state.as_deref() != Some(states[i])
+            {
+                self.set_workflow_state(db, bus, states[i]);
+            }
+        });
+    }
+
+    fn action_tags_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        bus: &EventBus,
+        detail: &ConversationDetail,
+    ) {
+        ui.horizontal(|ui| {
+            row_label(ui, "Tags");
+            for tag in &detail.tags {
+                if design::chip(ui, false, tag.as_str())
+                    .on_hover_text("click to remove this tag")
                     .clicked()
                 {
-                    self.record_rating(db, bus, detail);
-                }
-            });
-            ui.add_space(design::scale::space::SP2);
-            self.expire_status_message();
-            if let Some(msg) = &self.status_message {
-                if self.status_is_error {
-                    design::error_text(ui, msg);
-                } else {
-                    design::success_text(ui, msg);
+                    let remaining: Vec<String> = detail
+                        .tags
+                        .iter()
+                        .filter(|t| !t.eq_ignore_ascii_case(tag))
+                        .cloned()
+                        .collect();
+                    self.set_tags(db, bus, remaining);
                 }
             }
-            if let Some((note, is_error)) = &self.outbound_note {
-                if *is_error {
-                    design::error_text(ui, note);
-                } else {
-                    design::hint_text(ui, note);
+            let add_clicked = ui
+                .add_sized(
+                    [110.0, 26.0],
+                    egui::TextEdit::singleline(&mut self.tag_edit).hint_text("add tag…"),
+                )
+                .lost_focus()
+                && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if add_clicked
+                || (design::button(ui, "Add", ButtonVariant::Secondary)
+                    .on_hover_text("adds the tag locally and queues the Help Scout update")
+                    .clicked()
+                    && !self.tag_edit.trim().is_empty())
+            {
+                let tag = self.tag_edit.trim().to_string();
+                if !tag.is_empty() {
+                    let mut next = detail.tags.clone();
+                    if !next.iter().any(|t| t.eq_ignore_ascii_case(&tag)) {
+                        next.push(tag);
+                    }
+                    self.set_tags(db, bus, next);
+                    self.tag_edit.clear();
                 }
             }
         });
+    }
+
+    fn action_fields_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        bus: &EventBus,
+        detail: &ConversationDetail,
+    ) {
+        if !detail.custom_fields.is_empty() {
+            for field in &detail.custom_fields {
+                ui.add_space(design::scale::space::SP2);
+                ui.horizontal(|ui| {
+                    row_label(ui, &ellipsize(&field.name, 12));
+                    let current = self
+                        .field_edits
+                        .get(&field.field_remote_id)
+                        .cloned()
+                        .or_else(|| field.value.clone())
+                        .unwrap_or_default();
+                    if field.options.is_empty() {
+                        let mut buf = current;
+                        let changed = ui
+                            .add_sized(
+                                [180.0, 26.0],
+                                egui::TextEdit::singleline(&mut buf).hint_text("set value…"),
+                            )
+                            .changed();
+                        if changed {
+                            self.field_edits.insert(field.field_remote_id, buf);
+                        }
+                    } else {
+                        let selected_label = field
+                            .options
+                            .iter()
+                            .find(|(value, _)| *value == current)
+                            .map(|(_, label)| label.clone())
+                            .unwrap_or_else(|| {
+                                if current.is_empty() {
+                                    "pick…".to_string()
+                                } else {
+                                    current.clone()
+                                }
+                            });
+                        design::select(
+                            ui,
+                            &format!("inbox-field-{}", field.field_remote_id),
+                            &selected_label,
+                            180.0,
+                            |ui| {
+                                for (value, label) in &field.options {
+                                    if ui
+                                        .selectable_label(selected_label == *label, label)
+                                        .clicked()
+                                    {
+                                        self.field_edits
+                                            .insert(field.field_remote_id, value.clone());
+                                    }
+                                }
+                            },
+                        );
+                    }
+                    if let Some(text) = field.text.as_deref().filter(|t| !t.is_empty()) {
+                        design::hint_text(ui, text);
+                    }
+                });
+            }
+            ui.add_space(design::scale::space::SP2);
+            ui.horizontal(|ui| {
+                row_label(ui, "Fields");
+                if design::button(ui, "Save fields", ButtonVariant::Secondary)
+                    .on_hover_text("send every custom field on this conversation to Help Scout")
+                    .clicked()
+                {
+                    self.set_custom_fields(db, bus, detail);
+                }
+                if !self.field_edits.is_empty()
+                    && design::button(ui, "Discard edits", ButtonVariant::Ghost)
+                        .on_hover_text("drop the unsaved custom field edits")
+                        .clicked()
+                {
+                    self.field_edits.clear();
+                }
+            });
+        }
+    }
+
+    fn action_snooze_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        bus: &EventBus,
+        detail: &ConversationDetail,
+    ) {
+        ui.horizontal(|ui| {
+            row_label(ui, "Snooze");
+            if let Some(until) = detail.snoozed_until.as_deref() {
+                design::badge(ui, until, BadgeTone::Warning)
+                    .on_hover_text("snoozed until this moment (Help Scout)");
+                if design::button(ui, "Unsnooze", ButtonVariant::Secondary)
+                    .on_hover_text("wake the conversation up now — local and Help Scout")
+                    .clicked()
+                {
+                    self.unsnooze(db, bus);
+                }
+            } else {
+                let now = jiff::Timestamp::now();
+                let presets = [
+                    ("2h", spp_core::timefmt::hours_after(now, 2)),
+                    ("tomorrow", spp_core::timefmt::hours_after(now, 24)),
+                    ("3d", spp_core::timefmt::hours_after(now, 72)),
+                ];
+                for (label, at) in presets {
+                    if design::chip(ui, false, label)
+                        .on_hover_text(format!(
+                            "snooze until {} (Help Scout); a customer reply wakes it up",
+                            at.strftime("%Y-%m-%d %H:%M UTC")
+                        ))
+                        .clicked()
+                    {
+                        let until = at.strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
+                        self.snooze(db, bus, until);
+                    }
+                }
+            }
+        });
+    }
+
+    fn action_rating_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        bus: &EventBus,
+        detail: &ConversationDetail,
+    ) {
+        ui.horizontal(|ui| {
+            row_label(ui, "Rating");
+            if let Some(rating) = &detail.rating {
+                let tone = match rating.rating.as_deref() {
+                    Some("Great") => BadgeTone::Success,
+                    Some("Not Good") => BadgeTone::Destructive,
+                    _ => BadgeTone::Neutral,
+                };
+                let badge_text = rating
+                    .rating
+                    .clone()
+                    .unwrap_or_else(|| "rating".to_string());
+                let hover = format!(
+                    "{}{}",
+                    rating.comment.as_deref().unwrap_or("no comment"),
+                    if rating.recorded_locally {
+                        " — recorded locally (Help Scout documents no rating-creation API)"
+                    } else {
+                        " — received from Help Scout"
+                    }
+                );
+                design::badge(ui, &badge_text, tone).on_hover_text(hover);
+            }
+            for value in ["Great", "Okay", "Not Good"] {
+                if design::chip(ui, self.rating_pick == value, value)
+                    .on_hover_text("record a rating the customer gave outside the survey")
+                    .clicked()
+                {
+                    self.rating_pick = if self.rating_pick == value {
+                        String::new()
+                    } else {
+                        value.to_string()
+                    };
+                }
+            }
+            let comment_changed = ui
+                .add_sized(
+                    [150.0, 26.0],
+                    egui::TextEdit::singleline(&mut self.rating_comment)
+                        .hint_text("comment (optional)…"),
+                )
+                .changed();
+            let _ = comment_changed;
+            if design::button(ui, "Record", ButtonVariant::Secondary)
+                .on_hover_text(
+                    "keep this rating in the local mirror; Help Scout documents no \
+                     API for submitting one",
+                )
+                .clicked()
+            {
+                self.record_rating(db, bus, detail);
+            }
+        });
+    }
+
+    fn action_status_message_ui(&mut self, ui: &mut egui::Ui) {
+        self.expire_status_message();
+        if let Some(msg) = &self.status_message {
+            if self.status_is_error {
+                design::error_text(ui, msg);
+            } else {
+                design::success_text(ui, msg);
+            }
+        }
+        if let Some((note, is_error)) = &self.outbound_note {
+            if *is_error {
+                design::error_text(ui, note);
+            } else {
+                design::hint_text(ui, note);
+            }
+        }
     }
 
     fn triage_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {

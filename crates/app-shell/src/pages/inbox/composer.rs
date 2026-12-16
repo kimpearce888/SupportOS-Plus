@@ -169,14 +169,7 @@ impl InboxPage {
         let mention_len = caret_query(&self.composer_body, self.mention_caret)
             .map_or(0, |(q, _)| filter_matches(&self.directory, &q).len());
         if mention_len > 0 && self.composer_focused {
-            if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown)) {
-                self.mention_active =
-                    crate::palette::move_selection(self.mention_active, mention_len, 1);
-            }
-            if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowUp)) {
-                self.mention_active =
-                    crate::palette::move_selection(self.mention_active, mention_len, -1);
-            }
+            self.composer_mention_keys(ui, mention_len);
         }
 
         let saved_reply_names: Vec<String> = self
@@ -242,39 +235,62 @@ impl InboxPage {
         self.apply_composer_act(db, bus, conv_id, act, &state);
 
         if reply_mode {
-            ui.add_space(design::scale::space::SP1);
-            ui.horizontal(|ui| {
-                let mut scheduled: Option<String> = None;
-                ui.label(
-                    egui::RichText::new("Send later")
-                        .size(design::scale::text::SMALL)
-                        .color(design::tokens(ui).muted_foreground),
-                );
-                let now = jiff::Timestamp::now();
-                let presets = [
-                    ("in 2h", spp_core::timefmt::hours_after(now, 2)),
-                    ("tomorrow", spp_core::timefmt::hours_after(now, 24)),
-                    ("in 3d", spp_core::timefmt::hours_after(now, 72)),
-                ];
-                for (label, at) in presets {
-                    if design::chip(ui, false, label)
-                        .on_hover_text(format!(
-                            "create a draft reply at Help Scout and schedule it for {} — \
-                             a customer reply cancels it",
-                            at.strftime("%Y-%m-%d %H:%M UTC")
-                        ))
-                        .clicked()
-                    {
-                        scheduled = Some(at.strftime("%Y-%m-%dT%H:%M:%SZ").to_string());
-                    }
-                }
-                if let Some(at) = scheduled {
-                    self.schedule_reply(db, bus, detail, at);
-                }
-            });
+            self.composer_schedule_row(ui, db, bus, detail);
         }
 
         self.mention_popup_ui(ui);
+    }
+
+    fn composer_mention_keys(&mut self, ui: &mut egui::Ui, mention_len: usize) {
+        if mention_len > 0 && self.composer_focused {
+            if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown)) {
+                self.mention_active =
+                    crate::palette::move_selection(self.mention_active, mention_len, 1);
+            }
+            if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowUp)) {
+                self.mention_active =
+                    crate::palette::move_selection(self.mention_active, mention_len, -1);
+            }
+        }
+    }
+
+    fn composer_schedule_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        bus: &EventBus,
+        detail: &ConversationDetail,
+    ) {
+        ui.add_space(design::scale::space::SP1);
+        ui.horizontal(|ui| {
+            let mut scheduled: Option<String> = None;
+            ui.label(
+                egui::RichText::new("Send later")
+                    .size(design::scale::text::SMALL)
+                    .color(design::tokens(ui).muted_foreground),
+            );
+            let now = jiff::Timestamp::now();
+            let presets = [
+                ("in 2h", spp_core::timefmt::hours_after(now, 2)),
+                ("tomorrow", spp_core::timefmt::hours_after(now, 24)),
+                ("in 3d", spp_core::timefmt::hours_after(now, 72)),
+            ];
+            for (label, at) in presets {
+                if design::chip(ui, false, label)
+                    .on_hover_text(format!(
+                        "create a draft reply at Help Scout and schedule it for {} — \
+                         a customer reply cancels it",
+                        at.strftime("%Y-%m-%d %H:%M UTC")
+                    ))
+                    .clicked()
+                {
+                    scheduled = Some(at.strftime("%Y-%m-%dT%H:%M:%SZ").to_string());
+                }
+            }
+            if let Some(at) = scheduled {
+                self.schedule_reply(db, bus, detail, at);
+            }
+        });
     }
 
     fn enqueue_composer_tool(&mut self, db: &DbHandle, conv_id: i64, tool: Option<ToolAction>) {

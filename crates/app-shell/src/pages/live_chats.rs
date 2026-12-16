@@ -146,55 +146,11 @@ impl LiveChatsPage {
             .collect();
 
         if visible.is_empty() {
-            if self.show_ended {
-                design::empty_state(
-                    ui,
-                    Icon::Send,
-                    "No ended chats",
-                    "Chats land here after the visitor closes the conversation.",
-                );
-            } else if design::empty_state_cta_with(
-                ui,
-                Icon::Send,
-                "No live chats yet",
-                "Live chats arrive here by webhook only: Help Scout exposes no list \
-                 endpoint for chats, so chats that started before the relay was \
-                 connected are not backfilled. New chats appear in real time once \
-                 the webhook relay is connected in Settings → Help Scout.",
-                Icon::Sliders,
-                "Open Settings",
-            ) {
-                return Some(NavRequest::Page(PageKey::Settings));
-            }
-            return None;
+            return self.chat_empty_state_ui(ui);
         }
 
-        if ui.available_width() > 860.0 {
-            let opened = ui
-                .horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        ui.set_width(LIST_COL_W);
-                        self.chat_list_ui(ui, db, &visible);
-                    });
-                    ui.add_space(design::scale::space::PAD_CARD);
-                    ui.vertical(|ui| self.chat_detail_or_hint_ui(ui, db, &model))
-                        .inner
-                })
-                .inner;
-            if let Some(request) = opened {
-                return Some(request);
-            }
-        } else {
-            ui.vertical(|ui| {
-                self.chat_list_ui(ui, db, &visible);
-                ui.add_space(design::scale::space::SP2);
-            });
-            if let Some(request) = ui
-                .vertical(|ui| self.chat_detail_or_hint_ui(ui, db, &model))
-                .inner
-            {
-                return Some(request);
-            }
+        if let Some(request) = self.chat_columns_ui(ui, db, &model, &visible) {
+            return Some(request);
         }
         design::list_end_note(
             ui,
@@ -205,6 +161,58 @@ impl LiveChatsPage {
             ),
         );
         None
+    }
+
+    fn chat_empty_state_ui(&self, ui: &mut egui::Ui) -> Option<NavRequest> {
+        if self.show_ended {
+            design::empty_state(
+                ui,
+                Icon::Send,
+                "No ended chats",
+                "Chats land here after the visitor closes the conversation.",
+            );
+        } else if design::empty_state_cta_with(
+            ui,
+            Icon::Send,
+            "No live chats yet",
+            "Live chats arrive here by webhook only: Help Scout exposes no list \
+             endpoint for chats, so chats that started before the relay was \
+             connected are not backfilled. New chats appear in real time once \
+             the webhook relay is connected in Settings → Help Scout.",
+            Icon::Sliders,
+            "Open Settings",
+        ) {
+            return Some(NavRequest::Page(PageKey::Settings));
+        }
+        None
+    }
+
+    fn chat_columns_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        model: &LiveChatsModel,
+        visible: &[MirrorChat],
+    ) -> Option<NavRequest> {
+        if ui.available_width() > 860.0 {
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.set_width(LIST_COL_W);
+                    self.chat_list_ui(ui, db, visible);
+                });
+                ui.add_space(design::scale::space::PAD_CARD);
+                ui.vertical(|ui| self.chat_detail_or_hint_ui(ui, db, model))
+                    .inner
+            })
+            .inner
+        } else {
+            ui.vertical(|ui| {
+                self.chat_list_ui(ui, db, visible);
+                ui.add_space(design::scale::space::SP2);
+            });
+            ui.vertical(|ui| self.chat_detail_or_hint_ui(ui, db, model))
+                .inner
+        }
     }
 
     fn chat_list_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, visible: &[MirrorChat]) {
@@ -251,28 +259,7 @@ impl LiveChatsPage {
 
         let row_w = ui.available_width();
         let text_w = (row_w - 2.0 * design::scale::space::PAD_TOOL).max(40.0);
-        let head_galley = egui::WidgetText::from(
-            egui::RichText::new(&head)
-                .size(design::scale::text::BODY)
-                .strong(),
-        )
-        .into_galley(
-            ui,
-            Some(egui::TextWrapMode::Truncate),
-            (text_w - 14.0).max(40.0),
-            egui::TextStyle::Body,
-        );
-        let preview_galley = egui::WidgetText::from(
-            egui::RichText::new(&preview)
-                .size(design::scale::text::SMALL)
-                .color(t.muted_foreground),
-        )
-        .into_galley(
-            ui,
-            Some(egui::TextWrapMode::Truncate),
-            text_w,
-            egui::TextStyle::Small,
-        );
+        let (head_galley, preview_galley) = chat_row_galleys(ui, t, &head, &preview, text_w);
         let height = head_galley.size().y + 2.0 + preview_galley.size().y + 2.0 * 8.0;
         let (rect, resp) = ui.allocate_exact_size(egui::vec2(row_w, height), egui::Sense::click());
         resp.widget_info(|| {
@@ -380,6 +367,51 @@ impl LiveChatsPage {
         db: &DbHandle,
         chat: MirrorChat,
     ) -> Option<NavRequest> {
+        let (guard, messages) = self.chat_detail_guard_messages(db, &chat);
+
+        let conversation = chat
+            .conversation_remote_id
+            .and_then(|remote| conversation_link(db, remote));
+        let customer_id = chat
+            .customer_remote_id
+            .and_then(|remote| customer_local_id(db, remote));
+
+        let mut nav: Option<NavRequest> = None;
+        design::card_titled(
+            ui,
+            &format!(
+                "Chat with {}",
+                chat.customer_name.as_deref().unwrap_or("a visitor")
+            ),
+            Some(&format!(
+                "state: {} · mailbox #{} · last event {}",
+                chat.state,
+                chat.mailbox_remote_id,
+                chat.last_event_at
+                    .as_deref()
+                    .map(compact_chat_time)
+                    .unwrap_or_else(|| design::MISSING_VALUE.into())
+            )),
+            |ui| {
+                chat_detail_links_row_ui(ui, &chat, customer_id, conversation, &mut nav);
+                chat_transcript_ui(ui, &messages);
+                chat_state_card_ui(ui, &chat, &guard);
+                if chat.is_open() {
+                    self.chat_end_row_ui(ui, db, &chat);
+                }
+                if guard.can_send {
+                    self.chat_composer_ui(ui, db, &chat);
+                }
+            },
+        );
+        nav
+    }
+
+    fn chat_detail_guard_messages(
+        &mut self,
+        db: &DbHandle,
+        chat: &MirrorChat,
+    ) -> (SendBlock, Vec<MirrorMessage>) {
         let (guard, messages) = if let Some(cache) = self
             .detail_cache
             .as_ref()
@@ -414,160 +446,44 @@ impl LiveChatsPage {
             });
             (guard, messages)
         };
+        (guard, messages)
+    }
 
-        let conversation = chat
-            .conversation_remote_id
-            .and_then(|remote| conversation_link(db, remote));
-        let customer_id = chat
-            .customer_remote_id
-            .and_then(|remote| customer_local_id(db, remote));
+    fn chat_end_row_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, chat: &MirrorChat) {
+        ui.add_space(design::scale::space::SP2);
+        if design::button(ui, "End chat", ButtonVariant::Destructive)
+            .on_hover_text(
+                "ends the chat on this side — it moves to the Ended \
+                 chats view; the platform keeps its own record",
+            )
+            .clicked()
+        {
+            self.end_chat(db, &chat.chat_id);
+        }
+    }
 
-        let mut nav: Option<NavRequest> = None;
-        design::card_titled(
-            ui,
-            &format!(
-                "Chat with {}",
-                chat.customer_name.as_deref().unwrap_or("a visitor")
-            ),
-            Some(&format!(
-                "state: {} · mailbox #{} · last event {}",
-                chat.state,
-                chat.mailbox_remote_id,
-                chat.last_event_at
-                    .as_deref()
-                    .map(compact_chat_time)
-                    .unwrap_or_else(|| design::MISSING_VALUE.into())
-            )),
-            |ui| {
-                ui.horizontal(|ui| {
-                    let t = design::tokens(ui);
-                    if let Some(customer_id) = customer_id {
-                        let name = chat
-                            .customer_name
-                            .clone()
-                            .unwrap_or_else(|| format!("customer {customer_id}"));
-                        let response = ui
-                            .add(
-                                egui::Label::new(
-                                    egui::RichText::new(format!("customer: {name}"))
-                                        .size(design::scale::text::SMALL)
-                                        .color(t.primary),
-                                )
-                                .sense(egui::Sense::click()),
-                            )
-                            .on_hover_text("open the customer's profile");
-                        if response.hovered() {
-                            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                        }
-                        if response.clicked() && nav.is_none() {
-                            nav = Some(NavRequest::OpenCustomer(customer_id));
-                        }
-                    } else if let Some(remote) = chat.customer_remote_id {
-                        design::hint_text(ui, &format!("customer {remote} not in the mirror yet"));
-                    }
-                    if let Some((local_id, number)) = conversation {
-                        let response = ui
-                            .add(
-                                egui::Label::new(
-                                    egui::RichText::new(format!("became conversation #{number}"))
-                                        .size(design::scale::text::SMALL)
-                                        .color(t.primary),
-                                )
-                                .sense(egui::Sense::click()),
-                            )
-                            .on_hover_text("open the conversation this chat became in the Inbox");
-                        if response.hovered() {
-                            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                        }
-                        if response.clicked() && nav.is_none() {
-                            nav = Some(NavRequest::OpenConversation(local_id));
-                        }
-                    } else if let Some(remote) = chat.conversation_remote_id {
-                        design::hint_text(
-                            ui,
-                            &format!("conversation {remote} not in the mirror yet"),
-                        );
-                    }
-                });
-
-                if messages.is_empty() {
-                    design::hint_text(ui, "no messages stored for this chat yet");
-                } else {
-                    egui::ScrollArea::vertical()
-                        .id_salt("spp-live-chat-messages")
-                        .max_height(SCROLL_H)
-                        .auto_shrink([false; 2])
-                        .scroll_bar_visibility(
-                            egui::scroll_area::ScrollBarVisibility::AlwaysVisible,
-                        )
-                        .show(ui, |ui| {
-                            for message in &messages {
-                                message_card_ui(ui, message);
-                                ui.add_space(10.0);
-                            }
-                        });
-                }
-
-                ui.add_space(design::scale::space::SP2);
-                design::card_titled(ui, "Conversation", None, |ui| {
-                    design::badge(
-                        ui,
-                        &chat.state,
-                        if chat.is_open() {
-                            BadgeTone::Success
-                        } else {
-                            BadgeTone::Neutral
-                        },
-                    );
-                    if !guard.hint.is_empty() {
-                        ui.add_space(design::scale::space::SP2);
-                        if guard.can_send {
-                            design::callout(ui, CalloutRole::Neutral, &guard.hint);
-                        } else {
-                            design::callout(ui, CalloutRole::Err, &guard.hint);
-                        }
-                    }
-                });
-
-                if chat.is_open() {
-                    ui.add_space(design::scale::space::SP2);
-                    if design::button(ui, "End chat", ButtonVariant::Destructive)
-                        .on_hover_text(
-                            "ends the chat on this side — it moves to the Ended \
-                             chats view; the platform keeps its own record",
-                        )
-                        .clicked()
-                    {
-                        self.end_chat(db, &chat.chat_id);
-                    }
-                }
-
-                if guard.can_send {
-                    ui.add_space(design::scale::space::SP2);
-                    ui.add(
-                        egui::TextEdit::multiline(&mut self.draft)
-                            .desired_width(f32::INFINITY)
-                            .hint_text("reply to the visitor…"),
-                    );
-                    ui.horizontal(|ui| {
-                        design::hint_text(
-                            ui,
-                            "the message id is generated here — a retry can never double-send",
-                        );
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if !self.draft.trim().is_empty() {
-                                if design::button(ui, "Send", ButtonVariant::Primary).clicked() {
-                                    self.send(db, &chat.chat_id);
-                                }
-                            } else {
-                                design::hint_text(ui, "type a reply to send");
-                            }
-                        });
-                    });
-                }
-            },
+    fn chat_composer_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, chat: &MirrorChat) {
+        ui.add_space(design::scale::space::SP2);
+        ui.add(
+            egui::TextEdit::multiline(&mut self.draft)
+                .desired_width(f32::INFINITY)
+                .hint_text("reply to the visitor…"),
         );
-        nav
+        ui.horizontal(|ui| {
+            design::hint_text(
+                ui,
+                "the message id is generated here — a retry can never double-send",
+            );
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if !self.draft.trim().is_empty() {
+                    if design::button(ui, "Send", ButtonVariant::Primary).clicked() {
+                        self.send(db, &chat.chat_id);
+                    }
+                } else {
+                    design::hint_text(ui, "type a reply to send");
+                }
+            });
+        });
     }
 
     fn end_chat(&mut self, db: &DbHandle, chat_id: &str) {
@@ -623,6 +539,135 @@ impl LiveChatsPage {
             }
         }
     }
+}
+
+fn chat_detail_links_row_ui(
+    ui: &mut egui::Ui,
+    chat: &MirrorChat,
+    customer_id: Option<i64>,
+    conversation: Option<(i64, i64)>,
+    nav: &mut Option<NavRequest>,
+) {
+    ui.horizontal(|ui| {
+        let t = design::tokens(ui);
+        if let Some(customer_id) = customer_id {
+            let name = chat
+                .customer_name
+                .clone()
+                .unwrap_or_else(|| format!("customer {customer_id}"));
+            let response = ui
+                .add(
+                    egui::Label::new(
+                        egui::RichText::new(format!("customer: {name}"))
+                            .size(design::scale::text::SMALL)
+                            .color(t.primary),
+                    )
+                    .sense(egui::Sense::click()),
+                )
+                .on_hover_text("open the customer's profile");
+            if response.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            if response.clicked() && nav.is_none() {
+                *nav = Some(NavRequest::OpenCustomer(customer_id));
+            }
+        } else if let Some(remote) = chat.customer_remote_id {
+            design::hint_text(ui, &format!("customer {remote} not in the mirror yet"));
+        }
+        if let Some((local_id, number)) = conversation {
+            let response = ui
+                .add(
+                    egui::Label::new(
+                        egui::RichText::new(format!("became conversation #{number}"))
+                            .size(design::scale::text::SMALL)
+                            .color(t.primary),
+                    )
+                    .sense(egui::Sense::click()),
+                )
+                .on_hover_text("open the conversation this chat became in the Inbox");
+            if response.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            if response.clicked() && nav.is_none() {
+                *nav = Some(NavRequest::OpenConversation(local_id));
+            }
+        } else if let Some(remote) = chat.conversation_remote_id {
+            design::hint_text(ui, &format!("conversation {remote} not in the mirror yet"));
+        }
+    });
+}
+
+fn chat_transcript_ui(ui: &mut egui::Ui, messages: &[MirrorMessage]) {
+    if messages.is_empty() {
+        design::hint_text(ui, "no messages stored for this chat yet");
+    } else {
+        egui::ScrollArea::vertical()
+            .id_salt("spp-live-chat-messages")
+            .max_height(SCROLL_H)
+            .auto_shrink([false; 2])
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
+            .show(ui, |ui| {
+                for message in messages {
+                    message_card_ui(ui, message);
+                    ui.add_space(10.0);
+                }
+            });
+    }
+}
+
+fn chat_state_card_ui(ui: &mut egui::Ui, chat: &MirrorChat, guard: &SendBlock) {
+    ui.add_space(design::scale::space::SP2);
+    design::card_titled(ui, "Conversation", None, |ui| {
+        design::badge(
+            ui,
+            &chat.state,
+            if chat.is_open() {
+                BadgeTone::Success
+            } else {
+                BadgeTone::Neutral
+            },
+        );
+        if !guard.hint.is_empty() {
+            ui.add_space(design::scale::space::SP2);
+            if guard.can_send {
+                design::callout(ui, CalloutRole::Neutral, &guard.hint);
+            } else {
+                design::callout(ui, CalloutRole::Err, &guard.hint);
+            }
+        }
+    });
+}
+
+fn chat_row_galleys(
+    ui: &mut egui::Ui,
+    t: &'static design::Tokens,
+    head: &str,
+    preview: &str,
+    text_w: f32,
+) -> (std::sync::Arc<egui::Galley>, std::sync::Arc<egui::Galley>) {
+    let head_galley = egui::WidgetText::from(
+        egui::RichText::new(head)
+            .size(design::scale::text::BODY)
+            .strong(),
+    )
+    .into_galley(
+        ui,
+        Some(egui::TextWrapMode::Truncate),
+        (text_w - 14.0).max(40.0),
+        egui::TextStyle::Body,
+    );
+    let preview_galley = egui::WidgetText::from(
+        egui::RichText::new(preview)
+            .size(design::scale::text::SMALL)
+            .color(t.muted_foreground),
+    )
+    .into_galley(
+        ui,
+        Some(egui::TextWrapMode::Truncate),
+        text_w,
+        egui::TextStyle::Small,
+    );
+    (head_galley, preview_galley)
 }
 
 fn message_card_ui(ui: &mut egui::Ui, message: &MirrorMessage) {

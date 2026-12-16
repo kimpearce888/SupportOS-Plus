@@ -143,6 +143,100 @@ fn deep_link_hover(record: &NotificationRecord) -> Option<String> {
     })
 }
 
+fn notification_group_ui(
+    ui: &mut egui::Ui,
+    group: &NotificationGroup,
+    toggled: &mut Option<(Vec<i64>, bool)>,
+    nav: &mut Option<NavRequest>,
+) {
+    let unread = group.any_unread();
+    let sample = group.sample();
+    let latest = group.latest();
+    design::card(ui, |ui| {
+        ui.horizontal(|ui| {
+            if unread {
+                design::status_dot(ui, BadgeTone::Info, false);
+            }
+            let tone = if sample.severity == "error" {
+                BadgeTone::Destructive
+            } else {
+                BadgeTone::Info
+            };
+            design::badge(ui, &type_label(sample.notification_type.as_str()), tone);
+            if group.count() > 1 {
+                design::page_counter(ui, &format!("×{}", group.count()));
+            }
+            let span = if group.count() > 1 {
+                format!(
+                    "{} · latest {}",
+                    relative_time(sample.created_at.as_str()),
+                    relative_time(latest.created_at.as_str())
+                )
+            } else {
+                relative_time(sample.created_at.as_str())
+            };
+            ui.label(
+                egui::RichText::new(span)
+                    .small()
+                    .color(design::tokens(ui).muted_foreground),
+            )
+            .on_hover_text(latest.created_at.as_str());
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if design::button(
+                    ui,
+                    if unread { "Mark Read" } else { "Mark Unread" },
+                    ButtonVariant::Text,
+                )
+                .on_hover_text(if group.count() > 1 {
+                    format!("applies to all {} in this group", group.count())
+                } else {
+                    "toggle this notification".to_string()
+                })
+                .clicked()
+                {
+                    *toggled = Some((group.ids(), !unread));
+                }
+                if nav.is_none()
+                    && let Some(hover) = deep_link_hover(sample)
+                    && design::button(ui, "Open", ButtonVariant::Outline)
+                        .on_hover_text(hover)
+                        .clicked()
+                {
+                    *nav = deep_link(sample);
+                }
+            });
+        });
+        ui.label(
+            egui::RichText::new(sample.title.as_str())
+                .size(13.5)
+                .strong()
+                .color(design::tokens(ui).foreground),
+        );
+        if let Some(body) = &sample.body {
+            let t = design::tokens(ui);
+            let galley = egui::WidgetText::from(
+                egui::RichText::new(body.as_str())
+                    .monospace()
+                    .size(design::scale::text::SMALL)
+                    .color(t.muted_foreground),
+            )
+            .into_galley(
+                ui,
+                Some(egui::TextWrapMode::Truncate),
+                ui.available_width(),
+                egui::TextStyle::Small,
+            );
+            let (id, rect) = ui.allocate_space(galley.size());
+            ui.painter().galley(rect.min, galley, t.muted_foreground);
+            ui.advance_cursor_after_rect(rect);
+            if let Some(detail) = sample.technical_detail() {
+                let hover = ui.interact(rect, id, egui::Sense::hover());
+                hover.on_hover_text(format!("Technical detail: {detail}"));
+            }
+        }
+    });
+}
+
 pub struct NotificationsPage {
     tab: Tab,
     records: Vec<NotificationRecord>,
@@ -286,92 +380,7 @@ impl NotificationsPage {
         let mut nav: Option<NavRequest> = None;
         egui::ScrollArea::vertical().show(ui, |ui| {
             for group in &groups {
-                let unread = group.any_unread();
-                let sample = group.sample();
-                let latest = group.latest();
-                design::card(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        if unread {
-                            design::status_dot(ui, BadgeTone::Info, false);
-                        }
-                        let tone = if sample.severity == "error" {
-                            BadgeTone::Destructive
-                        } else {
-                            BadgeTone::Info
-                        };
-                        design::badge(ui, &type_label(sample.notification_type.as_str()), tone);
-                        if group.count() > 1 {
-                            design::page_counter(ui, &format!("×{}", group.count()));
-                        }
-                        let span = if group.count() > 1 {
-                            format!(
-                                "{} · latest {}",
-                                relative_time(sample.created_at.as_str()),
-                                relative_time(latest.created_at.as_str())
-                            )
-                        } else {
-                            relative_time(sample.created_at.as_str())
-                        };
-                        ui.label(
-                            egui::RichText::new(span)
-                                .small()
-                                .color(design::tokens(ui).muted_foreground),
-                        )
-                        .on_hover_text(latest.created_at.as_str());
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if design::button(
-                                ui,
-                                if unread { "Mark Read" } else { "Mark Unread" },
-                                ButtonVariant::Text,
-                            )
-                            .on_hover_text(if group.count() > 1 {
-                                format!("applies to all {} in this group", group.count())
-                            } else {
-                                "toggle this notification".to_string()
-                            })
-                            .clicked()
-                            {
-                                toggled = Some((group.ids(), !unread));
-                            }
-                            if nav.is_none()
-                                && let Some(hover) = deep_link_hover(sample)
-                                && design::button(ui, "Open", ButtonVariant::Outline)
-                                    .on_hover_text(hover)
-                                    .clicked()
-                            {
-                                nav = deep_link(sample);
-                            }
-                        });
-                    });
-                    ui.label(
-                        egui::RichText::new(sample.title.as_str())
-                            .size(13.5)
-                            .strong()
-                            .color(design::tokens(ui).foreground),
-                    );
-                    if let Some(body) = &sample.body {
-                        let t = design::tokens(ui);
-                        let galley = egui::WidgetText::from(
-                            egui::RichText::new(body.as_str())
-                                .monospace()
-                                .size(design::scale::text::SMALL)
-                                .color(t.muted_foreground),
-                        )
-                        .into_galley(
-                            ui,
-                            Some(egui::TextWrapMode::Truncate),
-                            ui.available_width(),
-                            egui::TextStyle::Small,
-                        );
-                        let (id, rect) = ui.allocate_space(galley.size());
-                        ui.painter().galley(rect.min, galley, t.muted_foreground);
-                        ui.advance_cursor_after_rect(rect);
-                        if let Some(detail) = sample.technical_detail() {
-                            let hover = ui.interact(rect, id, egui::Sense::hover());
-                            hover.on_hover_text(format!("Technical detail: {detail}"));
-                        }
-                    }
-                });
+                notification_group_ui(ui, group, &mut toggled, &mut nav);
             }
         });
         if let Some((ids, read)) = toggled {
