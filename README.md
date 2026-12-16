@@ -35,7 +35,7 @@ release binary, including the Landlock + seccomp parse sandbox.
 | `.AppImage` | `SupportOS-Plus-<version>-x86_64.AppImage`, `SupportOS-Plus-<version>-aarch64.AppImage` | any modern x86_64 or arm64 desktop (glibc >= 2.35) |
 
 The arm64 files are built by the release workflow for every release tagged
-after v1.10.2; the releases up to and including v1.10.2 carry x86_64 files
+from v1.11.0; the releases up to and including v1.10.2 carry x86_64 files
 only.
 
 **System requirements:** x86_64 (amd64) or arm64 (aarch64) Linux with glibc
@@ -185,8 +185,8 @@ confirmation, and arms a fresh first sync for the next start. Credentials,
 application settings, business hours, automation rules, saved views/replies
 and custom object types are kept.
 
-**The provider surface** (added after the 1.10.2 release; see the
-*Unreleased* section of the [changelog](CHANGELOG.md)): the parts of Help
+**The provider surface** (shipped in v1.11.0; see the [1.11.0]
+section of the [changelog](CHANGELOG.md)): the parts of Help
 Scout the app never exercised before are wired to real features now. The inbox composer
 has a **Send later** row — the reply is created as a Help Scout draft and
 scheduled (unschedule-on-customer-reply is on, so a customer reply cancels

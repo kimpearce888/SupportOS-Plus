@@ -10,7 +10,7 @@ version you tested.
 
 | Version | Supported |
 |---|---|
-| Newest release (v1.10.2 at the time of writing) and `main` | yes |
+| Newest release (v1.11.0 at the time of writing) and `main` | yes |
 | Older releases | no; update first |
 
 ## Reporting a vulnerability

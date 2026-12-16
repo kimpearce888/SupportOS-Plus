@@ -6,6 +6,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.11.0] — 2026-12-16
+
 ### Added
 
 - **Scheduled replies.** The inbox composer has a Send-later row
@@ -124,6 +126,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   unwrap policy, the complexity budgets, the format check, the icon
   check, the zero-comment check (`strip-comments --check`), clippy and
   the tests with `-D warnings`.
+- **Dependabot keeps the repository current.** Dependabot security
+  updates are switched on, and a `.github/dependabot.yml` opens grouped
+  weekly pull requests for the cargo dependencies and the GitHub
+  Actions (at most five at a time), each gated by the full CI workflow.
 - **The dependency audit is stricter.** cargo-deny is pinned to 0.22.3
   and runs with all features for three targets (x86_64 Linux, aarch64
   Linux, x86_64 Windows). Unmaintained and unsound advisories are
@@ -132,7 +138,20 @@ versions follow [Semantic Versioning](https://semver.org/).
   accessibility bus, each with a written reason and a review date.
   Duplicate crate versions are denied except for listed transitive
   crates whose generations different upstreams require.
-- **`xtask healthcheck` reports an unmigrated database** ("not
+- **Ninety-eight long functions were shortened.** The complexity
+  budget's first closing pass split every over-budget function that had
+  one: twenty-seven in the core crate (the segment, quality, coaching,
+  migration, mirror, sync-schema and analytics functions) and all
+  seventy-one baselined functions of the app shell, each into focused
+  private helpers with identical behavior. The budgets baseline shrinks
+  from 174 to 76 entries; the survivors are core functions whose split
+  is not worth its churn, and the gate still fails for any new function
+  over 100 lines.
+- **`xtask healthcheck` reports an unmigrated database**
+- **main requires a pull request.** A repository ruleset requires a
+  pull request and the CI checks green before anything can land on
+  main; force pushes and deletions are blocked.
+ ("not
   migrated") instead of stopping at the first missing table.
 - **Dependencies.** `url` 2.5.9 and `serde_json` 1.0.157 close four
   published advisories. 163 crates in `Cargo.lock` were updated to the
@@ -140,7 +159,26 @@ versions follow [Semantic Versioning](https://semver.org/).
   rs` 1.20.0, `rustls` 0.23.49, `tokio` 1.54.2 and `zip` 9.9.0), which
   replaces the yanked `clipboard-win` 5.4.1 with 5.5.0. 6 crates left
   the lock (combine, fs_extra, same-file, walkdir, wasip2, wit-bindgen)
-  and 3 entered it (constant_time_eq, utf_types, zeroize_derive).
+  and 3 entered it (constant_time_eq, utf_types, zeroize_derive). The toolkit follows: `eframe`, `egui`
+  and `egui_kittest` moved from 0.37 to 0.38.1 (inline code styling now
+  lives in `Visuals::code`, `Grid` tables stripe by default; the nineteen
+  golden snapshots the new rendering affected were regenerated), `rusqlite`
+  0.41 became 0.44, and the font and text stack (fontique, glifo,
+  harfrust, skrifa, vello) sits at its current releases.
+
+### Removed
+
+- **The design archive moved out of the repository.** The superseded
+  mockups, UX audit reports and pre-1.11 manuals now live in the private
+  `SupportOS-Plus-archive` repository, and the README points there.
+- **The informal tags and draft releases are gone.** design-lab-v1 to
+  v3, ux-reskin-plan-v1, deep-audit-v1 and pre-refactor no longer
+  clutter the tag and release lists; only semantic-version tags remain.
+- **The history was rewritten once.** Every commit now carries the
+  maintainer's GitHub noreply identity (replacing a personal e-mail
+  address and placeholder agent identities), superseded archives,
+  operational data files and large deleted blobs were purged, and a
+  fresh clone is roughly 60 MB lighter.
 
 ### Fixed
 
@@ -193,7 +231,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **The snapshot locks match the interface again.** The reader, the
   knowledge page and the sync-health page changed without their
   golden images being regenerated; the locks were refreshed so the
-  drift gate compares the current layout.
+  drift gate compares the current layout. The one golden the font-stack
+  upgrade missed — the settings evaluation-mode switch — drifted 37
+  pixels past its 32-pixel budget on every CI run since; it is
+  regenerated from the current rendering too.
 
 ## [1.10.2] — 2026-11-16
 
@@ -1639,6 +1680,9 @@ verified end-to-end by the tag-triggered release pipeline.
 - CI: fmt + clippy (`-D warnings`) + tests + cargo-deny on every push,
   plus a package job that builds and smoke-boots both formats.
 
+[1.11.0]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.11.0
+[1.10.2]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.10.2
+[1.10.1]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.10.1
 [1.10.0]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.10.0
 [1.9.8]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.9.8
 [1.9.7]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.9.7
