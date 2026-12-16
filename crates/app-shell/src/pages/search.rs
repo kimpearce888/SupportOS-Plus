@@ -114,6 +114,60 @@ impl SearchPage {
             Some("conversations, knowledge, and customers in one query"),
             |_| {},
         );
+        self.search_bar_ui(ui, db);
+
+        if let Some(err) = &self.error {
+            design::error_note(ui, err);
+            return None;
+        }
+        let Some(response) = &self.response else {
+            if self.query.is_empty() {
+                design::empty_state(
+                    ui,
+                    Icon::Search,
+                    "Search across your workspace",
+                    "Type a query and press Enter to search conversations, knowledge, \
+                     and customers.",
+                );
+                ui.add_space(4.0);
+                self.search_examples_ui(ui, db);
+            } else {
+                ui.spinner();
+            }
+            return None;
+        };
+
+        design::hint_text(
+            ui,
+            &format!(
+                "{} hit{} for {:?}{}",
+                response.total,
+                if response.total == 1 { "" } else { "s" },
+                response.query,
+                if response.used_semantic {
+                    " (semantic)"
+                } else {
+                    ""
+                }
+            ),
+        );
+        if let Some(note) = &response.mode_note {
+            design::hint_text(ui, note);
+        }
+        if response.hits.is_empty() {
+            design::empty_state(
+                ui,
+                Icon::Search,
+                "No matches",
+                "Nothing matched this query in the selected scope. Try a different \
+                 term or switch the scope.",
+            );
+            return None;
+        }
+        let hits = response.hits.clone();
+        Self::search_hits_ui(ui, &hits)
+    }
+    fn search_bar_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         ui.horizontal(|ui| {
             let mut query = self.query_edit.clone();
             let response = ui.add_sized(
@@ -150,70 +204,30 @@ impl SearchPage {
             }
         });
         design::divider(ui);
+    }
 
-        if let Some(err) = &self.error {
-            design::error_note(ui, err);
-            return None;
-        }
-        let Some(response) = &self.response else {
-            if self.query.is_empty() {
-                design::empty_state(
-                    ui,
-                    Icon::Search,
-                    "Search across your workspace",
-                    "Type a query and press Enter to search conversations, knowledge, \
-                     and customers.",
-                );
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    design::field_label(ui, "Try:");
-                    for example in ["refund", "password reset", "billing"] {
-                        if design::chip(ui, false, example).clicked() {
-                            self.query_edit = example.to_string();
-                            self.query = example.to_string();
-                            self.response = None;
-                            self.error = None;
-                            self.reload(db);
-                        }
-                    }
-                });
-            } else {
-                ui.spinner();
-            }
-            return None;
-        };
-
-        design::hint_text(
-            ui,
-            &format!(
-                "{} hit{} for {:?}{}",
-                response.total,
-                if response.total == 1 { "" } else { "s" },
-                response.query,
-                if response.used_semantic {
-                    " (semantic)"
-                } else {
-                    ""
+    fn search_examples_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        ui.horizontal(|ui| {
+            design::field_label(ui, "Try:");
+            for example in ["refund", "password reset", "billing"] {
+                if design::chip(ui, false, example).clicked() {
+                    self.query_edit = example.to_string();
+                    self.query = example.to_string();
+                    self.response = None;
+                    self.error = None;
+                    self.reload(db);
                 }
-            ),
-        );
-        if let Some(note) = &response.mode_note {
-            design::hint_text(ui, note);
-        }
-        if response.hits.is_empty() {
-            design::empty_state(
-                ui,
-                Icon::Search,
-                "No matches",
-                "Nothing matched this query in the selected scope. Try a different \
-                 term or switch the scope.",
-            );
-            return None;
-        }
-        let hits = response.hits.clone();
+            }
+        });
+    }
+
+    fn search_hits_ui(
+        ui: &mut egui::Ui,
+        hits: &[spp_core::search::SearchHit],
+    ) -> Option<NavRequest> {
         let mut nav: Option<NavRequest> = None;
         egui::ScrollArea::vertical().show(ui, |ui| {
-            for hit in &hits {
+            for hit in hits {
                 let inner = design::card(ui, |ui| {
                     ui.horizontal(|ui| {
                         design::badge(ui, hit.scope.as_str(), BadgeTone::Neutral);

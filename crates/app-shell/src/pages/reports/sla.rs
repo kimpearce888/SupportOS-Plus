@@ -11,6 +11,17 @@ impl ReportsPage {
             );
             return;
         };
+        Self::sla_unconfigured_warning_ui(ui, report);
+        Self::sla_first_response_bars_ui(ui, report);
+        Self::sla_mailboxes_table_ui(ui, report);
+        let mailboxes: Vec<(i64, String)> = report
+            .mailboxes
+            .iter()
+            .map(|m| (m.mailbox_id, m.mailbox_name.clone()))
+            .collect();
+        self.sla_breach_tracking_card_ui(ui, db, &mailboxes);
+    }
+    fn sla_unconfigured_warning_ui(ui: &mut egui::Ui, report: &SlaReport) {
         if !report.unconfigured_mailboxes.is_empty() {
             design::card(ui, |ui| {
                 let t = design::tokens(ui);
@@ -29,7 +40,9 @@ impl ReportsPage {
             });
             ui.add_space(8.0);
         }
+    }
 
+    fn sla_first_response_bars_ui(ui: &mut egui::Ui, report: &SlaReport) {
         let bars: Vec<(&str, i64)> = report
             .mailboxes
             .iter()
@@ -51,7 +64,9 @@ impl ReportsPage {
             }
         });
         ui.add_space(10.0);
+    }
 
+    fn sla_mailboxes_table_ui(ui: &mut egui::Ui, report: &SlaReport) {
         design::card_titled_wide(ui, "SLA by mailbox", None, |ui| {
             design::data_table(
                 ui,
@@ -109,12 +124,14 @@ impl ReportsPage {
                 },
             );
         });
+    }
 
-        let mailboxes: Vec<(i64, String)> = report
-            .mailboxes
-            .iter()
-            .map(|m| (m.mailbox_id, m.mailbox_name.clone()))
-            .collect();
+    fn sla_breach_tracking_card_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        mailboxes: &[(i64, String)],
+    ) {
         design::card_titled(
             ui,
             "Persisted breach tracking",
@@ -134,7 +151,7 @@ impl ReportsPage {
                     if mailboxes.is_empty() {
                         design::hint_text(ui, "(no mailboxes synced yet)");
                     }
-                    for (id, name) in &mailboxes {
+                    for (id, name) in mailboxes {
                         if design::chip(ui, self.sla_cfg_pick == Some(*id), name).clicked() {
                             self.pick_sla_cfg_mailbox(db, *id);
                         }
@@ -316,155 +333,9 @@ impl ReportsPage {
     }
 
     pub(super) fn builder_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
-        use spp_core::catalog::{ReportDimensionKey, ReportMetricKey};
         design::card(ui, |ui| {
-            design::section_title(ui, "Report definition");
-            ui.horizontal_wrapped(|ui| {
-                design::field_label(ui, "Metric");
-                let metrics = ReportMetricKey::ALL;
-                let metric_label =
-                    spp_core::catalog::reporting::metric_entry(metrics[self.b_metric]).label;
-                egui::ComboBox::from_id_salt("b-metric")
-                    .selected_text(metric_label)
-                    .show_ui(ui, |ui| {
-                        for (i, key) in metrics.iter().enumerate() {
-                            ui.selectable_value(
-                                &mut self.b_metric,
-                                i,
-                                spp_core::catalog::reporting::metric_entry(*key).label,
-                            );
-                        }
-                    })
-                    .response
-                    .widget_info(|| {
-                        egui::WidgetInfo::labeled(
-                            egui::Role::Button,
-                            ui.is_enabled(),
-                            format!("metric: {metric_label}"),
-                        )
-                    });
-                design::field_label(ui, "Grouped by");
-                let dims = ReportDimensionKey::ALL;
-                let dim_label =
-                    spp_core::catalog::reporting::dimension_entry(dims[self.b_dimension]).label;
-                egui::ComboBox::from_id_salt("b-dim")
-                    .selected_text(dim_label)
-                    .show_ui(ui, |ui| {
-                        for (i, key) in dims.iter().enumerate() {
-                            ui.selectable_value(
-                                &mut self.b_dimension,
-                                i,
-                                spp_core::catalog::reporting::dimension_entry(*key).label,
-                            );
-                        }
-                    })
-                    .response
-                    .widget_info(|| {
-                        egui::WidgetInfo::labeled(
-                            egui::Role::Button,
-                            ui.is_enabled(),
-                            format!("grouped by: {dim_label}"),
-                        )
-                    });
-                ui.checkbox(&mut self.b_compare, "Compare with previous period");
-                design::field_label(ui, "Sort");
-                for (i, label) in ["metric ↓", "metric ↑", "label A→Z"].iter().enumerate() {
-                    if design::chip(ui, self.b_sort == i, label).clicked() {
-                        self.b_sort = i;
-                    }
-                }
-            });
-            ui.horizontal_wrapped(|ui| {
-                let from_label = design::field_label(ui, "From (YYYY-MM-DD)");
-                ui.add(egui::TextEdit::singleline(&mut self.b_from).desired_width(110.0))
-                    .labelled_by(from_label.id);
-                let to_label = design::field_label(ui, "To");
-                ui.add(egui::TextEdit::singleline(&mut self.b_to).desired_width(110.0))
-                    .labelled_by(to_label.id);
-                let limit_label = design::field_label(ui, "Limit");
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.b_limit)
-                        .hint_text("50")
-                        .desired_width(60.0),
-                )
-                .labelled_by(limit_label.id);
-            });
-            ui.add_space(4.0);
-            design::section_title(ui, "Filters (blank = unfiltered)");
-            {
-                ui.horizontal(|ui| {
-                    design::field_label(ui, "Statuses");
-                    for status in ["active", "pending", "closed", "spam"] {
-                        let selected = self
-                            .b_f_statuses
-                            .split(',')
-                            .map(str::trim)
-                            .any(|s| s == status);
-                        if design::chip(ui, selected, status)
-                            .on_hover_text(if selected {
-                                "click to remove this status filter"
-                            } else {
-                                "click to filter to this status too"
-                            })
-                            .clicked()
-                        {
-                            let mut parts: Vec<String> = self
-                                .b_f_statuses
-                                .split(',')
-                                .map(|s| s.trim().to_string())
-                                .filter(|s| !s.is_empty())
-                                .collect();
-                            if selected {
-                                parts.retain(|p| p != status);
-                            } else {
-                                parts.push(status.to_string());
-                            }
-                            self.b_f_statuses = parts.join(",");
-                        }
-                    }
-                });
-                ui.add_space(design::scale::space::SP1);
-                ui.horizontal_wrapped(|ui| {
-                    design::field_label(ui, "Mailboxes");
-                    for (id, name) in self.b_mailboxes.clone() {
-                        let selected = csv_contains_id(&self.b_f_mailbox_ids, id);
-                        if design::chip(ui, selected, name.as_str())
-                            .on_hover_text(if selected {
-                                "click to remove this mailbox filter"
-                            } else {
-                                "click to filter to this mailbox too"
-                            })
-                            .clicked()
-                        {
-                            self.b_f_mailbox_ids = toggle_csv_id(&self.b_f_mailbox_ids, id);
-                        }
-                    }
-                    if self.b_mailboxes.is_empty() {
-                        design::hint_text(ui, "no mailboxes synced yet");
-                    }
-                });
-                ui.add_space(design::scale::space::SP1);
-                ui.horizontal_wrapped(|ui| {
-                    design::field_label(ui, "Assignees");
-                    for (id, name) in self.b_assignees.clone() {
-                        let selected = csv_contains_id(&self.b_f_assignee_ids, id);
-                        if design::chip(ui, selected, name.as_str())
-                            .on_hover_text(if selected {
-                                "click to remove this assignee filter"
-                            } else {
-                                "click to filter to this assignee too"
-                            })
-                            .clicked()
-                        {
-                            self.b_f_assignee_ids = toggle_csv_id(&self.b_f_assignee_ids, id);
-                        }
-                    }
-                    if self.b_assignees.is_empty() {
-                        design::hint_text(ui, "no synced users yet");
-                    }
-                });
-                ui.add_space(design::scale::space::SP1);
-            }
+            self.builder_definition_ui(ui);
+            self.builder_chip_filters_ui(ui);
             design::form_grid(ui, "b-filters", |ui| {
                 for (label, field) in [
                     ("channel:", &mut self.b_f_channel),
@@ -481,35 +352,198 @@ impl ReportsPage {
                     ui.end_row();
                 }
             });
-            ui.horizontal_wrapped(|ui| {
-                if design::button(ui, "Run report", ButtonVariant::Primary).clicked() {
-                    self.b_outcome = Some(match self.build_config() {
-                        Ok(config) => db
-                            .with_read(|conn| spp_core::reports::run_builder_report(conn, &config)),
-                        Err(e) => Err(e),
-                    });
+            self.builder_run_row_ui(ui, db);
+        });
+        ui.add_space(8.0);
+        self.saved_reports_card_ui(ui);
+        ui.add_space(8.0);
+        self.builder_outcome_ui(ui);
+    }
+    fn builder_definition_ui(&mut self, ui: &mut egui::Ui) {
+        use spp_core::catalog::{ReportDimensionKey, ReportMetricKey};
+        design::section_title(ui, "Report definition");
+        ui.horizontal_wrapped(|ui| {
+            design::field_label(ui, "Metric");
+            let metrics = ReportMetricKey::ALL;
+            let metric_label =
+                spp_core::catalog::reporting::metric_entry(metrics[self.b_metric]).label;
+            egui::ComboBox::from_id_salt("b-metric")
+                .selected_text(metric_label)
+                .show_ui(ui, |ui| {
+                    for (i, key) in metrics.iter().enumerate() {
+                        ui.selectable_value(
+                            &mut self.b_metric,
+                            i,
+                            spp_core::catalog::reporting::metric_entry(*key).label,
+                        );
+                    }
+                })
+                .response
+                .widget_info(|| {
+                    egui::WidgetInfo::labeled(
+                        egui::Role::Button,
+                        ui.is_enabled(),
+                        format!("metric: {metric_label}"),
+                    )
+                });
+            design::field_label(ui, "Grouped by");
+            let dims = ReportDimensionKey::ALL;
+            let dim_label =
+                spp_core::catalog::reporting::dimension_entry(dims[self.b_dimension]).label;
+            egui::ComboBox::from_id_salt("b-dim")
+                .selected_text(dim_label)
+                .show_ui(ui, |ui| {
+                    for (i, key) in dims.iter().enumerate() {
+                        ui.selectable_value(
+                            &mut self.b_dimension,
+                            i,
+                            spp_core::catalog::reporting::dimension_entry(*key).label,
+                        );
+                    }
+                })
+                .response
+                .widget_info(|| {
+                    egui::WidgetInfo::labeled(
+                        egui::Role::Button,
+                        ui.is_enabled(),
+                        format!("grouped by: {dim_label}"),
+                    )
+                });
+            ui.checkbox(&mut self.b_compare, "Compare with previous period");
+            design::field_label(ui, "Sort");
+            for (i, label) in ["metric ↓", "metric ↑", "label A→Z"].iter().enumerate() {
+                if design::chip(ui, self.b_sort == i, label).clicked() {
+                    self.b_sort = i;
                 }
-                let save_label = design::field_label(ui, "Save as");
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.b_save_name)
-                        .hint_text("name")
-                        .desired_width(160.0),
-                )
-                .labelled_by(save_label.id);
-                if design::button(ui, "Save", ButtonVariant::Outline).clicked() {
-                    self.save_report_config(db);
-                }
-                if let Some((ok, msg)) = &self.b_note {
-                    if *ok {
-                        design::success_text(ui, msg);
-                    } else {
-                        design::error_text(ui, msg);
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            let from_label = design::field_label(ui, "From (YYYY-MM-DD)");
+            ui.add(egui::TextEdit::singleline(&mut self.b_from).desired_width(110.0))
+                .labelled_by(from_label.id);
+            let to_label = design::field_label(ui, "To");
+            ui.add(egui::TextEdit::singleline(&mut self.b_to).desired_width(110.0))
+                .labelled_by(to_label.id);
+            let limit_label = design::field_label(ui, "Limit");
+            ui.add(
+                egui::TextEdit::singleline(&mut self.b_limit)
+                    .hint_text("50")
+                    .desired_width(60.0),
+            )
+            .labelled_by(limit_label.id);
+        });
+    }
+
+    fn builder_chip_filters_ui(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(4.0);
+        design::section_title(ui, "Filters (blank = unfiltered)");
+        {
+            ui.horizontal(|ui| {
+                design::field_label(ui, "Statuses");
+                for status in ["active", "pending", "closed", "spam"] {
+                    let selected = self
+                        .b_f_statuses
+                        .split(',')
+                        .map(str::trim)
+                        .any(|s| s == status);
+                    if design::chip(ui, selected, status)
+                        .on_hover_text(if selected {
+                            "click to remove this status filter"
+                        } else {
+                            "click to filter to this status too"
+                        })
+                        .clicked()
+                    {
+                        let mut parts: Vec<String> = self
+                            .b_f_statuses
+                            .split(',')
+                            .map(|s| s.trim().to_string())
+                            .filter(|s| !s.is_empty())
+                            .collect();
+                        if selected {
+                            parts.retain(|p| p != status);
+                        } else {
+                            parts.push(status.to_string());
+                        }
+                        self.b_f_statuses = parts.join(",");
                     }
                 }
             });
-        });
-        ui.add_space(8.0);
+            ui.add_space(design::scale::space::SP1);
+            ui.horizontal_wrapped(|ui| {
+                design::field_label(ui, "Mailboxes");
+                for (id, name) in self.b_mailboxes.clone() {
+                    let selected = csv_contains_id(&self.b_f_mailbox_ids, id);
+                    if design::chip(ui, selected, name.as_str())
+                        .on_hover_text(if selected {
+                            "click to remove this mailbox filter"
+                        } else {
+                            "click to filter to this mailbox too"
+                        })
+                        .clicked()
+                    {
+                        self.b_f_mailbox_ids = toggle_csv_id(&self.b_f_mailbox_ids, id);
+                    }
+                }
+                if self.b_mailboxes.is_empty() {
+                    design::hint_text(ui, "no mailboxes synced yet");
+                }
+            });
+            ui.add_space(design::scale::space::SP1);
+            ui.horizontal_wrapped(|ui| {
+                design::field_label(ui, "Assignees");
+                for (id, name) in self.b_assignees.clone() {
+                    let selected = csv_contains_id(&self.b_f_assignee_ids, id);
+                    if design::chip(ui, selected, name.as_str())
+                        .on_hover_text(if selected {
+                            "click to remove this assignee filter"
+                        } else {
+                            "click to filter to this assignee too"
+                        })
+                        .clicked()
+                    {
+                        self.b_f_assignee_ids = toggle_csv_id(&self.b_f_assignee_ids, id);
+                    }
+                }
+                if self.b_assignees.is_empty() {
+                    design::hint_text(ui, "no synced users yet");
+                }
+            });
+            ui.add_space(design::scale::space::SP1);
+        }
+    }
 
+    fn builder_run_row_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        ui.horizontal_wrapped(|ui| {
+            if design::button(ui, "Run report", ButtonVariant::Primary).clicked() {
+                self.b_outcome = Some(match self.build_config() {
+                    Ok(config) => {
+                        db.with_read(|conn| spp_core::reports::run_builder_report(conn, &config))
+                    }
+                    Err(e) => Err(e),
+                });
+            }
+            let save_label = design::field_label(ui, "Save as");
+            ui.add(
+                egui::TextEdit::singleline(&mut self.b_save_name)
+                    .hint_text("name")
+                    .desired_width(160.0),
+            )
+            .labelled_by(save_label.id);
+            if design::button(ui, "Save", ButtonVariant::Outline).clicked() {
+                self.save_report_config(db);
+            }
+            if let Some((ok, msg)) = &self.b_note {
+                if *ok {
+                    design::success_text(ui, msg);
+                } else {
+                    design::error_text(ui, msg);
+                }
+            }
+        });
+    }
+
+    fn saved_reports_card_ui(&mut self, ui: &mut egui::Ui) {
         design::card_titled(
             ui,
             "Saved reports",
@@ -536,8 +570,9 @@ impl ReportsPage {
                 }
             },
         );
-        ui.add_space(8.0);
+    }
 
+    fn builder_outcome_ui(&self, ui: &mut egui::Ui) {
         match &self.b_outcome {
             None => design::hint_text(ui, "run a report to see its rows"),
             Some(Err(e)) => design::error_text(ui, &format!("error: {e}")),

@@ -188,9 +188,23 @@ impl OrganizationsPage {
         db: &DbHandle,
         engine: Option<&std::sync::Arc<spp_core::sync_engine::SyncEngine>>,
     ) -> Option<NavRequest> {
-        let mut nav: Option<NavRequest> = None;
         self.ensure_loaded(db);
+        self.toolbar_ui(ui, db, engine);
+        let mut nav = self.organizations_table_ui(ui, db);
+        if let Some(request) = self.detail_panel_ui(ui)
+            && nav.is_none()
+        {
+            nav = Some(request);
+        }
+        nav
+    }
 
+    fn toolbar_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        engine: Option<&std::sync::Arc<spp_core::sync_engine::SyncEngine>>,
+    ) {
         design::page_header(
             ui,
             "Organizations",
@@ -234,11 +248,14 @@ impl OrganizationsPage {
             design::status_line(ui, true, msg);
         }
         ui.add_space(design::scale::space::SP2);
+    }
 
+    fn organizations_table_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) -> Option<NavRequest> {
         let orgs = self.orgs.clone();
         let mut pick: Option<i64> = None;
         let mut edit_requested: Option<serde_json::Value> = None;
         let mut delete_requested: Option<(i64, String)> = None;
+        let mut nav: Option<NavRequest> = None;
         if orgs.is_empty() {
             design::empty_state(
                 ui,
@@ -296,7 +313,10 @@ impl OrganizationsPage {
                 ),
             );
         }
+        nav
+    }
 
+    fn detail_panel_ui(&mut self, ui: &mut egui::Ui) -> Option<NavRequest> {
         let detail = self.detail.clone();
         let title = detail
             .as_ref()
@@ -343,6 +363,7 @@ impl OrganizationsPage {
         if let Some(org) = panel_edit {
             self.start_edit(&org);
         }
+        let mut nav = None;
         if let Some((id, name)) = panel_delete
             && nav.is_none()
         {

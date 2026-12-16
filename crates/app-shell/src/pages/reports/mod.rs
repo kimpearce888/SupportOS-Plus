@@ -222,6 +222,12 @@ impl ReportsPage {
     }
 
     fn reload(&mut self, db: &DbHandle) {
+        self.reload_dashboard_and_lists(db);
+        self.reload_reports_cache(db);
+        self.reload_insights_data(db);
+    }
+
+    fn reload_dashboard_and_lists(&mut self, db: &DbHandle) {
         self.b_mailboxes = db.with_read(crate::pages::dashboard::mailboxes);
         self.b_assignees = db.with_read(crate::pages::inbox::assignable_users);
         let now = self.today.unwrap_or_else(jiff::Timestamp::now);
@@ -267,6 +273,9 @@ impl ReportsPage {
         self.radar = radar;
         self.quality = quality;
         self.quality_rows = quality_rows;
+    }
+
+    fn reload_reports_cache(&mut self, db: &DbHandle) {
         let (digests, happiness, capability, hs_cached, tracked) = db.with_read(|conn| {
             (
                 spp_core::digest::list_digests(
@@ -298,6 +307,9 @@ impl ReportsPage {
         self.hs_capability = capability;
         self.hs_cached = hs_cached;
         self.tracked_breaches = tracked;
+    }
+
+    fn reload_insights_data(&mut self, db: &DbHandle) {
         let (saved, health, effectiveness, high_friction, friction_top, graph_nodes) = db
             .with_read(|conn| {
                 (
@@ -482,6 +494,49 @@ impl ReportsPage {
     }
 
     fn digest_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        self.digest_toolbar_ui(ui, db);
+        if self.digests.is_empty() {
+            design::empty_state(
+                ui,
+                Icon::Sparkles,
+                "no digests yet",
+                "Generate the first weekly digest, or wait for the scheduled one.",
+            );
+            return;
+        }
+
+        for digest in &self.digests {
+            let selected = self.digest_pick == Some(digest.id);
+            let status_chip = match digest.status.as_str() {
+                "complete" => "facts + narrative",
+                "facts_only" => "facts only (no model routed)",
+                _ => "model failed (facts kept)",
+            };
+            if design::chip(
+                ui,
+                selected,
+                &format!(
+                    "{} — {}",
+                    &digest.created_at[..16.min(digest.created_at.len())],
+                    status_chip
+                ),
+            )
+            .clicked()
+            {
+                self.digest_pick = Some(digest.id);
+            }
+        }
+        let Some(pick) = self.digest_pick else {
+            self.digest_pick = self.digests.first().map(|d| d.id);
+            return;
+        };
+        let Some(digest) = self.digests.iter().find(|d| d.id == pick) else {
+            return;
+        };
+        ui.add_space(6.0);
+        Self::digest_detail_card_ui(ui, digest);
+    }
+    fn digest_toolbar_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         design::hint_text(
             ui,
             "AI-written weekly summaries over SQL-computed facts — volume, topics, sentiment, \
@@ -532,45 +587,9 @@ impl ReportsPage {
             }
         });
         ui.add_space(6.0);
-        if self.digests.is_empty() {
-            design::empty_state(
-                ui,
-                Icon::Sparkles,
-                "no digests yet",
-                "Generate the first weekly digest, or wait for the scheduled one.",
-            );
-            return;
-        }
+    }
 
-        for digest in &self.digests {
-            let selected = self.digest_pick == Some(digest.id);
-            let status_chip = match digest.status.as_str() {
-                "complete" => "facts + narrative",
-                "facts_only" => "facts only (no model routed)",
-                _ => "model failed (facts kept)",
-            };
-            if design::chip(
-                ui,
-                selected,
-                &format!(
-                    "{} — {}",
-                    &digest.created_at[..16.min(digest.created_at.len())],
-                    status_chip
-                ),
-            )
-            .clicked()
-            {
-                self.digest_pick = Some(digest.id);
-            }
-        }
-        let Some(pick) = self.digest_pick else {
-            self.digest_pick = self.digests.first().map(|d| d.id);
-            return;
-        };
-        let Some(digest) = self.digests.iter().find(|d| d.id == pick) else {
-            return;
-        };
-        ui.add_space(6.0);
+    fn digest_detail_card_ui(ui: &mut egui::Ui, digest: &spp_core::digest::DigestRow) {
         design::card_titled(
             ui,
             &format!(
@@ -647,6 +666,21 @@ impl ReportsPage {
             ui.spinner();
             return;
         };
+        self.happiness_summary_ui(ui, data);
+        ui.add_space(8.0);
+        let recent = data["recent"].as_array().cloned().unwrap_or_default();
+        if recent.is_empty() {
+            design::empty_state(
+                ui,
+                Icon::HeartPulse,
+                "no ratings received in range",
+                "When a customer rates a conversation, the webhook delivers it here.",
+            );
+            return;
+        }
+        Self::happiness_ratings_table_ui(ui, &recent, nav);
+    }
+    fn happiness_summary_ui(&self, ui: &mut egui::Ui, data: &serde_json::Value) {
         let great = i64_field(data, "great");
         let okay = i64_field(data, "okay");
         let not_good = i64_field(data, "not_good");
@@ -686,17 +720,13 @@ impl ReportsPage {
                 .color(ui.visuals().hyperlink_color),
             );
         }
-        ui.add_space(8.0);
-        let recent = data["recent"].as_array().cloned().unwrap_or_default();
-        if recent.is_empty() {
-            design::empty_state(
-                ui,
-                Icon::HeartPulse,
-                "no ratings received in range",
-                "When a customer rates a conversation, the webhook delivers it here.",
-            );
-            return;
-        }
+    }
+
+    fn happiness_ratings_table_ui(
+        ui: &mut egui::Ui,
+        recent: &[serde_json::Value],
+        nav: &mut Option<NavRequest>,
+    ) {
         design::data_table(
             ui,
             "p1-happiness-list",
@@ -746,6 +776,51 @@ impl ReportsPage {
     }
 
     fn help_scout_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        self.help_scout_banner_ui(ui);
+        self.help_scout_fetch_ui(ui, db);
+        ui.add_space(8.0);
+        if self.hs_cached.is_empty() {
+            design::empty_state(
+                ui,
+                Icon::BarChart,
+                "no reports fetched yet",
+                "Pick a report and fetch it — results cache here with their range.",
+            );
+            return;
+        }
+        for (key, name, fetched_at, data) in &self.hs_cached {
+            let is_pick = spp_core::reports_api::REPORTS[self.hs_pick].key == *key;
+            ui.collapsing(
+                egui::RichText::new(format!("{name} — fetched {fetched_at}")).strong(),
+                |ui| {
+                    let flat = spp_core::reports_api::flatten_report(data);
+                    if flat.is_empty() {
+                        ui.label(
+                            egui::RichText::new(
+                                "The report returned no summary rows (drilldown-style reports \
+                                 paginate; fetch returns the raw page).",
+                            )
+                            .small()
+                            .color(ui.visuals().weak_text_color()),
+                        );
+                        return;
+                    }
+                    egui::Grid::new(format!("k5-flat-{key}"))
+                        .num_columns(2)
+                        .striped(true)
+                        .show(ui, |ui| {
+                            for (label, value) in flat.iter().take(40) {
+                                ui.label(egui::RichText::new(label.as_str()).small());
+                                ui.label(egui::RichText::new(value.as_str()).small().strong());
+                                ui.end_row();
+                            }
+                        });
+                    let _ = is_pick;
+                },
+            );
+        }
+    }
+    fn help_scout_banner_ui(&mut self, ui: &mut egui::Ui) {
         let banner = self.hs_capability.banner();
         if !banner.is_empty() {
             design::hint_text(ui, banner);
@@ -758,6 +833,9 @@ impl ReportsPage {
             );
             ui.add_space(6.0);
         }
+    }
+
+    fn help_scout_fetch_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         ui.horizontal(|ui| {
             let specs = spp_core::reports_api::REPORTS;
             let current = &specs[self.hs_pick.min(specs.len() - 1)];
@@ -810,47 +888,6 @@ impl ReportsPage {
                 }
             }
         });
-        ui.add_space(8.0);
-        if self.hs_cached.is_empty() {
-            design::empty_state(
-                ui,
-                Icon::BarChart,
-                "no reports fetched yet",
-                "Pick a report and fetch it — results cache here with their range.",
-            );
-            return;
-        }
-        for (key, name, fetched_at, data) in &self.hs_cached {
-            let is_pick = spp_core::reports_api::REPORTS[self.hs_pick].key == *key;
-            ui.collapsing(
-                egui::RichText::new(format!("{name} — fetched {fetched_at}")).strong(),
-                |ui| {
-                    let flat = spp_core::reports_api::flatten_report(data);
-                    if flat.is_empty() {
-                        ui.label(
-                            egui::RichText::new(
-                                "The report returned no summary rows (drilldown-style reports \
-                                 paginate; fetch returns the raw page).",
-                            )
-                            .small()
-                            .color(ui.visuals().weak_text_color()),
-                        );
-                        return;
-                    }
-                    egui::Grid::new(format!("k5-flat-{key}"))
-                        .num_columns(2)
-                        .striped(true)
-                        .show(ui, |ui| {
-                            for (label, value) in flat.iter().take(40) {
-                                ui.label(egui::RichText::new(label.as_str()).small());
-                                ui.label(egui::RichText::new(value.as_str()).small().strong());
-                                ui.end_row();
-                            }
-                        });
-                    let _ = is_pick;
-                },
-            );
-        }
     }
 
     fn quality_ui(&mut self, ui: &mut egui::Ui) {

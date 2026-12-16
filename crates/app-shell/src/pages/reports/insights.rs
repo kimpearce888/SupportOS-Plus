@@ -2,8 +2,14 @@ use super::*;
 
 impl ReportsPage {
     pub(super) fn insights_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        self.health_facts_card_ui(ui);
+        self.effectiveness_card_ui(ui);
+        self.friction_card_ui(ui, db);
+        self.graph_nodes_card_ui(ui, db);
+    }
+
+    fn health_facts_card_ui(&mut self, ui: &mut egui::Ui) {
         let health = self.i_health.clone();
-        let effectiveness = self.i_effectiveness.clone();
         if let Some(health) = &health {
             design::card_titled(
                 ui,
@@ -61,7 +67,10 @@ impl ReportsPage {
             );
             ui.add_space(8.0);
         }
+    }
 
+    fn effectiveness_card_ui(&mut self, ui: &mut egui::Ui) {
+        let effectiveness = self.i_effectiveness.clone();
         if let Some(eff) = &effectiveness {
             design::card_titled(
                 ui,
@@ -91,7 +100,9 @@ impl ReportsPage {
             );
             ui.add_space(8.0);
         }
+    }
 
+    fn friction_card_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         design::card_titled(
             ui,
             "Customer effort (friction)",
@@ -100,36 +111,7 @@ impl ReportsPage {
             ),
             |ui| {
                 ui.horizontal(|ui| {
-                    design::badge(
-                        ui,
-                        &format!("{} high-friction conversation(s)", self.i_high_friction),
-                        BadgeTone::Warning,
-                    );
-                    if design::button(ui, "Recompute (last 100 closed)", ButtonVariant::Outline)
-                        .clicked()
-                    {
-                        match db.with_write(|conn| {
-                            spp_core::reports::recompute_recent_friction(conn, 100)
-                        }) {
-                            Ok((computed, high)) => {
-                                self.i_note = Some((
-                                    true,
-                                    format!("recomputed {computed} conversation(s), {high} high-friction"),
-                                ));
-                                self.reload(db);
-                            }
-                            Err(e) => {
-                                self.i_note = Some((false, format!("recompute failed: {e}")))
-                            }
-                        }
-                    }
-                    if let Some((ok, msg)) = &self.i_note {
-                        if *ok {
-                            design::success_text(ui, msg);
-                        } else {
-                            design::error_text(ui, msg);
-                        }
-                    }
+                    self.friction_actions_ui(ui, db);
                 });
                 if self.i_friction_top.is_empty() {
                     design::hint_text(
@@ -193,7 +175,36 @@ impl ReportsPage {
             },
         );
         ui.add_space(8.0);
+    }
 
+    fn friction_actions_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        design::badge(
+            ui,
+            &format!("{} high-friction conversation(s)", self.i_high_friction),
+            BadgeTone::Warning,
+        );
+        if design::button(ui, "Recompute (last 100 closed)", ButtonVariant::Outline).clicked() {
+            match db.with_write(|conn| spp_core::reports::recompute_recent_friction(conn, 100)) {
+                Ok((computed, high)) => {
+                    self.i_note = Some((
+                        true,
+                        format!("recomputed {computed} conversation(s), {high} high-friction"),
+                    ));
+                    self.reload(db);
+                }
+                Err(e) => self.i_note = Some((false, format!("recompute failed: {e}"))),
+            }
+        }
+        if let Some((ok, msg)) = &self.i_note {
+            if *ok {
+                design::success_text(ui, msg);
+            } else {
+                design::error_text(ui, msg);
+            }
+        }
+    }
+
+    fn graph_nodes_card_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         let nodes = self.i_graph_nodes.clone();
         design::card_titled(
             ui,
@@ -273,21 +284,24 @@ impl ReportsPage {
                         },
                     );
                 }
-                if self.i_graph_pick.is_some() && !self.i_graph_neighbors.is_empty() {
-                    ui.add_space(4.0);
-                    design::section_title(ui, "Neighbors (live human edges)");
-                    ui.horizontal_wrapped(|ui| {
-                        for neighbor in &self.i_graph_neighbors {
-                            design::badge(
-                                ui,
-                                &format!("{} #{}", neighbor.kind, neighbor.local_id),
-                                BadgeTone::Info,
-                            );
-                        }
-                    });
-                }
+                self.graph_neighbors_ui(ui);
             },
         );
+    }
+    fn graph_neighbors_ui(&mut self, ui: &mut egui::Ui) {
+        if self.i_graph_pick.is_some() && !self.i_graph_neighbors.is_empty() {
+            ui.add_space(4.0);
+            design::section_title(ui, "Neighbors (live human edges)");
+            ui.horizontal_wrapped(|ui| {
+                for neighbor in &self.i_graph_neighbors {
+                    design::badge(
+                        ui,
+                        &format!("{} #{}", neighbor.kind, neighbor.local_id),
+                        BadgeTone::Info,
+                    );
+                }
+            });
+        }
     }
 
     pub(super) fn add_graph_node_action(&mut self, db: &DbHandle) {

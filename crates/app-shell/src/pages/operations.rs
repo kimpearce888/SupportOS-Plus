@@ -509,6 +509,18 @@ impl OperationsPage {
         };
 
         let suggestions = self.suggestions.clone();
+        self.workload_table_card(ui, db, &workload, &model);
+        ui.add_space(10.0);
+        self.suggested_assignees_card(ui, db, bus, &suggestions);
+    }
+
+    fn workload_table_card(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        workload: &WorkloadSnapshot,
+        model: &CapacityModel,
+    ) {
         let agents = workload.agents.clone();
         design::card_titled_wide(
             ui,
@@ -575,7 +587,15 @@ impl OperationsPage {
                 );
             },
         );
-        ui.add_space(10.0);
+    }
+
+    fn suggested_assignees_card(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        bus: &spp_core::event_bus::EventBus,
+        suggestions: &[spp_core::workload::SuggestedAssignee],
+    ) {
         if suggestions.is_empty() {
             design::card_titled(
                 ui,
@@ -823,6 +843,19 @@ impl OperationsPage {
             design::hint_text(ui, notice);
         }
 
+        let mut action = Self::library_replies_section(ui, library, &mailbox);
+        if let Some(a) = Self::library_workflows_section(ui, library) {
+            action = a;
+        }
+        Self::library_routing_section(ui, db);
+        self.library_apply_action(db, &mailbox, action);
+    }
+
+    fn library_replies_section(
+        ui: &mut egui::Ui,
+        library: &mut LibraryModel,
+        mailbox: &LibraryMailbox,
+    ) -> LibraryAction {
         let mut action = LibraryAction::None;
 
         design::section_title(ui, "Saved replies");
@@ -903,6 +936,14 @@ impl OperationsPage {
             )
             .inner;
         }
+        action
+    }
+
+    fn library_workflows_section(
+        ui: &mut egui::Ui,
+        library: &mut LibraryModel,
+    ) -> Option<LibraryAction> {
+        let mut action = None;
 
         design::section_title(ui, "Workflows");
         design::hint_text(
@@ -941,16 +982,20 @@ impl OperationsPage {
                     && design::button(ui, "Run", ButtonVariant::Outline).clicked()
                     && let Ok(number) = library.workflow_number.trim().parse::<i64>()
                 {
-                    action = LibraryAction::RunWorkflow {
+                    action = Some(LibraryAction::RunWorkflow {
                         workflow_remote_id: wf.remote_id,
                         conversation_number: number,
-                    };
+                    });
                 }
             });
         }
         if wf_rows.is_empty() {
             design::hint_text(ui, "no workflows mirrored yet");
         }
+        action
+    }
+
+    fn library_routing_section(ui: &mut egui::Ui, db: &DbHandle) {
         ui.add_space(8.0);
         design::section_title(ui, "Mailbox routing");
         design::hint_text(
@@ -992,6 +1037,17 @@ impl OperationsPage {
         {
             spawn_routing_refresh(db);
         }
+    }
+
+    fn library_apply_action(
+        &mut self,
+        db: &DbHandle,
+        mailbox: &LibraryMailbox,
+        action: LibraryAction,
+    ) {
+        let Some(library) = self.library.as_mut() else {
+            return;
+        };
         match action {
             LibraryAction::None => {}
             LibraryAction::NewReply => {

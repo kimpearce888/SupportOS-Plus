@@ -609,87 +609,17 @@ impl OutreachPage {
             .id_salt("outreach-campaigns")
             .show(ui, |ui| {
                 for campaign in &campaigns {
-                    let id = i64_field(campaign, "id");
-                    design::card(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            if design::chip(
-                                ui,
-                                self.selected == Some(id),
-                                &format!(
-                                    "{} — {}",
-                                    str_field(campaign, "name"),
-                                    str_field(campaign, "subject")
-                                ),
-                            )
-                            .clicked()
-                            {
-                                picked = Some(id);
-                            }
-                            let status = str_field(campaign, "status");
-                            design::badge(ui, &status, campaign_status_tone(&status));
-                        });
-                        design::hint_text(
-                            ui,
-                            &format!(
-                                "{} recipients · {} sent · {} failed · {} replied · mailbox {}",
-                                i64_field(campaign, "recipients"),
-                                i64_field(campaign, "sent"),
-                                i64_field(campaign, "failed"),
-                                i64_field(campaign, "replied"),
-                                str_field(campaign, "mailbox_name")
-                            ),
-                        );
-                        ui.horizontal(|ui| {
-                            if str_field(campaign, "status") == "draft"
-                                && design::button(ui, design::EDIT_LABEL, ButtonVariant::Outline)
-                                    .on_hover_text("open this draft in the form above")
-                                    .clicked()
-                            {
-                                edit_requested = Some(campaign.clone());
-                            }
-                            for action in [
-                                CampaignAction::Queue,
-                                CampaignAction::Pause,
-                                CampaignAction::Resume,
-                            ] {
-                                if design::button(
-                                    ui,
-                                    action.label(),
-                                    match action {
-                                        CampaignAction::Queue => ButtonVariant::Primary,
-                                        _ => ButtonVariant::Outline,
-                                    },
-                                )
-                                .clicked()
-                                {
-                                    acted = Some((id, action));
-                                }
-                            }
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    if design::button(
-                                        ui,
-                                        CampaignAction::RetryFailed.label(),
-                                        ButtonVariant::Outline,
-                                    )
-                                    .clicked()
-                                    {
-                                        acted = Some((id, CampaignAction::RetryFailed));
-                                    }
-                                    if design::button(
-                                        ui,
-                                        CampaignAction::CancelRemaining.label(),
-                                        ButtonVariant::Destructive,
-                                    )
-                                    .clicked()
-                                    {
-                                        acted = Some((id, CampaignAction::CancelRemaining));
-                                    }
-                                },
-                            );
-                        });
-                    });
+                    let (pick_id, edit_req, act) =
+                        Self::campaign_card_ui(ui, campaign, self.selected);
+                    if pick_id.is_some() {
+                        picked = pick_id;
+                    }
+                    if edit_req.is_some() {
+                        edit_requested = edit_req;
+                    }
+                    if act.is_some() {
+                        acted = act;
+                    }
                 }
                 if campaigns.is_empty()
                     && design::empty_state_cta(
@@ -728,6 +658,99 @@ impl OutreachPage {
             ui.add_space(10.0);
             self.report_ui(ui);
         }
+    }
+
+    fn campaign_card_ui(
+        ui: &mut egui::Ui,
+        campaign: &serde_json::Value,
+        selected: Option<i64>,
+    ) -> (
+        Option<i64>,
+        Option<serde_json::Value>,
+        Option<(i64, CampaignAction)>,
+    ) {
+        let mut picked = None;
+        let mut edit_requested = None;
+        let mut acted = None;
+        let id = i64_field(campaign, "id");
+        design::card(ui, |ui| {
+            ui.horizontal(|ui| {
+                if design::chip(
+                    ui,
+                    selected == Some(id),
+                    &format!(
+                        "{} — {}",
+                        str_field(campaign, "name"),
+                        str_field(campaign, "subject")
+                    ),
+                )
+                .clicked()
+                {
+                    picked = Some(id);
+                }
+                let status = str_field(campaign, "status");
+                design::badge(ui, &status, campaign_status_tone(&status));
+            });
+            design::hint_text(
+                ui,
+                &format!(
+                    "{} recipients · {} sent · {} failed · {} replied · mailbox {}",
+                    i64_field(campaign, "recipients"),
+                    i64_field(campaign, "sent"),
+                    i64_field(campaign, "failed"),
+                    i64_field(campaign, "replied"),
+                    str_field(campaign, "mailbox_name")
+                ),
+            );
+            ui.horizontal(|ui| {
+                if str_field(campaign, "status") == "draft"
+                    && design::button(ui, design::EDIT_LABEL, ButtonVariant::Outline)
+                        .on_hover_text("open this draft in the form above")
+                        .clicked()
+                {
+                    edit_requested = Some(campaign.clone());
+                }
+                for action in [
+                    CampaignAction::Queue,
+                    CampaignAction::Pause,
+                    CampaignAction::Resume,
+                ] {
+                    if design::button(
+                        ui,
+                        action.label(),
+                        match action {
+                            CampaignAction::Queue => ButtonVariant::Primary,
+                            _ => ButtonVariant::Outline,
+                        },
+                    )
+                    .clicked()
+                    {
+                        acted = Some((id, action));
+                    }
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if design::button(
+                        ui,
+                        CampaignAction::RetryFailed.label(),
+                        ButtonVariant::Outline,
+                    )
+                    .clicked()
+                    {
+                        acted = Some((id, CampaignAction::RetryFailed));
+                    }
+                    if design::button(
+                        ui,
+                        CampaignAction::CancelRemaining.label(),
+                        ButtonVariant::Destructive,
+                    )
+                    .clicked()
+                    {
+                        acted = Some((id, CampaignAction::CancelRemaining));
+                    }
+                });
+            });
+        });
+        (picked, edit_requested, acted)
     }
 
     fn report_ui(&mut self, ui: &mut egui::Ui) {
@@ -812,81 +835,8 @@ impl OutreachPage {
                 )
                 .labelled_by(body_label.id);
                 ui.end_row();
-                let mailbox_label = design::field_label(ui, "Mailbox");
-                if mailboxes.is_empty() {
-                    ui.add_sized(
-                        [140.0, design::scale::CONTROL_H],
-                        egui::TextEdit::singleline(&mut self.new_mailbox),
-                    )
-                    .on_hover_text("local mailbox id (see Settings)")
-                    .labelled_by(mailbox_label.id);
-                } else {
-                    let pick_label = self
-                        .new_mailbox_pick
-                        .and_then(|id| {
-                            mailboxes
-                                .iter()
-                                .find(|(mid, _)| *mid == id)
-                                .map(|(_, name)| name.clone())
-                        })
-                        .unwrap_or_else(|| "pick a mailbox…".to_string());
-                    design::select(ui, "outreach-mailbox", &pick_label, 220.0, |ui| {
-                        for (id, name) in mailboxes.clone() {
-                            ui.selectable_value(&mut self.new_mailbox_pick, Some(id), &name);
-                        }
-                    })
-                    .labelled_by(mailbox_label.id);
-                }
-                ui.end_row();
-                let segment_label = design::field_label(ui, "Segment");
-                if editing {
-                    let fixed = self
-                        .new_segment_pick
-                        .map(|sid| {
-                            segments
-                                .iter()
-                                .find(|s| i64_field(s, "id") == sid)
-                                .map(|s| {
-                                    format!("#{} {}", i64_field(s, "id"), str_field(s, "name"))
-                                })
-                                .unwrap_or_else(|| format!("segment #{sid}"))
-                        })
-                        .unwrap_or_else(|| "no segment".to_string());
-                    ui.label(egui::RichText::new(fixed).color(t.foreground))
-                        .on_hover_text(
-                            "targeting is fixed when a campaign is created — create a new \
-                             campaign to re-target",
-                        )
-                        .labelled_by(segment_label.id);
-                } else if segments.is_empty() {
-                    ui.add_sized(
-                        [140.0, design::scale::CONTROL_H],
-                        egui::TextEdit::singleline(&mut self.new_segment_json),
-                    )
-                    .on_hover_text("saved segment id — required guard")
-                    .labelled_by(segment_label.id);
-                } else {
-                    let pick_label = self
-                        .new_segment_pick
-                        .and_then(|sid| {
-                            segments
-                                .iter()
-                                .find(|s| i64_field(s, "id") == sid)
-                                .map(|s| {
-                                    format!("#{} {}", i64_field(s, "id"), str_field(s, "name"))
-                                })
-                        })
-                        .unwrap_or_else(|| "pick a segment…".to_string());
-                    design::select(ui, "outreach-segment", &pick_label, 240.0, |ui| {
-                        for segment in segments.clone() {
-                            let sid = i64_field(&segment, "id");
-                            let text = format!("#{} {}", sid, str_field(&segment, "name"));
-                            ui.selectable_value(&mut self.new_segment_pick, Some(sid), &text);
-                        }
-                    })
-                    .labelled_by(segment_label.id);
-                }
-                ui.end_row();
+                self.campaign_mailbox_field_ui(ui, &mailboxes);
+                self.campaign_segment_field_ui(ui, &segments, editing, t);
             });
             if mailboxes.is_empty() {
                 design::hint_text(
@@ -928,6 +878,89 @@ impl OutreachPage {
         });
     }
 
+    fn campaign_mailbox_field_ui(&mut self, ui: &mut egui::Ui, mailboxes: &[(i64, String)]) {
+        let mailbox_label = design::field_label(ui, "Mailbox");
+        if mailboxes.is_empty() {
+            ui.add_sized(
+                [140.0, design::scale::CONTROL_H],
+                egui::TextEdit::singleline(&mut self.new_mailbox),
+            )
+            .on_hover_text("local mailbox id (see Settings)")
+            .labelled_by(mailbox_label.id);
+        } else {
+            let pick_label = self
+                .new_mailbox_pick
+                .and_then(|id| {
+                    mailboxes
+                        .iter()
+                        .find(|(mid, _)| *mid == id)
+                        .map(|(_, name)| name.clone())
+                })
+                .unwrap_or_else(|| "pick a mailbox…".to_string());
+            design::select(ui, "outreach-mailbox", &pick_label, 220.0, |ui| {
+                for (id, name) in mailboxes.iter().cloned() {
+                    ui.selectable_value(&mut self.new_mailbox_pick, Some(id), &name);
+                }
+            })
+            .labelled_by(mailbox_label.id);
+        }
+        ui.end_row();
+    }
+
+    fn campaign_segment_field_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        segments: &[serde_json::Value],
+        editing: bool,
+        t: &design::Tokens,
+    ) {
+        let segment_label = design::field_label(ui, "Segment");
+        if editing {
+            let fixed = self
+                .new_segment_pick
+                .map(|sid| {
+                    segments
+                        .iter()
+                        .find(|s| i64_field(s, "id") == sid)
+                        .map(|s| format!("#{} {}", i64_field(s, "id"), str_field(s, "name")))
+                        .unwrap_or_else(|| format!("segment #{sid}"))
+                })
+                .unwrap_or_else(|| "no segment".to_string());
+            ui.label(egui::RichText::new(fixed).color(t.foreground))
+                .on_hover_text(
+                    "targeting is fixed when a campaign is created — create a new \
+                     campaign to re-target",
+                )
+                .labelled_by(segment_label.id);
+        } else if segments.is_empty() {
+            ui.add_sized(
+                [140.0, design::scale::CONTROL_H],
+                egui::TextEdit::singleline(&mut self.new_segment_json),
+            )
+            .on_hover_text("saved segment id — required guard")
+            .labelled_by(segment_label.id);
+        } else {
+            let pick_label = self
+                .new_segment_pick
+                .and_then(|sid| {
+                    segments
+                        .iter()
+                        .find(|s| i64_field(s, "id") == sid)
+                        .map(|s| format!("#{} {}", i64_field(s, "id"), str_field(s, "name")))
+                })
+                .unwrap_or_else(|| "pick a segment…".to_string());
+            design::select(ui, "outreach-segment", &pick_label, 240.0, |ui| {
+                for segment in segments {
+                    let sid = i64_field(segment, "id");
+                    let text = format!("#{} {}", sid, str_field(segment, "name"));
+                    ui.selectable_value(&mut self.new_segment_pick, Some(sid), &text);
+                }
+            })
+            .labelled_by(segment_label.id);
+        }
+        ui.end_row();
+    }
+
     fn segments_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) -> Option<NavRequest> {
         ui.horizontal(|ui| {
             if design::button_with_icon(ui, Icon::Plus, "New Segment", ButtonVariant::Primary)
@@ -945,11 +978,40 @@ impl OutreachPage {
         let mut deleted: Option<(i64, String)> = None;
         let mut edit_requested: Option<serde_json::Value> = None;
         let mut preview_requested: Option<(i64, String)> = None;
+        self.segment_rows_ui(
+            ui,
+            &segments,
+            &mut deleted,
+            &mut edit_requested,
+            &mut preview_requested,
+        );
+        if let Some((id, definition)) = preview_requested {
+            self.preview_segment_row(db, id, &definition);
+        }
+        if let Some(segment) = edit_requested {
+            self.start_segment_edit(&segment);
+        }
+        if let Some((id, name)) = deleted {
+            return Some(NavRequest::Confirm(ConfirmRequest::delete_segment(
+                id, &name,
+            )));
+        }
+        None
+    }
+
+    fn segment_rows_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        segments: &[serde_json::Value],
+        deleted: &mut Option<(i64, String)>,
+        edit_requested: &mut Option<serde_json::Value>,
+        preview_requested: &mut Option<(i64, String)>,
+    ) {
         egui::ScrollArea::vertical()
             .id_salt("outreach-segments")
             .show(ui, |ui| {
                 let t = design::tokens(ui);
-                for segment in &segments {
+                for segment in segments {
                     let id = i64_field(segment, "id");
                     design::card(ui, |ui| {
                         let criteria = segment
@@ -977,7 +1039,7 @@ impl OutreachPage {
                                     )
                                     .clicked()
                                     {
-                                        deleted = Some((
+                                        *deleted = Some((
                                             i64_field(segment, "id"),
                                             str_field(segment, "name"),
                                         ));
@@ -986,7 +1048,7 @@ impl OutreachPage {
                                         .on_hover_text("count the recipients this segment hits")
                                         .clicked()
                                     {
-                                        preview_requested = Some((id, criteria.clone()));
+                                        *preview_requested = Some((id, criteria.clone()));
                                     }
                                     if design::button(
                                         ui,
@@ -996,7 +1058,7 @@ impl OutreachPage {
                                     .on_hover_text("open this segment in the form above")
                                     .clicked()
                                     {
-                                        edit_requested = Some(segment.clone());
+                                        *edit_requested = Some(segment.clone());
                                     }
                                 },
                             );
@@ -1025,18 +1087,6 @@ impl OutreachPage {
                     );
                 }
             });
-        if let Some((id, definition)) = preview_requested {
-            self.preview_segment_row(db, id, &definition);
-        }
-        if let Some(segment) = edit_requested {
-            self.start_segment_edit(&segment);
-        }
-        if let Some((id, name)) = deleted {
-            return Some(NavRequest::Confirm(ConfirmRequest::delete_segment(
-                id, &name,
-            )));
-        }
-        None
     }
 
     fn new_segment_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
@@ -1123,47 +1173,7 @@ impl OutreachPage {
             "Do not contact",
             Some("Customers on this list are excluded from every campaign."),
             |ui| {
-                design::form_grid(ui, "outreach-dnc-new", |ui| {
-                    let search_label = design::field_label(ui, "Search");
-                    ui.add_sized(
-                        [180.0, design::scale::CONTROL_H],
-                        egui::TextEdit::singleline(&mut self.dnc_query)
-                            .hint_text("customer name or email"),
-                    )
-                    .labelled_by(search_label.id);
-                    ui.end_row();
-                    let customer_label = design::field_label(ui, "Customer");
-                    let pick_label = self
-                        .new_dnc_pick
-                        .map(|id| {
-                            results
-                                .iter()
-                                .find(|row| row.get("id").and_then(|v| v.as_i64()) == Some(id))
-                                .map(dnc_customer_label)
-                                .unwrap_or_else(|| format!("customer #{id}"))
-                        })
-                        .unwrap_or_else(|| "pick a customer…".to_string());
-                    design::select(ui, "outreach-dnc-customer", &pick_label, 280.0, |ui| {
-                        if results.is_empty() {
-                            ui.label("no customers match");
-                        }
-                        for row in &results {
-                            let id = row.get("id").and_then(|v| v.as_i64()).unwrap_or(0);
-                            let text = dnc_customer_label(row);
-                            ui.selectable_value(&mut self.new_dnc_pick, Some(id), &text);
-                        }
-                    })
-                    .labelled_by(customer_label.id);
-                    ui.end_row();
-                    let reason_label = design::field_label(ui, "Reason");
-                    ui.add_sized(
-                        [220.0, design::scale::CONTROL_H],
-                        egui::TextEdit::singleline(&mut self.new_dnc_reason)
-                            .hint_text("why (optional)"),
-                    )
-                    .labelled_by(reason_label.id);
-                    ui.end_row();
-                });
+                self.dnc_form_fields_ui(ui, &results);
                 if results.is_empty() {
                     design::hint_text(
                         ui,
@@ -1176,50 +1186,96 @@ impl OutreachPage {
                 ui.add_space(6.0);
                 design::divider(ui);
                 ui.add_space(6.0);
-                egui::ScrollArea::vertical()
-                    .id_salt("outreach-dnc")
-                    .show(ui, |ui| {
-                        for (customer_id, reason, created_at) in &dnc {
-                            ui.horizontal(|ui| {
-                                ui.monospace(
-                                    egui::RichText::new(format!("customer #{customer_id}"))
-                                        .color(t.foreground),
-                                );
-                                ui.with_layout(
-                                    egui::Layout::right_to_left(egui::Align::Center),
-                                    |ui| {
-                                        if design::button(ui, "Remove", ButtonVariant::Destructive)
-                                            .clicked()
-                                        {
-                                            self.pending_confirm =
-                                                Some(ConfirmRequest::remove_from_dnc(*customer_id));
-                                        }
-                                        ui.label(
-                                            egui::RichText::new(created_at.as_str())
-                                                .small()
-                                                .color(t.muted_foreground),
-                                        );
-                                        ui.label(
-                                            egui::RichText::new(reason.as_str())
-                                                .small()
-                                                .color(t.muted_foreground),
-                                        );
-                                    },
-                                );
-                            });
-                        }
-                        if dnc.is_empty() {
-                            design::empty_state(
-                                ui,
-                                Icon::X,
-                                "No customers on the list",
-                                "Search and pick a customer above to exclude them from \
-                                 campaigns.",
-                            );
-                        }
-                    });
+                self.dnc_list_ui(ui, &dnc, t);
             },
         );
+    }
+
+    fn dnc_form_fields_ui(&mut self, ui: &mut egui::Ui, results: &[serde_json::Value]) {
+        design::form_grid(ui, "outreach-dnc-new", |ui| {
+            let search_label = design::field_label(ui, "Search");
+            ui.add_sized(
+                [180.0, design::scale::CONTROL_H],
+                egui::TextEdit::singleline(&mut self.dnc_query).hint_text("customer name or email"),
+            )
+            .labelled_by(search_label.id);
+            ui.end_row();
+            let customer_label = design::field_label(ui, "Customer");
+            let pick_label = self
+                .new_dnc_pick
+                .map(|id| {
+                    results
+                        .iter()
+                        .find(|row| row.get("id").and_then(|v| v.as_i64()) == Some(id))
+                        .map(dnc_customer_label)
+                        .unwrap_or_else(|| format!("customer #{id}"))
+                })
+                .unwrap_or_else(|| "pick a customer…".to_string());
+            design::select(ui, "outreach-dnc-customer", &pick_label, 280.0, |ui| {
+                if results.is_empty() {
+                    ui.label("no customers match");
+                }
+                for row in results {
+                    let id = row.get("id").and_then(|v| v.as_i64()).unwrap_or(0);
+                    let text = dnc_customer_label(row);
+                    ui.selectable_value(&mut self.new_dnc_pick, Some(id), &text);
+                }
+            })
+            .labelled_by(customer_label.id);
+            ui.end_row();
+            let reason_label = design::field_label(ui, "Reason");
+            ui.add_sized(
+                [220.0, design::scale::CONTROL_H],
+                egui::TextEdit::singleline(&mut self.new_dnc_reason).hint_text("why (optional)"),
+            )
+            .labelled_by(reason_label.id);
+            ui.end_row();
+        });
+    }
+
+    fn dnc_list_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        dnc: &[(i64, String, String)],
+        t: &design::Tokens,
+    ) {
+        egui::ScrollArea::vertical()
+            .id_salt("outreach-dnc")
+            .show(ui, |ui| {
+                for (customer_id, reason, created_at) in dnc {
+                    ui.horizontal(|ui| {
+                        ui.monospace(
+                            egui::RichText::new(format!("customer #{customer_id}"))
+                                .color(t.foreground),
+                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if design::button(ui, "Remove", ButtonVariant::Destructive).clicked() {
+                                self.pending_confirm =
+                                    Some(ConfirmRequest::remove_from_dnc(*customer_id));
+                            }
+                            ui.label(
+                                egui::RichText::new(created_at.as_str())
+                                    .small()
+                                    .color(t.muted_foreground),
+                            );
+                            ui.label(
+                                egui::RichText::new(reason.as_str())
+                                    .small()
+                                    .color(t.muted_foreground),
+                            );
+                        });
+                    });
+                }
+                if dnc.is_empty() {
+                    design::empty_state(
+                        ui,
+                        Icon::X,
+                        "No customers on the list",
+                        "Search and pick a customer above to exclude them from \
+                         campaigns.",
+                    );
+                }
+            });
     }
 }
 
