@@ -363,5 +363,14 @@ pub fn apply_all(conn: &mut Connection) -> Result<()> {
         crate::settings::init_master_key_for_db(&key_path, conn)?;
     }
     crate::migrations::run_all(conn)?;
-    apply_boot_steps(conn, BOOT_STEPS)
+    apply_boot_steps(conn, BOOT_STEPS)?;
+    crate::log_failure(
+        crate::settings::apply_m066_secret_binding(conn),
+        "bind stored secrets to their setting names",
+    );
+    crate::log_failure(
+        crate::connectors::seal_plaintext_credentials(conn),
+        "seal connector credentials",
+    );
+    Ok(())
 }

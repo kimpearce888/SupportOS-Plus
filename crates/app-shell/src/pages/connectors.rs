@@ -61,46 +61,53 @@ fn auth_json(
     header_value: &str,
     token: &str,
 ) -> serde_json::Value {
+    let mut auth = serde_json::Map::new();
     match mode {
-        AuthMode::None => serde_json::json!({}),
-        AuthMode::Header => serde_json::json!({
-            "mode": "header",
-            "headerName": header_name.trim(),
-            "headerValue": header_value.trim(),
-        }),
-        AuthMode::Bearer => serde_json::json!({
-            "mode": "bearer",
-            "token": token.trim(),
-        }),
+        AuthMode::None => {}
+        AuthMode::Header => {
+            auth.insert("mode".into(), "header".into());
+            auth.insert("headerName".into(), header_name.trim().into());
+            if !header_value.trim().is_empty() {
+                auth.insert("headerValue".into(), header_value.trim().into());
+            }
+        }
+        AuthMode::Bearer => {
+            auth.insert("mode".into(), "bearer".into());
+            if !token.trim().is_empty() {
+                auth.insert("token".into(), token.trim().into());
+            }
+        }
     }
+    serde_json::Value::Object(auth)
 }
 
-fn auth_prefill(record: &serde_json::Value) -> (AuthMode, String, String, String) {
+struct AuthPrefill {
+    mode: AuthMode,
+    header_name: String,
+    saved_header_value: bool,
+    saved_token: bool,
+}
+
+fn auth_prefill(record: &serde_json::Value) -> AuthPrefill {
     let auth = record.get("auth").cloned().unwrap_or(serde_json::json!({}));
+    let flag = |name: &str| auth.get(name).and_then(|v| v.as_bool()).unwrap_or(false);
+    let header_name = |name: &str| {
+        auth.get(name)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
     let mode = auth.get("mode").and_then(|m| m.as_str()).unwrap_or("");
-    match mode {
-        "header" => (
-            AuthMode::Header,
-            auth.get("headerName")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string(),
-            auth.get("headerValue")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string(),
-            String::new(),
-        ),
-        "bearer" => (
-            AuthMode::Bearer,
-            String::new(),
-            String::new(),
-            auth.get("token")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string(),
-        ),
-        _ => (AuthMode::None, String::new(), String::new(), String::new()),
+    let mode = match mode {
+        "header" => AuthMode::Header,
+        "bearer" => AuthMode::Bearer,
+        _ => AuthMode::None,
+    };
+    AuthPrefill {
+        mode,
+        header_name: header_name("headerName"),
+        saved_header_value: flag("hasHeaderValue"),
+        saved_token: flag("hasToken"),
     }
 }
 
@@ -129,6 +136,8 @@ pub struct ConnectorsPage {
     new_header_name: String,
     new_header_value: String,
     new_token: String,
+    saved_header_value: bool,
+    saved_token: bool,
     new_refresh_seconds: String,
     new_allowed_ai: bool,
     message: Option<String>,
@@ -157,6 +166,8 @@ impl ConnectorsPage {
             new_header_name: String::new(),
             new_header_value: String::new(),
             new_token: String::new(),
+            saved_header_value: false,
+            saved_token: false,
             new_refresh_seconds: "3600".into(),
             new_allowed_ai: false,
             message: None,
@@ -257,12 +268,13 @@ impl ConnectorsPage {
             match self.new_auth_mode {
                 AuthMode::Header
                     if self.new_header_name.trim().is_empty()
-                        || self.new_header_value.trim().is_empty() =>
+                        || (self.new_header_value.trim().is_empty()
+                            && !self.saved_header_value) =>
                 {
                     self.error = Some("header auth needs both a header name and a value".into());
                     return None;
                 }
-                AuthMode::Bearer if self.new_token.trim().is_empty() => {
+                AuthMode::Bearer if self.new_token.trim().is_empty() && !self.saved_token => {
                     self.error = Some("bearer auth needs a token".into());
                     return None;
                 }
@@ -307,6 +319,10 @@ impl ConnectorsPage {
             Ok(record) => {
                 self.show_new = false;
                 self.new_name.clear();
+                self.new_header_value.clear();
+                self.new_token.clear();
+                self.saved_header_value = false;
+                self.saved_token = false;
                 self.selected = Some(i64_field(&record, "id"));
                 self.message = Some(format!("connector {name} created"));
                 self.reload(db);
@@ -337,6 +353,10 @@ impl ConnectorsPage {
             Ok(record) => {
                 self.edit_id = None;
                 self.show_new = false;
+                self.new_header_value.clear();
+                self.new_token.clear();
+                self.saved_header_value = false;
+                self.saved_token = false;
                 self.selected = Some(i64_field(&record, "id"));
                 self.message = Some(format!("connector {name} updated"));
                 self.reload(db);
@@ -368,17 +388,21 @@ impl ConnectorsPage {
             .to_string();
         self.new_refresh_seconds = i64_field(record, "refresh_seconds").to_string();
         self.new_allowed_ai = i64_field(record, "allowed_ai") != 0;
-        let (mode, header_name, header_value, token) = auth_prefill(record);
-        self.new_auth_mode = mode;
-        self.new_header_name = header_name;
-        self.new_header_value = header_value;
-        self.new_token = token;
+        let prefill = auth_prefill(record);
+        self.new_auth_mode = prefill.mode;
+        self.new_header_name = prefill.header_name;
+        self.new_header_value = String::new();
+        self.new_token = String::new();
+        self.saved_header_value = prefill.saved_header_value;
+        self.saved_token = prefill.saved_token;
     }
 
     fn close_form(&mut self) {
         self.show_new = false;
         self.edit_id = None;
         self.error = None;
+        self.saved_header_value = false;
+        self.saved_token = false;
     }
 
     pub fn delete(&mut self, db: &DbHandle, id: i64) -> spp_core::Result<()> {
@@ -437,6 +461,10 @@ impl ConnectorsPage {
                     .clicked()
                 {
                     self.show_new = !self.show_new;
+                    if self.show_new && self.edit_id.is_none() {
+                        self.saved_header_value = false;
+                        self.saved_token = false;
+                    }
                 }
                 design::page_counter(ui, &format!("{} connectors", self.connectors.len()));
             },
@@ -659,20 +687,32 @@ impl ConnectorsPage {
                         .labelled_by(hn_label.id);
                         ui.end_row();
                         let hv_label = design::field_label(ui, "Header value");
+                        let hint = if self.saved_header_value {
+                            "saved — enter a new value to replace it"
+                        } else {
+                            "the API key value"
+                        };
                         ui.add_sized(
                             [260.0, design::scale::CONTROL_H],
                             egui::TextEdit::singleline(&mut self.new_header_value)
-                                .hint_text("the API key value"),
+                                .password(true)
+                                .hint_text(hint),
                         )
                         .labelled_by(hv_label.id);
                         ui.end_row();
                     }
                     AuthMode::Bearer => {
                         let token_label = design::field_label(ui, "Bearer token");
+                        let hint = if self.saved_token {
+                            "saved — enter a new token to replace it"
+                        } else {
+                            "the bearer token"
+                        };
                         ui.add_sized(
                             [280.0, design::scale::CONTROL_H],
                             egui::TextEdit::singleline(&mut self.new_token)
-                                .hint_text("the bearer token"),
+                                .password(true)
+                                .hint_text(hint),
                         )
                         .labelled_by(token_label.id);
                         ui.end_row();
@@ -867,6 +907,7 @@ mod tests {
 
     #[test]
     fn audp12_http_credentials_ride_the_create_path() {
+        crate::testsupport::install_master_key();
         let db = fixture(Vec::new());
         let mut page = ConnectorsPage::new();
         page.set_data_dir(std::env::temp_dir());
@@ -885,10 +926,62 @@ mod tests {
             auth.get("headerName").and_then(|v| v.as_str()),
             Some("X-Api-Key")
         );
+        assert_eq!(auth.get("headerValue"), None, "the value is never returned");
+        assert_eq!(auth.get("hasHeaderValue"), Some(&serde_json::json!(true)));
+        assert_eq!(page.new_header_value, "", "the typed value leaves the form");
+        let sealed = db.with_read(|conn| {
+            spp_core::settings::get_secret(
+                conn,
+                &format!("connector_auth:{}:headerValue", i64_field(&record, "id")),
+            )
+        });
         assert_eq!(
-            auth.get("headerValue").and_then(|v| v.as_str()),
-            Some("sekrit")
+            sealed.expect("secret readable").as_deref(),
+            Some(b"sekrit".as_slice())
         );
+    }
+
+    #[test]
+    fn saving_an_edit_without_retyping_the_credential_keeps_it() {
+        crate::testsupport::install_master_key();
+        let db = fixture(Vec::new());
+        let mut page = ConnectorsPage::new();
+        page.set_data_dir(std::env::temp_dir());
+        page.new_name = "Ledger".into();
+        page.new_kind = Kind::Http;
+        page.new_url = "https://example.com/a".into();
+        page.new_auth_mode = AuthMode::Bearer;
+        page.new_token = "tok-1".into();
+        page.create(&db);
+        assert!(page.error.is_none(), "{:?}", page.error);
+        let id = i64_field(&page.connectors[0], "id");
+        let token_key = format!("connector_auth:{id}:token");
+
+        page.start_edit(&page.connectors[0].clone());
+        assert!(page.saved_token, "the form knows a token is stored");
+        assert_eq!(page.new_token, "", "the stored token is not shown");
+        page.new_url = "https://example.com/b".into();
+        page.save_edit(&db);
+        assert!(page.error.is_none(), "{:?}", page.error);
+
+        let sealed = db.with_read(|conn| spp_core::settings::get_secret(conn, &token_key));
+        assert_eq!(
+            sealed.expect("secret readable").as_deref(),
+            Some(b"tok-1".as_slice())
+        );
+        assert_eq!(page.connectors[0]["auth"]["hasToken"], true);
+
+        page.start_edit(&page.connectors[0].clone());
+        page.new_auth_mode = AuthMode::None;
+        page.save_edit(&db);
+        assert!(page.error.is_none(), "{:?}", page.error);
+        let sealed = db.with_read(|conn| spp_core::settings::get_secret(conn, &token_key));
+        assert_eq!(
+            sealed.expect("secret readable"),
+            None,
+            "switching it off removes it"
+        );
+        assert_eq!(page.connectors[0]["auth"]["hasToken"], false);
     }
 
     #[test]
@@ -915,6 +1008,7 @@ mod tests {
 
     #[test]
     fn audp12_edit_round_trips_name_source_and_credentials() {
+        crate::testsupport::install_master_key();
         let db = fixture(Vec::new());
         let mut page = ConnectorsPage::new();
         page.set_data_dir(std::env::temp_dir());
@@ -933,7 +1027,11 @@ mod tests {
         assert_eq!(page.new_kind, Kind::Http);
         assert_eq!(page.new_url, "https://example.com/a");
         assert_eq!(page.new_auth_mode, AuthMode::Bearer);
-        assert_eq!(page.new_token, "tok-1");
+        assert_eq!(
+            page.new_token, "",
+            "a stored token is never put back on screen"
+        );
+        assert!(page.saved_token);
 
         page.new_url = "https://example.com/b".into();
         page.new_auth_mode = AuthMode::Header;
@@ -958,6 +1056,8 @@ mod tests {
             auth.get("headerName").and_then(|v| v.as_str()),
             Some("X-Api-Key")
         );
+        assert_eq!(auth.get("hasHeaderValue"), Some(&serde_json::json!(true)));
+        assert_eq!(auth.get("hasToken"), Some(&serde_json::json!(false)));
     }
 
     #[test]

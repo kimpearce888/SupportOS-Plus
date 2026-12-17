@@ -105,13 +105,14 @@ impl OpenAiCompatibleClient {
     }
 
     pub(crate) async fn is_available(&self) -> bool {
-        let Ok(http) = self.http() else {
+        let Ok(req) = self.http().and_then(|http| {
+            self.authorized(
+                http.get(format!("{}/models", self.base_url))
+                    .timeout(self.request_timeout),
+            )
+        }) else {
             return false;
         };
-        let req = self.authorized(
-            http.get(format!("{}/models", self.base_url))
-                .timeout(self.request_timeout),
-        );
         match req.send().await {
             Ok(resp) => resp.status().is_success(),
             Err(_) => false,
@@ -123,7 +124,7 @@ impl OpenAiCompatibleClient {
             self.http()?
                 .get(format!("{}/models", self.base_url))
                 .timeout(self.request_timeout),
-        );
+        )?;
         let body: ModelsResponse = send_json(req, "list_models").await?;
         Ok(body.data.into_iter().map(infer_model_role).collect())
     }
@@ -135,7 +136,7 @@ impl OpenAiCompatibleClient {
                 .post(format!("{}/chat/completions", self.base_url))
                 .timeout(self.request_timeout)
                 .json(&request),
-        );
+        )?;
         let body: ChatCompletionResponse = send_json(req, "chat").await?;
         parse_chat_response(body)
     }
@@ -187,7 +188,7 @@ impl OpenAiCompatibleClient {
                 .post(format!("{}/chat/completions", self.base_url))
                 .timeout(self.request_timeout)
                 .json(&body),
-        );
+        )?;
         let body: ChatCompletionResponse = send_json(req, "chat").await?;
         let latency_ms = started.elapsed().as_millis() as u64;
         let content = body.choices.first().and_then(|c| c.message.content.clone());
@@ -265,17 +266,41 @@ impl OpenAiCompatibleClient {
                 .post(format!("{}/embeddings", self.base_url))
                 .timeout(self.request_timeout)
                 .json(&request),
-        );
+        )?;
         let body: EmbeddingResponse = send_json(req, "embed").await?;
         Ok(parse_embed_response(body))
     }
 
-    fn authorized(&self, req: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
-        if let Some(ref key) = self.api_key {
-            req.bearer_auth(key)
-        } else {
-            req
+    fn authorized(&self, req: reqwest::RequestBuilder) -> Result<reqwest::RequestBuilder> {
+        match &self.api_key {
+            Some(key) => {
+                key_transport_allowed(&self.base_url).map_err(Error::Config)?;
+                Ok(req.bearer_auth(key))
+            }
+            None => Ok(req),
         }
+    }
+}
+
+pub(crate) fn key_transport_allowed(base_url: &str) -> std::result::Result<(), String> {
+    let refused = |reason: &str| {
+        format!(
+            "LM Studio API key refused for {base_url}: {reason}. Use an https address or a \
+             loopback address such as http://127.0.0.1:1234, or remove the key."
+        )
+    };
+    let parsed =
+        url::Url::parse(base_url).map_err(|_| refused("the address is not a valid URL"))?;
+    let host = parsed
+        .host_str()
+        .filter(|host| !host.is_empty())
+        .ok_or_else(|| refused("the address has no host"))?;
+    let loopback = host == "localhost" || crate::security::is_loopback_literal(host);
+    match parsed.scheme() {
+        "https" => Ok(()),
+        "http" if loopback => Ok(()),
+        "http" => Err(refused("plain http would send the key in the clear")),
+        other => Err(refused(&format!("\"{other}\" is not an allowed protocol"))),
     }
 }
 
@@ -563,6 +588,95 @@ mod batch29_audit101_tests {
                 .to_string();
             assert!(message.contains("could not be built"), "{message}");
         });
+    }
+
+    #[test]
+    fn a_key_travels_only_over_https_or_a_loopback_address() {
+        for allowed in [
+            "https://api.example.com/v1",
+            "http://127.0.0.1:1234/v1",
+            "http://127.5.6.7:1234/v1",
+            "http://localhost:1234/v1",
+            "http://LOCALHOST:1234/v1",
+            "https://[::1]:1234/v1",
+        ] {
+            key_transport_allowed(allowed)
+                .unwrap_or_else(|e| panic!("{allowed} must accept a key: {e}"));
+        }
+        for refused in [
+            "http://192.168.1.50:1234/v1",
+            "http://api.example.com/v1",
+            "http://10.0.0.5:1234/v1",
+            "http://localhost.example.com:1234/v1",
+            "ftp://127.0.0.1:1234/v1",
+            "localhost:1234",
+            "not a url",
+        ] {
+            let err =
+                key_transport_allowed(refused).expect_err("a key must be refused for this address");
+            assert!(err.contains("API key refused"), "{refused}: {err}");
+            assert!(
+                err.contains(refused),
+                "the message must name the address: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_refused_key_fails_every_request_before_anything_is_sent() {
+        let client = OpenAiCompatibleClient::new_with_timeout("http://192.168.1.50:1234", 2_000)
+            .with_api_key("sk-lan-secret");
+        rt().block_on(async {
+            assert!(!client.is_available().await);
+            for message in [
+                client
+                    .list_models()
+                    .await
+                    .expect_err("list_models must refuse")
+                    .to_string(),
+                client
+                    .chat("m", &[])
+                    .await
+                    .expect_err("chat must refuse")
+                    .to_string(),
+                client
+                    .embed("m", "text")
+                    .await
+                    .expect_err("embed must refuse")
+                    .to_string(),
+                client
+                    .chat_with_opts(Some("m"), &[], ChatOpts::default())
+                    .await
+                    .expect_err("structured chat must refuse")
+                    .to_string(),
+            ] {
+                assert!(message.contains("API key refused"), "{message}");
+                assert!(
+                    !message.contains("sk-lan-secret"),
+                    "never echo the key: {message}"
+                );
+            }
+        });
+    }
+
+    #[test]
+    fn a_key_still_reaches_a_loopback_server_as_a_bearer_header() {
+        let server = crate::mockserver::MockServer::start(crate::mockserver::fixed(
+            crate::mockserver::MockResponse::json(200, r#"{"data":[{"id":"local-model"}]}"#),
+        ))
+        .expect("mock server");
+        let client = OpenAiCompatibleClient::new_with_timeout(server.url(), 2_000)
+            .with_api_key("sk-local-secret");
+        let models = rt()
+            .block_on(client.list_models())
+            .expect("the loopback request must succeed");
+        assert_eq!(models[0].id, "local-model");
+        let hits = server.hits();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(
+            hits[0].header("authorization"),
+            Some("Bearer sk-local-secret")
+        );
     }
 
     fn body_with(choice_content: Option<&str>) -> ChatCompletionResponse {

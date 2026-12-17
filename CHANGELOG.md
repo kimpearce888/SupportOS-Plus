@@ -6,6 +6,42 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Connector credentials are sealed.** The bearer token or header value of
+  an HTTP connector was stored as readable text in the connector row and
+  handed back to the page on every list. It is now encrypted with the
+  secrets master key under a name bound to the connector
+  (`connector_auth:<id>:token` or `connector_auth:<id>:headerValue`), the
+  connector record carries only the mode, the header name and two flags
+  (`hasToken`, `hasHeaderValue`), and the form shows *saved — enter a new
+  value to replace it* instead of the value. Credentials saved by earlier
+  versions are sealed at the next start, the old row is overwritten with
+  the database's secure-delete setting on and the write-ahead log is
+  flushed afterwards, so no copy of the plaintext stays in the database
+  files. Backups and data-folder copies made with an earlier version still
+  contain them in clear. Deleting a connector or switching
+  its authentication to none deletes the stored credential; a value copied
+  under another connector's name does not decrypt. Without the key file a
+  new credential is refused with instructions to restore `secrets.key`,
+  while editing the other fields of an existing connector keeps working.
+- **Files are replaced in one step on every platform.** Backups and exports
+  staged since 1.11.1 removed the existing file before moving the new one
+  into place on Windows, which left a moment with no file at all. The
+  staged file now replaces the existing one in a single step on Windows as
+  it already did on Linux and macOS.
+
+### Fixed
+
+- **AI keys never travel over an unencrypted connection.** An AI endpoint
+  key (OpenAI-compatible endpoints, the LM Studio key and embedding keys)
+  is sent only over `https` or to a loopback address such as
+  `http://127.0.0.1:1234` or `http://localhost:1234`. For any other
+  plain-http address the request is refused before anything is sent, with
+  the message *LM Studio API key refused for …: plain http would send the
+  key in the clear*, which the AI Center's endpoint test shows. Endpoints
+  without a key keep working over plain http as before.
+
 ## [1.11.1] — 2026-12-17
 
 ### Added

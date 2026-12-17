@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Map, Value, json};
 
 use crate::error::{Error, Result};
@@ -97,7 +97,62 @@ pub fn get(conn: &Connection, id: i64) -> Result<Option<Value>> {
             hydrate_row,
         )
         .ok();
-    Ok(row)
+    row.map(|connector| present(conn, connector)).transpose()
+}
+
+const SECRET_FIELDS: [&str; 2] = ["token", "headerValue"];
+
+fn secret_key(id: i64, field: &str) -> String {
+    format!("connector_auth:{id}:{field}")
+}
+
+fn credential_field(mode: &str) -> Option<&'static str> {
+    match mode {
+        "bearer" => Some("token"),
+        "header" => Some("headerValue"),
+        _ => None,
+    }
+}
+
+fn inline_secret(auth: &Map<String, Value>, field: &str) -> Option<String> {
+    auth.get(field)
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
+fn public_auth(auth: &Map<String, Value>) -> Map<String, Value> {
+    let mut shown = Map::new();
+    for key in ["mode", "headerName"] {
+        if let Some(value) = auth.get(key) {
+            shown.insert(key.to_string(), value.clone());
+        }
+    }
+    shown
+}
+
+fn present(conn: &Connection, mut connector: Value) -> Result<Value> {
+    let id = connector
+        .get("id")
+        .and_then(Value::as_i64)
+        .unwrap_or_default();
+    let Some(auth) = connector.get_mut("auth").and_then(Value::as_object_mut) else {
+        return Ok(connector);
+    };
+    let mut shown = public_auth(auth);
+    for field in SECRET_FIELDS {
+        let saved = inline_secret(auth, field).is_some()
+            || crate::settings::has_secret(conn, &secret_key(id, field))?;
+        let flag = if field == "token" {
+            "hasToken"
+        } else {
+            "hasHeaderValue"
+        };
+        shown.insert(flag.to_string(), Value::Bool(saved));
+    }
+    *auth = shown;
+    Ok(connector)
 }
 
 fn hydrate_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
@@ -139,8 +194,172 @@ pub fn list(conn: &Connection) -> Result<Vec<Value>> {
     let rows = stmt
         .query_map([], hydrate_row)?
         .filter_map(|r| r.ok())
-        .collect();
+        .map(|connector| present(conn, connector))
+        .collect::<Result<Vec<_>>>()?;
     Ok(rows)
+}
+
+fn inline_credential(auth: &Value, field: &str) -> Option<String> {
+    inline_secret(auth.as_object()?, field)
+}
+
+fn supplied_credential(auth: &Value) -> Option<String> {
+    let field = credential_field(auth.get("mode").and_then(Value::as_str).unwrap_or(""))?;
+    inline_credential(auth, field)
+}
+
+fn refuse_unsealed_credential(auth: &Value, name: &str) -> Result<()> {
+    if supplied_credential(auth).is_some() && !crate::settings::master_key_available() {
+        return Err(Error::Config(format!(
+            "Connector \"{name}\" was not saved: a credential is stored sealed and the secrets \
+             master key is unavailable. Restore secrets.key next to the database, restart \
+             SupportOS+ and enter the credential again."
+        )));
+    }
+    Ok(())
+}
+
+fn existing_auth(conn: &Connection, id: i64) -> Result<Option<Map<String, Value>>> {
+    let text: Option<String> = conn
+        .query_row(
+            "SELECT auth FROM connectors WHERE id = ?1",
+            params![id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(text.map(|t| parse_json_obj(Some(t))))
+}
+
+fn stored_auth(auth: &Value, existing: Option<&Map<String, Value>>) -> String {
+    let mut stored = auth.as_object().map(public_auth).unwrap_or_default();
+    if !crate::settings::master_key_available() {
+        for field in SECRET_FIELDS {
+            let inline = auth
+                .get(field)
+                .or_else(|| existing.and_then(|e| e.get(field)));
+            if let Some(value) = inline {
+                stored.insert(field.to_string(), value.clone());
+            }
+        }
+    }
+    serde_json::to_string(&stored).unwrap_or_else(|_| "{}".into())
+}
+
+fn store_credentials(
+    conn: &Connection,
+    id: i64,
+    auth: &Value,
+    existing: Option<&Map<String, Value>>,
+) -> Result<()> {
+    let active = credential_field(auth.get("mode").and_then(Value::as_str).unwrap_or(""));
+    for field in SECRET_FIELDS {
+        if active == Some(field) {
+            let value = inline_credential(auth, field)
+                .or_else(|| existing.and_then(|e| inline_secret(e, field)));
+            let Some(value) = value else {
+                continue;
+            };
+            if crate::settings::master_key_available() {
+                crate::settings::set_secret(conn, &secret_key(id, field), value.as_bytes())?;
+            }
+        } else {
+            crate::settings::delete_secret(conn, &secret_key(id, field))?;
+        }
+    }
+    Ok(())
+}
+
+fn attach_credentials(conn: &Connection, connector: &mut Value) -> Result<()> {
+    let Some(id) = connector.get("id").and_then(Value::as_i64) else {
+        return Ok(());
+    };
+    let Some(auth) = connector.get_mut("auth").and_then(Value::as_object_mut) else {
+        return Ok(());
+    };
+    let mode = auth.get("mode").and_then(Value::as_str).unwrap_or("");
+    let Some(field) = credential_field(mode) else {
+        return Ok(());
+    };
+    if inline_secret(auth, field).is_some() {
+        return Ok(());
+    }
+    let sealed = crate::settings::get_secret(conn, &secret_key(id, field))?;
+    let Some(sealed) = sealed else {
+        return Err(Error::Config(format!(
+            "connector {id} has no saved credential; open it and enter the credential again"
+        )));
+    };
+    auth.insert(
+        field.to_string(),
+        Value::String(String::from_utf8_lossy(&sealed).into_owned()),
+    );
+    Ok(())
+}
+
+fn seal_plaintext_row(conn: &Connection, id: i64, auth: &Map<String, Value>) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    for field in SECRET_FIELDS {
+        if let Some(value) = inline_secret(auth, field) {
+            crate::settings::set_secret(&tx, &secret_key(id, field), value.as_bytes())?;
+        }
+    }
+    let stored = Value::Object(public_auth(auth));
+    tx.execute(
+        "UPDATE connectors SET auth = ?1 WHERE id = ?2",
+        params![serde_json::to_string(&stored)?, id],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+fn flush_wal_after_sealing(conn: &Connection) {
+    match conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
+        row.get::<_, i64>(0)
+    }) {
+        Ok(0) => {}
+        Ok(_) => tracing::warn!(
+            "the write-ahead log is in use; the page from before the sealing stays in it until \
+                         the next flush"
+        ),
+        Err(e) => tracing::warn!(
+            error = %e,
+            "flushing the write-ahead log after sealing credentials failed"
+        ),
+    }
+}
+
+pub(crate) fn seal_plaintext_credentials(conn: &Connection) -> Result<usize> {
+    if !crate::settings::master_key_available() {
+        return Ok(0);
+    }
+    let rows: Vec<(i64, String)> = conn
+        .prepare("SELECT id, auth FROM connectors")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let plaintext: Vec<(i64, Map<String, Value>)> = rows
+        .into_iter()
+        .map(|(id, text)| (id, parse_json_obj(Some(text))))
+        .filter(|(_, auth)| {
+            SECRET_FIELDS
+                .iter()
+                .any(|field| inline_secret(auth, field).is_some())
+        })
+        .collect();
+    if plaintext.is_empty() {
+        return Ok(0);
+    }
+    let previous = conn.pragma_query_value(None, "secure_delete", |row| row.get::<_, i64>(0))?;
+    conn.pragma_update(None, "secure_delete", "ON")?;
+    let sealed = plaintext.iter().try_fold(0usize, |count, (id, auth)| {
+        seal_plaintext_row(conn, *id, auth).map(|()| count + 1)
+    });
+    crate::log_failure(
+        conn.pragma_update(None, "secure_delete", previous),
+        "restore the secure_delete setting",
+    );
+    sealed?;
+    flush_wal_after_sealing(conn);
+    Ok(plaintext.len())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -166,29 +385,38 @@ pub fn create(
             "Connector \"{name}\" already exists"
         )));
     }
-    conn.execute(
+    refuse_unsealed_credential(auth, name)?;
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
         "INSERT INTO connectors (name, kind, config_json, auth, refresh_method, refresh_seconds, allowed_ai, enabled)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1)",
         params![
             name,
             kind,
             serde_json::to_string(config).unwrap_or_else(|_| "{}".into()),
-            serde_json::to_string(auth).unwrap_or_else(|_| "{}".into()),
+            stored_auth(auth, None),
             refresh_method,
             refresh_seconds,
             i64::from(allowed_ai),
         ],
     )?;
-    let id = conn.last_insert_rowid();
+    let id = tx.last_insert_rowid();
+    store_credentials(&tx, id, auth, None)?;
+    tx.commit()?;
     get(conn, id)?.ok_or_else(|| Error::Config("connector vanished".into()))
 }
 
 pub fn delete(conn: &Connection, id: i64) -> Result<bool> {
-    conn.execute(
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
         "DELETE FROM connector_rows WHERE connector_id = ?1",
         params![id],
     )?;
-    let n = conn.execute("DELETE FROM connectors WHERE id = ?1", params![id])?;
+    let n = tx.execute("DELETE FROM connectors WHERE id = ?1", params![id])?;
+    for field in SECRET_FIELDS {
+        crate::settings::delete_secret(&tx, &secret_key(id, field))?;
+    }
+    tx.commit()?;
     Ok(n > 0)
 }
 
@@ -216,7 +444,13 @@ pub fn update(
             "Connector \"{name}\" already exists"
         )));
     }
-    let rows = conn.execute(
+    let existing = existing_auth(conn, id)?;
+    let Some(existing) = existing else {
+        return Err(Error::Config(format!("Connector {id} not found")));
+    };
+    refuse_unsealed_credential(auth, name)?;
+    let tx = conn.unchecked_transaction()?;
+    let rows = tx.execute(
         "UPDATE connectors
          SET name = ?1, kind = ?2, config_json = ?3, auth = ?4,
              refresh_method = ?5, refresh_seconds = ?6, allowed_ai = ?7,
@@ -226,7 +460,7 @@ pub fn update(
             name,
             kind,
             serde_json::to_string(config).unwrap_or_else(|_| "{}".into()),
-            serde_json::to_string(auth).unwrap_or_else(|_| "{}".into()),
+            stored_auth(auth, Some(&existing)),
             refresh_method,
             refresh_seconds,
             i64::from(allowed_ai),
@@ -236,6 +470,8 @@ pub fn update(
     if rows == 0 {
         return Err(Error::Config(format!("Connector {id} not found")));
     }
+    store_credentials(&tx, id, auth, Some(&existing))?;
+    tx.commit()?;
     get(conn, id)?.ok_or_else(|| Error::Config("connector vanished".into()))
 }
 
@@ -451,7 +687,13 @@ async fn refresh_inner(
     connector: &Value,
     data_dir: &Path,
 ) -> Result<RefreshResult> {
-    let rows = fetch_rows(connector, data_dir).await?;
+    let connector = {
+        let c = conn.write_guard();
+        let mut prepared = connector.clone();
+        attach_credentials(&c, &mut prepared)?;
+        prepared
+    };
+    let rows = fetch_rows(&connector, data_dir).await?;
     let fetched_at = sqlite_now();
     let schema = infer_schema(&rows);
     let connector_id = connector.get("id").and_then(|v| v.as_i64()).unwrap_or(0);
@@ -1080,8 +1322,470 @@ mod audp12_tests {
         DbHandle::new(conn)
     }
 
+    fn key_guard() -> std::sync::MutexGuard<'static, ()> {
+        crate::settings::SECRETS_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+    }
+
+    fn create_http(conn: &Connection, name: &str, auth: &Value) -> Value {
+        create(
+            conn,
+            name,
+            "http",
+            &json!({"kind": "http", "url": "https://example.com/rows"}),
+            auth,
+            "manual",
+            3600,
+            false,
+        )
+        .expect("connector")
+    }
+
+    fn stored_auth_text(conn: &Connection, id: i64) -> String {
+        conn.query_row(
+            "SELECT auth FROM connectors WHERE id = ?1",
+            params![id],
+            |r| r.get(0),
+        )
+        .expect("auth column")
+    }
+
+    fn saved(conn: &Connection, key: &str) -> Option<String> {
+        crate::settings::get_secret(conn, key)
+            .expect("secret readable")
+            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    fn sync_error(conn: &Connection, id: i64) -> String {
+        conn.query_row(
+            "SELECT last_sync_error FROM connectors WHERE id = ?1",
+            params![id],
+            |r| r.get(0),
+        )
+        .expect("sync error")
+    }
+
+    fn runtime() -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("runtime")
+    }
+
+    #[test]
+    fn sealed_credentials_are_never_returned_with_the_connector() {
+        let _g = key_guard();
+        crate::settings::set_master_key_for_tests([7u8; 32]);
+        let handle = db();
+        let (id, token_key) = handle.with_write(|conn| {
+            let record = create_http(
+                conn,
+                "Ledger",
+                &json!({"mode": "bearer", "token": "tok-secret"}),
+            );
+            let id = record["id"].as_i64().expect("id");
+            (id, secret_key(id, "token"))
+        });
+
+        handle.with_read(|conn| {
+            let stored = stored_auth_text(conn, id);
+            assert_eq!(stored, r#"{"mode":"bearer"}"#);
+            let blob: Vec<u8> = conn
+                .query_row(
+                    "SELECT value FROM secrets WHERE key = ?1",
+                    params![token_key],
+                    |r| r.get(0),
+                )
+                .expect("sealed row");
+            assert!(
+                !blob
+                    .windows(b"tok-secret".len())
+                    .any(|w| w == b"tok-secret"),
+                "the envelope must not hold the plaintext"
+            );
+            let shown = [
+                get(conn, id).expect("get").expect("row"),
+                list(conn).expect("list").remove(0),
+            ];
+            for connector in shown {
+                assert_eq!(connector["auth"]["mode"], "bearer");
+                assert_eq!(connector["auth"]["token"], Value::Null);
+                assert_eq!(connector["auth"]["hasToken"], true);
+                assert_eq!(connector["auth"]["hasHeaderValue"], false);
+            }
+            assert_eq!(saved(conn, &token_key).as_deref(), Some("tok-secret"));
+        });
+        crate::settings::clear_master_key_for_tests();
+    }
+
+    #[test]
+    fn an_update_without_a_credential_keeps_the_saved_one() {
+        let _g = key_guard();
+        crate::settings::set_master_key_for_tests([7u8; 32]);
+        let handle = db();
+        let config = json!({"kind": "http", "url": "https://example.com/rows"});
+        let id = handle.with_write(|conn| {
+            create_http(
+                conn,
+                "Ledger",
+                &json!({"mode": "bearer", "token": "tok-secret"}),
+            )["id"]
+                .as_i64()
+                .expect("id")
+        });
+        let token_key = secret_key(id, "token");
+        let header_key = secret_key(id, "headerValue");
+
+        let shown = handle
+            .with_write(|conn| {
+                update(
+                    conn,
+                    id,
+                    "Ledger v2",
+                    "http",
+                    &config,
+                    &json!({"mode": "bearer"}),
+                    "manual",
+                    60,
+                    true,
+                )
+            })
+            .expect("rename keeps the credential");
+        assert_eq!(shown["name"], "Ledger v2");
+        assert_eq!(shown["auth"]["hasToken"], true);
+        handle.with_read(|conn| {
+            assert_eq!(saved(conn, &token_key).as_deref(), Some("tok-secret"));
+        });
+
+        handle
+            .with_write(|conn| {
+                update(
+                    conn,
+                    id,
+                    "Ledger v2",
+                    "http",
+                    &config,
+                    &json!({"mode": "header", "headerName": "X-Api-Key", "headerValue": "k"}),
+                    "manual",
+                    60,
+                    true,
+                )
+            })
+            .expect("switch to header auth");
+        handle.with_read(|conn| {
+            assert_eq!(
+                saved(conn, &token_key),
+                None,
+                "the other mode's credential goes"
+            );
+            assert_eq!(saved(conn, &header_key).as_deref(), Some("k"));
+            let shown = get(conn, id).expect("get").expect("row");
+            assert_eq!(shown["auth"]["headerName"], "X-Api-Key");
+            assert_eq!(shown["auth"]["hasHeaderValue"], true);
+            assert_eq!(shown["auth"]["hasToken"], false);
+        });
+
+        handle
+            .with_write(|conn| {
+                update(
+                    conn,
+                    id,
+                    "Ledger v2",
+                    "http",
+                    &config,
+                    &json!({}),
+                    "manual",
+                    60,
+                    true,
+                )
+            })
+            .expect("switch to no auth");
+        handle.with_read(|conn| {
+            assert_eq!(saved(conn, &token_key), None);
+            assert_eq!(saved(conn, &header_key), None);
+        });
+        crate::settings::clear_master_key_for_tests();
+    }
+
+    #[test]
+    fn plaintext_credentials_are_sealed_at_the_next_start() {
+        let _g = key_guard();
+        crate::settings::clear_master_key_for_tests();
+        let handle = db();
+        let id = handle
+            .with_write(|conn| {
+                conn.execute(
+                    "INSERT INTO connectors (name, kind, config_json, auth, refresh_method,
+                                            refresh_seconds, allowed_ai, enabled)
+                     VALUES ('Legacy', 'http', '{\"kind\":\"http\",\"url\":\"https://example.com\"}',
+                             '{\"mode\":\"header\",\"headerName\":\"X-Api-Key\",
+                               \"headerValue\":\"legacy-key\"}', 'manual', 3600, 0, 1)",
+                    [],
+                )
+                .expect("legacy row");
+                conn.last_insert_rowid()
+            });
+
+        handle.with_read(|conn| {
+            assert_eq!(seal_plaintext_credentials(conn).expect("no key"), 0);
+            assert!(stored_auth_text(conn, id).contains("legacy-key"));
+            let shown = get(conn, id).expect("get").expect("row");
+            assert_eq!(shown["auth"]["hasHeaderValue"], true);
+        });
+
+        crate::settings::set_master_key_for_tests([7u8; 32]);
+        handle.with_read(|conn| {
+            assert_eq!(seal_plaintext_credentials(conn).expect("seal"), 1);
+            assert_eq!(seal_plaintext_credentials(conn).expect("seal again"), 0);
+            let stored = stored_auth_text(conn, id);
+            assert!(!stored.contains("legacy-key"), "{stored}");
+            assert_eq!(stored, r#"{"headerName":"X-Api-Key","mode":"header"}"#);
+            let shown = get(conn, id).expect("get").expect("row");
+            assert_eq!(shown["auth"]["headerName"], "X-Api-Key");
+            assert_eq!(shown["auth"]["hasHeaderValue"], true);
+            assert_eq!(
+                saved(conn, &secret_key(id, "headerValue")).as_deref(),
+                Some("legacy-key")
+            );
+        });
+        crate::settings::clear_master_key_for_tests();
+    }
+
+    #[test]
+    fn sealing_leaves_no_plaintext_copy_in_the_database_files() {
+        let _g = key_guard();
+        crate::settings::set_master_key_for_tests([7u8; 32]);
+        let dir = crate::testkit::TempDir::new("spp-seal-scrub");
+        let mut conn = Connection::open(dir.join("app.db")).expect("database file");
+        conn.pragma_update(None, "journal_mode", "WAL")
+            .expect("write-ahead logging");
+        crate::bootstrap::apply_all(&mut conn).expect("bootstrap");
+        let token = b"legacy-token-6d1e4b9c";
+        conn.execute(
+            "INSERT INTO connectors (name, kind, config_json, auth, refresh_method,
+                                    refresh_seconds, allowed_ai, enabled)
+             VALUES ('Legacy', 'http', '{\"kind\":\"http\",\"url\":\"https://example.com\"}',
+                     '{\"mode\":\"bearer\",\"token\":\"legacy-token-6d1e4b9c\"}',
+                     'manual', 3600, 0, 1)",
+            [],
+        )
+        .expect("legacy row");
+        conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
+            .expect("move the legacy row into the database file");
+        let files_with_token = || -> Vec<String> {
+            std::fs::read_dir(dir.path())
+                .expect("data folder")
+                .flatten()
+                .filter(|entry| {
+                    entry.metadata().is_ok_and(|meta| meta.is_file())
+                        && std::fs::read(entry.path()).is_ok_and(|bytes| {
+                            bytes.windows(token.len()).any(|window| window == token)
+                        })
+                })
+                .map(|entry| entry.file_name().to_string_lossy().into_owned())
+                .collect()
+        };
+        assert!(
+            !files_with_token().is_empty(),
+            "the row written by the earlier version must be in the files before sealing"
+        );
+
+        assert_eq!(seal_plaintext_credentials(&conn).expect("seal"), 1);
+        assert!(
+            files_with_token().is_empty(),
+            "a copy of the credential stayed behind in {:?}",
+            files_with_token()
+        );
+        let restored: i64 = conn
+            .pragma_query_value(None, "secure_delete", |row| row.get(0))
+            .expect("secure_delete setting");
+        assert_eq!(restored, 0);
+        assert_eq!(
+            get(&conn, 1).expect("get").expect("row")["auth"]["hasToken"],
+            true
+        );
+        drop(conn);
+        assert!(files_with_token().is_empty());
+        crate::settings::clear_master_key_for_tests();
+    }
+
+    #[test]
+    fn without_a_master_key_a_new_credential_is_refused_and_nothing_is_stored() {
+        let _g = key_guard();
+        crate::settings::clear_master_key_for_tests();
+        let handle = db();
+        let config = json!({"kind": "http", "url": "https://example.com/rows"});
+
+        let refused = handle
+            .with_write(|conn| {
+                create(
+                    conn,
+                    "Ledger",
+                    "http",
+                    &config,
+                    &json!({"mode": "bearer", "token": "tok-secret"}),
+                    "manual",
+                    3600,
+                    false,
+                )
+            })
+            .expect_err("refused without the key");
+        let message = refused.to_string();
+        assert!(
+            message.contains("secrets master key is unavailable"),
+            "{message}"
+        );
+        handle.with_read(|conn| {
+            let rows: i64 = conn
+                .query_row("SELECT COUNT(*) FROM connectors", [], |r| r.get(0))
+                .expect("count");
+            let secrets: i64 = conn
+                .query_row("SELECT COUNT(*) FROM secrets", [], |r| r.get(0))
+                .expect("count");
+            assert_eq!((rows, secrets), (0, 0));
+        });
+
+        let id = handle
+            .with_write(|conn| {
+                conn.execute(
+                    "INSERT INTO connectors (name, kind, config_json, auth, refresh_method,
+                                            refresh_seconds, allowed_ai, enabled)
+                     VALUES ('Legacy', 'http', '{\"kind\":\"http\",\"url\":\"https://example.com\"}',
+                             '{\"mode\":\"header\",\"headerName\":\"X-Api-Key\",
+                               \"headerValue\":\"legacy-key\"}', 'manual', 3600, 0, 1)",
+                    [],
+                )
+                .expect("legacy row");
+                conn.last_insert_rowid()
+            });
+        handle
+            .with_write(|conn| {
+                update(
+                    conn,
+                    id,
+                    "Legacy v2",
+                    "http",
+                    &config,
+                    &json!({"mode": "header", "headerName": "X-Api-Key"}),
+                    "manual",
+                    3600,
+                    false,
+                )
+            })
+            .expect("editing other fields still works");
+        handle.with_read(|conn| {
+            assert!(stored_auth_text(conn, id).contains("legacy-key"));
+            let shown = get(conn, id).expect("get").expect("row");
+            assert_eq!(shown["name"], "Legacy v2");
+            assert_eq!(shown["auth"]["hasHeaderValue"], true);
+        });
+    }
+
+    #[test]
+    fn a_sealed_credential_cannot_be_moved_to_another_connector() {
+        let _g = key_guard();
+        crate::settings::set_master_key_for_tests([7u8; 32]);
+        let handle = db();
+        let (first, second) = handle.with_write(|conn| {
+            let first = create_http(conn, "One", &json!({"mode": "bearer", "token": "tok-one"}));
+            let second = create_http(conn, "Two", &json!({"mode": "bearer", "token": "tok-two"}));
+            (
+                first["id"].as_i64().expect("id"),
+                second["id"].as_i64().expect("id"),
+            )
+        });
+        handle.with_read(|conn| {
+            let mut connector = get(conn, second).expect("get").expect("row");
+            attach_credentials(conn, &mut connector).expect("attach");
+            assert_eq!(connector["auth"]["token"], "tok-two");
+        });
+
+        handle.with_write(|conn| {
+            conn.execute(
+                "UPDATE secrets SET value = (SELECT value FROM secrets WHERE key = ?1)
+                     WHERE key = ?2",
+                params![secret_key(first, "token"), secret_key(second, "token")],
+            )
+            .expect("copy the envelope")
+        });
+
+        let dir = crate::testkit::TempDir::new("spp-sealed-refresh");
+        let result = runtime().block_on(refresh(&handle, None, second, &dir));
+        let result = result.expect("refresh call");
+        assert!(!result.ok);
+        let error = result.error.expect("error");
+        assert!(error.contains("could not be decrypted"), "{error}");
+        assert!(
+            handle
+                .with_read(|conn| sync_error(conn, second))
+                .contains("could not be decrypted")
+        );
+        crate::settings::clear_master_key_for_tests();
+    }
+
+    #[test]
+    fn a_refresh_without_a_saved_credential_reports_it() {
+        let _g = key_guard();
+        crate::settings::set_master_key_for_tests([7u8; 32]);
+        let handle = db();
+        let id = handle.with_write(|conn| {
+            create_http(
+                conn,
+                "Ledger",
+                &json!({"mode": "bearer", "token": "tok-secret"}),
+            )
+        })["id"]
+            .as_i64()
+            .expect("id");
+        handle.with_write(|conn| {
+            conn.execute("DELETE FROM secrets", [])
+                .expect("the stored secrets are discarded");
+        });
+
+        let dir = crate::testkit::TempDir::new("spp-missing-credential");
+        let result = runtime().block_on(refresh(&handle, None, id, &dir));
+        let result = result.expect("refresh call");
+        assert!(!result.ok);
+        let error = result.error.expect("error");
+        assert!(error.contains("no saved credential"), "{error}");
+        assert!(error.contains(&format!("connector {id}")), "{error}");
+        crate::settings::clear_master_key_for_tests();
+    }
+
+    #[test]
+    fn deleting_a_connector_deletes_its_sealed_credentials() {
+        let _g = key_guard();
+        crate::settings::set_master_key_for_tests([7u8; 32]);
+        let handle = db();
+        let id = handle.with_write(|conn| {
+            create_http(
+                conn,
+                "Ledger",
+                &json!({"mode": "bearer", "token": "tok-secret"}),
+            )
+        })["id"]
+            .as_i64()
+            .expect("id");
+
+        let deleted = handle.with_write(|conn| delete(conn, id)).expect("delete");
+        assert!(deleted);
+
+        handle.with_read(|conn| {
+            assert_eq!(saved(conn, &secret_key(id, "token")), None);
+            assert_eq!(saved(conn, &secret_key(id, "headerValue")), None);
+            let left: i64 = conn
+                .query_row("SELECT COUNT(*) FROM secrets", [], |r| r.get(0))
+                .expect("count");
+            assert_eq!(left, 0);
+        });
+        crate::settings::clear_master_key_for_tests();
+    }
+
     #[test]
     fn audp12_update_edits_fields_and_guards_duplicate_names() {
+        let _g = key_guard();
+        crate::settings::set_master_key_for_tests([7u8; 32]);
         let handle = db();
         handle
             .with_write(|conn| {
@@ -1170,6 +1874,7 @@ mod audp12_tests {
             })
             .expect_err("missing id rejected");
         assert!(err.to_string().contains("not found"), "got: {err}");
+        crate::settings::clear_master_key_for_tests();
     }
 
     #[test]

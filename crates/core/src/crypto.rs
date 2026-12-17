@@ -108,10 +108,6 @@ pub(crate) fn publish(staging: &std::path::Path, path: &std::path::Path) -> Resu
     std::fs::File::open(staging)
         .and_then(|f| f.sync_all())
         .map_err(Error::Io)?;
-    #[cfg(not(unix))]
-    if path.exists() {
-        std::fs::remove_file(path).map_err(Error::Io)?;
-    }
     std::fs::rename(staging, path).map_err(Error::Io)?;
     if let Some(parent) = path.parent() {
         crate::log_failure(
@@ -214,5 +210,38 @@ mod tests {
     fn short_nonce_is_rejected() {
         let key: [u8; KEY_LEN] = [1u8; KEY_LEN];
         assert!(decrypt(&key, &[0u8; 8], b"x").is_err());
+    }
+
+    #[test]
+    fn publish_replaces_an_existing_file_with_the_staged_content() {
+        use std::io::Write as _;
+        let dir = crate::testkit::TempDir::new("spp-crypto-publish");
+        let target = dir.path().join("published.bin");
+        write_private(&target, b"first version").expect("first write");
+        let staging = stage_private(&target).expect("staging path");
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .open(&staging)
+            .expect("open staging file");
+        file.write_all(b"second version").expect("write");
+        file.sync_all().expect("sync");
+        drop(file);
+
+        publish(&staging, &target).expect("publish");
+
+        assert_eq!(std::fs::read(&target).expect("read"), b"second version");
+        assert!(!staging.exists(), "the staged file moved into place");
+    }
+
+    #[test]
+    fn a_failed_publish_leaves_the_existing_file_untouched() {
+        let dir = crate::testkit::TempDir::new("spp-crypto-publish-fail");
+        let target = dir.path().join("published.bin");
+        write_private(&target, b"first version").expect("first write");
+        let missing = dir.path().join(".published.bin.missing.tmp");
+
+        assert!(publish(&missing, &target).is_err());
+
+        assert_eq!(std::fs::read(&target).expect("read"), b"first version");
     }
 }

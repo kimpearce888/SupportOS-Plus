@@ -444,7 +444,8 @@ pub(crate) async fn embed_texts(
 ) -> Result<Vec<Vec<f32>>> {
     let mut builder =
         reqwest::Client::builder().timeout(std::time::Duration::from_millis(timeout_ms.max(1)));
-    if let Some(key) = api_key {
+    if let Some(key) = api_key.filter(|key| !key.is_empty()) {
+        crate::ai_lm_studio::key_transport_allowed(base_url).map_err(Error::Config)?;
         let mut headers = reqwest::header::HeaderMap::new();
         if let Ok(v) = reqwest::header::HeaderValue::from_str(&format!("Bearer {key}")) {
             headers.insert(reqwest::header::AUTHORIZATION, v);
@@ -1679,5 +1680,62 @@ mod audp18_tests {
             .expect("count");
         assert_eq!(indexed, 130);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod embedding_key_transport_tests {
+    use super::*;
+    use crate::mockserver::{MockRequest, MockResponse, MockServer};
+
+    fn runtime() -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime")
+    }
+
+    #[test]
+    fn an_embedding_key_is_refused_for_a_plain_http_lan_address() {
+        let err = runtime()
+            .block_on(embed_texts(
+                "http://192.168.1.50:1234",
+                "embed-model",
+                &["a ticket".to_string()],
+                2_000,
+                Some("sk-lan-secret"),
+            ))
+            .expect_err("the key must be refused before anything is sent");
+        let message = err.to_string();
+        assert!(message.contains("API key refused"), "{message}");
+        assert!(
+            !message.contains("sk-lan-secret"),
+            "never echo the key: {message}"
+        );
+    }
+
+    #[test]
+    fn an_embedding_key_reaches_a_loopback_server_as_a_bearer_header() {
+        let server = MockServer::start(std::sync::Arc::new(|req: &MockRequest| {
+            assert_eq!(req.path, "/v1/embeddings");
+            MockResponse::json(200, r#"{"data":[{"embedding":[0.25,0.5]}]}"#)
+        }))
+        .expect("mock server");
+        let vectors = runtime()
+            .block_on(embed_texts(
+                &server.url(),
+                "embed-model",
+                &["a ticket".to_string()],
+                2_000,
+                Some("sk-local-secret"),
+            ))
+            .expect("the loopback request must succeed");
+        assert_eq!(vectors, vec![vec![0.25, 0.5]]);
+        let hits = server.hits();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(
+            hits[0].header("authorization"),
+            Some("Bearer sk-local-secret")
+        );
     }
 }
