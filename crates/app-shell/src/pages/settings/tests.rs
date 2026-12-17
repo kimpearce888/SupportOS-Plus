@@ -202,6 +202,32 @@ fn install_master_key() {
 }
 
 #[test]
+fn the_missing_key_notice_follows_the_stored_secrets() {
+    let tmp = crate::testsupport::TempDir::new("spp-key-notice");
+    let db_path = tmp.join("live.db");
+    let mut conn = rusqlite::Connection::open(&db_path).expect("file db");
+    spp_core::bootstrap::apply_all(&mut conn).expect("migrations");
+    install_master_key();
+    spp_core::helpscout_real::HsCredentials::store_in_envelope(&conn, "cid", "secret", "wh", "")
+        .expect("store a secret");
+    let _ = std::fs::remove_file(tmp.join("secrets.key"));
+    let db = DbHandle::new(conn);
+
+    let mut page = SettingsPage::new();
+    page.reload(&db);
+    assert!(page.secrets_key_missing, "the notice is shown");
+
+    db.with_write(|conn| {
+        spp_core::helpscout_real::HsCredentials::clear_envelope(conn).expect("clear");
+    });
+    page.reload(&db);
+    assert!(
+        !page.secrets_key_missing,
+        "no notice once no stored secret depends on the missing file"
+    );
+}
+
+#[test]
 fn helpscout_credentials_save_and_clear() {
     install_master_key();
     let db = fixture(Vec::new());
@@ -615,6 +641,7 @@ fn restore_backup_lands_a_verified_file_and_refuses_junk() {
     assert!(result.ok, "backup for the test: {}", result.message);
     let backup_path = result.path.expect("backup path");
     page.restore_backup(&db, &backup_path);
+    page.wait_for_data_task();
     assert!(
         page.message
             .as_deref()
@@ -628,6 +655,7 @@ fn restore_backup_lands_a_verified_file_and_refuses_junk() {
     let junk = tmp.join("junk.db");
     std::fs::write(&junk, b"definitely not a database").expect("junk");
     page.restore_backup(&db, junk.to_str().expect("path"));
+    page.wait_for_data_task();
     assert!(
         page.error
             .as_deref()

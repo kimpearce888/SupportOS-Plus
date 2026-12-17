@@ -347,6 +347,7 @@ pub struct KnowledgePage {
     doc_edit: Option<DocEditPanel>,
     status_message: Option<String>,
     error: Option<String>,
+    reindex_task: crate::bg_task::BgTask<Result<String, String>>,
     data_dir: Option<PathBuf>,
     import: ImportPanel,
     drafts: Vec<spp_core::knowledge_store::ArticleDraftRow>,
@@ -392,6 +393,7 @@ impl KnowledgePage {
             query_gaps: Vec::new(),
             stale_docs_tracked: 0,
             import_force_open: false,
+            reindex_task: crate::bg_task::BgTask::new(),
         }
     }
 
@@ -533,17 +535,41 @@ impl KnowledgePage {
     }
 
     pub(crate) fn reindex_document_action(&mut self, db: &DbHandle, id: i64) {
-        match db.with_write(|conn| spp_core::knowledge_store::reindex_document(conn, id)) {
-            Ok(0) => {
-                self.status_message = Some(format!("Document {id} has no chunks to re-index yet."));
-            }
-            Ok(n) => {
-                self.status_message = Some(format!("{n} chunks re-queued for embedding."));
-            }
-            Err(e) => self.error = Some(format!("Could not re-index document {id}: {e}")),
+        let handle = db.clone();
+        if self.reindex_task.is_running() {
+            return;
+        }
+        if !self.reindex_task.start("Re-index", move || {
+            handle.with_write(|conn| {
+                spp_core::knowledge_store::reindex_document(conn, id)
+                    .map(|n| {
+                        if n == 0 {
+                            format!("Document {id} has no chunks to re-index yet.")
+                        } else {
+                            format!("{n} chunks re-queued for embedding.")
+                        }
+                    })
+                    .map_err(|e| format!("Could not re-index document {id}: {e}"))
+            })
+        }) {
+            self.error = Some(format!("Could not start re-indexing document {id}."));
+        }
+    }
+
+    fn apply_reindex_outcome(&mut self, db: &DbHandle, outcome: Result<String, String>) {
+        match outcome {
+            Ok(message) => self.status_message = Some(message),
+            Err(message) => self.error = Some(message),
         }
         self.refresh_doc_reader(db);
         self.reload_all(db);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn wait_for_reindex(&mut self, db: &DbHandle) {
+        if let Some(outcome) = self.reindex_task.wait() {
+            self.apply_reindex_outcome(db, outcome);
+        }
     }
 
     fn refresh_doc_reader(&mut self, db: &DbHandle) {
@@ -807,6 +833,9 @@ impl KnowledgePage {
         db: &DbHandle,
         engine: Option<&std::sync::Arc<SyncEngine>>,
     ) -> Option<NavRequest> {
+        if let Some(outcome) = self.reindex_task.take_finished() {
+            self.apply_reindex_outcome(db, outcome);
+        }
         design::page_header(
             ui,
             "Knowledge",

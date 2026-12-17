@@ -36,21 +36,114 @@ pub(crate) fn write_key_file(path: &std::path::Path, key: &[u8; KEY_LEN]) -> Res
     Ok(())
 }
 
-pub(crate) fn restrict_permissions(path: &std::path::Path) {
+pub(crate) fn encrypt_bound(
+    key: &[u8; KEY_LEN],
+    plaintext: &[u8],
+    binding: &[u8],
+) -> Result<([u8; NONCE_LEN], Vec<u8>)> {
+    let mut nonce = [0u8; NONCE_LEN];
+    rand::fill(&mut nonce[..]);
+    let ciphertext = cipher(key)
+        .encrypt(
+            &Nonce::from(nonce),
+            aes_gcm::aead::Payload {
+                msg: plaintext,
+                aad: binding,
+            },
+        )
+        .map_err(|_| Error::Config("AES-256-GCM encryption failed".into()))?;
+    Ok((nonce, ciphertext))
+}
+
+pub(crate) fn decrypt_bound(
+    key: &[u8; KEY_LEN],
+    nonce: &[u8],
+    ciphertext: &[u8],
+    binding: &[u8],
+) -> Result<Vec<u8>> {
+    let nonce: [u8; NONCE_LEN] = nonce
+        .try_into()
+        .map_err(|_| Error::Config("nonce must be 12 bytes".into()))?;
+    cipher(key)
+        .decrypt(
+            &Nonce::from(nonce),
+            aes_gcm::aead::Payload {
+                msg: ciphertext,
+                aad: binding,
+            },
+        )
+        .map_err(|_| Error::Config("AES-256-GCM decryption failed".into()))
+}
+
+pub(crate) fn ensure_private_dir(dir: &std::path::Path) -> Result<()> {
+    std::fs::create_dir_all(dir).map_err(Error::Io)?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;
-        crate::log_failure(
-            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)),
-            "set the file permissions",
-        );
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(Error::Io)?;
     }
-    #[cfg(not(unix))]
-    {
-        let _ = path;
-    }
+    Ok(())
 }
 
+pub(crate) fn stage_private(path: &std::path::Path) -> Result<std::path::PathBuf> {
+    let staging = staging_path(path);
+    drop(create_private(&staging)?);
+    Ok(staging)
+}
+
+pub(crate) fn write_private(path: &std::path::Path, bytes: &[u8]) -> Result<()> {
+    use std::io::Write as _;
+    let staging = staging_path(path);
+    let mut file = create_private(&staging)?;
+    let written = file.write_all(bytes).and_then(|()| file.sync_all());
+    drop(file);
+    if let Err(e) = written {
+        crate::log_failure(std::fs::remove_file(&staging), "remove the file");
+        return Err(Error::Io(e));
+    }
+    publish(&staging, path)
+}
+
+pub(crate) fn publish(staging: &std::path::Path, path: &std::path::Path) -> Result<()> {
+    std::fs::File::open(staging)
+        .and_then(|f| f.sync_all())
+        .map_err(Error::Io)?;
+    #[cfg(not(unix))]
+    if path.exists() {
+        std::fs::remove_file(path).map_err(Error::Io)?;
+    }
+    std::fs::rename(staging, path).map_err(Error::Io)?;
+    if let Some(parent) = path.parent() {
+        crate::log_failure(
+            std::fs::File::open(parent).and_then(|d| d.sync_all()),
+            "flush the directory to disk",
+        );
+    }
+    Ok(())
+}
+
+fn staging_path(path: &std::path::Path) -> std::path::PathBuf {
+    let mut suffix = [0u8; 8];
+    rand::fill(&mut suffix);
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "staged".to_string());
+    path.with_file_name(format!(".{name}.{}.tmp", hex(&suffix)))
+}
+
+fn create_private(path: &std::path::Path) -> Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        options.mode(0o600);
+    }
+    options.open(path).map_err(Error::Io)
+}
+
+#[cfg(test)]
 pub(crate) fn encrypt(key: &[u8; KEY_LEN], plaintext: &[u8]) -> Result<([u8; NONCE_LEN], Vec<u8>)> {
     let mut nonce = [0u8; NONCE_LEN];
     rand::fill(&mut nonce[..]);

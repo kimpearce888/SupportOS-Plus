@@ -332,6 +332,7 @@ pub(crate) async fn check_url_resolved(raw_url: &str) -> SsrfCheckResult {
     }
 }
 
+#[cfg(test)]
 pub(crate) async fn validate_ssrf_full_async(raw_url: &str) -> crate::error::Result<()> {
     let result = check_url_resolved(raw_url).await;
     if result.ok {

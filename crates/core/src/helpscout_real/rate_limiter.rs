@@ -100,6 +100,11 @@ impl HsRateLimiter {
         let now_ms = jiff::Timestamp::now().as_millisecond();
         {
             let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            let before = (
+                state.limit_per_minute,
+                state.remaining,
+                state.retry_after_sec,
+            );
             if let Some(l) = limit {
                 state.limit_per_minute = l;
             }
@@ -111,8 +116,15 @@ impl HsRateLimiter {
             } else {
                 None
             };
-            state.updated_at = crate::timefmt::rfc3339(jiff::Timestamp::now());
-            self.persist(&state);
+            let after = (
+                state.limit_per_minute,
+                state.remaining,
+                state.retry_after_sec,
+            );
+            if after != before {
+                state.updated_at = crate::timefmt::rfc3339(jiff::Timestamp::now());
+                self.persist(&state);
+            }
         }
         let mut sends = self
             .send_timestamps
@@ -189,5 +201,43 @@ impl QueueRateLimiter for HsRateLimiter {
             }
         }
         0
+    }
+}
+
+#[cfg(test)]
+mod changed_state_only_tests {
+    use super::*;
+
+    fn stored_remaining(db_path: &std::path::Path) -> i64 {
+        let conn = rusqlite::Connection::open(db_path).expect("open");
+        conn.query_row(
+            "SELECT remaining FROM hs_rate_limit WHERE id = 1",
+            [],
+            |r| r.get(0),
+        )
+        .expect("stored state")
+    }
+
+    #[test]
+    fn the_state_is_written_only_when_a_rate_limit_value_changes() {
+        let dir = crate::testkit::TempDir::new("spp-rate-limit");
+        let db_path = dir.path().join("rate.db");
+        let mut conn = rusqlite::Connection::open(&db_path).expect("open");
+        crate::bootstrap::apply_all(&mut conn).expect("migrations");
+        let limiter = HsRateLimiter::new(Some(crate::db::DbHandle::new(conn)));
+
+        limiter.record_response(Some(150), Some(10), None, false);
+        let conn = rusqlite::Connection::open(&db_path).expect("reopen");
+        conn.execute("UPDATE hs_rate_limit SET remaining = 999 WHERE id = 1", [])
+            .expect("mark the stored row");
+        limiter.record_response(Some(150), Some(10), None, false);
+        assert_eq!(
+            stored_remaining(&db_path),
+            999,
+            "an unchanged state is not written again"
+        );
+
+        limiter.record_response(Some(150), Some(9), None, false);
+        assert_eq!(stored_remaining(&db_path), 9, "a changed state is written");
     }
 }

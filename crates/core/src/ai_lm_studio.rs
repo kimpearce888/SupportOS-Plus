@@ -64,7 +64,7 @@ impl LocalAiProvider for LmStudioProvider {
 #[derive(Debug, Clone)]
 pub struct OpenAiCompatibleClient {
     base_url: String,
-    http: reqwest::Client,
+    http: std::result::Result<reqwest::Client, String>,
     api_key: Option<String>,
     request_timeout: Duration,
 }
@@ -77,11 +77,15 @@ impl OpenAiCompatibleClient {
 
     #[must_use]
     pub fn new_with_timeout(base_url: impl Into<String>, timeout_ms: u64) -> Self {
+        let timeout = Duration::from_millis(timeout_ms.max(1));
         Self {
             base_url: normalize_v1_base_url(&base_url.into()),
-            http: build_http_client(timeout_ms),
+            http: reqwest::Client::builder()
+                .timeout(timeout)
+                .build()
+                .map_err(|e| format!("LM Studio HTTP client could not be built: {e}")),
             api_key: None,
-            request_timeout: Duration::from_millis(timeout_ms.max(1)),
+            request_timeout: timeout,
         }
     }
 
@@ -96,10 +100,16 @@ impl OpenAiCompatibleClient {
         &self.base_url
     }
 
+    fn http(&self) -> Result<&reqwest::Client> {
+        self.http.as_ref().map_err(|e| Error::Config(e.clone()))
+    }
+
     pub(crate) async fn is_available(&self) -> bool {
+        let Ok(http) = self.http() else {
+            return false;
+        };
         let req = self.authorized(
-            self.http
-                .get(format!("{}/models", self.base_url))
+            http.get(format!("{}/models", self.base_url))
                 .timeout(self.request_timeout),
         );
         match req.send().await {
@@ -110,7 +120,7 @@ impl OpenAiCompatibleClient {
 
     pub async fn list_models(&self) -> Result<Vec<ModelInfo>> {
         let req = self.authorized(
-            self.http
+            self.http()?
                 .get(format!("{}/models", self.base_url))
                 .timeout(self.request_timeout),
         );
@@ -121,7 +131,7 @@ impl OpenAiCompatibleClient {
     pub async fn chat(&self, model: &str, messages: &[ChatMessage]) -> Result<ChatResponse> {
         let request = build_chat_request_body(model, messages);
         let req = self.authorized(
-            self.http
+            self.http()?
                 .post(format!("{}/chat/completions", self.base_url))
                 .timeout(self.request_timeout)
                 .json(&request),
@@ -173,7 +183,7 @@ impl OpenAiCompatibleClient {
     async fn post_chat_body(&self, body: serde_json::Value) -> Result<ChatOptsResult> {
         let started = std::time::Instant::now();
         let req = self.authorized(
-            self.http
+            self.http()?
                 .post(format!("{}/chat/completions", self.base_url))
                 .timeout(self.request_timeout)
                 .json(&body),
@@ -251,7 +261,7 @@ impl OpenAiCompatibleClient {
     pub async fn embed(&self, model: &str, text: &str) -> Result<EmbedResponse> {
         let request = build_embed_request_body(model, text);
         let req = self.authorized(
-            self.http
+            self.http()?
                 .post(format!("{}/embeddings", self.base_url))
                 .timeout(self.request_timeout)
                 .json(&request),
@@ -290,24 +300,6 @@ where
     }
     serde_json::from_str(&text)
         .map_err(|e| Error::Config(format!("LM Studio {op} parse failed: {e}")))
-}
-
-fn build_http_client(timeout_ms: u64) -> reqwest::Client {
-    let timeout = Duration::from_millis(timeout_ms.max(1));
-    match reqwest::Client::builder().timeout(timeout).build() {
-        Ok(client) => client,
-        Err(first) => {
-            tracing::error!(
-                error = %first,
-                "HTTP client builder failed (timeout {} ms); retrying with the same budget",
-                timeout_ms
-            );
-            reqwest::Client::builder()
-                .timeout(timeout)
-                .build()
-                .unwrap_or_default()
-        }
-    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -546,6 +538,32 @@ pub(crate) fn parse_embed_response(resp: EmbeddingResponse) -> EmbedResponse {
 #[cfg(test)]
 mod batch29_audit101_tests {
     use super::*;
+
+    fn rt() -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime")
+    }
+
+    #[test]
+    fn a_client_that_could_not_be_built_reports_it_on_every_request() {
+        let client = OpenAiCompatibleClient {
+            base_url: "http://127.0.0.1:1/v1".into(),
+            http: Err("LM Studio HTTP client could not be built: test".into()),
+            api_key: None,
+            request_timeout: Duration::from_secs(1),
+        };
+        rt().block_on(async {
+            assert!(!client.is_available().await);
+            let message = client
+                .list_models()
+                .await
+                .expect_err("the request must fail")
+                .to_string();
+            assert!(message.contains("could not be built"), "{message}");
+        });
+    }
 
     fn body_with(choice_content: Option<&str>) -> ChatCompletionResponse {
         ChatCompletionResponse {

@@ -220,6 +220,18 @@ impl SettingsPage {
                  variables override these values.",
             ),
             |ui| {
+                if self.secrets_key_missing {
+                    design::callout(
+                        ui,
+                        design::CalloutRole::Warn,
+                        "The encryption key file (secrets.key) is missing, so the saved \
+                         credentials cannot be read. Put secrets.key back next to the \
+                         database and restart SupportOS+ to use them again, or enter all \
+                         credentials here and press Save Credentials to start a new key — \
+                         the credentials that cannot be read are then discarded.",
+                    );
+                    ui.add_space(8.0);
+                }
                 self.hs_credentials_fields(ui);
                 ui.add_space(8.0);
                 self.hs_credentials_actions(ui, db, status);

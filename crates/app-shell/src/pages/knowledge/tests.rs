@@ -371,6 +371,7 @@ fn audp2_reindex_resets_exhausted_chunks_and_requeues_embedding() {
     );
 
     page.reindex_document_action(&db, doc_id);
+    page.wait_for_reindex(&db);
     assert!(
         page.status_message
             .as_deref()

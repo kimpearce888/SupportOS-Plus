@@ -914,7 +914,7 @@ Install/start LM Studio, set the models in Settings → LM Studio, route roles i
 LM Studio isn't running, its server isn't started, or the model names don't match. Open LM Studio → Developer → Start Server, then press **"test connection"** in AI Center.
 
 **Stored credentials stopped working after I deleted/moved the data folder.**
-The encryption key (`secrets.key`) must travel with the data folder. If it's lost, old secrets can't be decrypted (by design) — re-enter your credentials in Settings → Help Scout.
+The encryption key (`secrets.key`) must travel with the data folder. If the file is lost while credentials are saved, SupportOS+ starts without creating a new key and Settings → Help Scout shows a notice: put `secrets.key` back and restart SupportOS+ to use the saved credentials again, or enter the credentials again and press **"Save Credentials"** — that starts a new key, and the credentials the old key alone could read are discarded.
 
 **The update check says "update check failed".**
 The GitHub release feed couldn't be reached (offline, or a private repo with no public release). This check runs **only** when you click the button — it never blocks anything.

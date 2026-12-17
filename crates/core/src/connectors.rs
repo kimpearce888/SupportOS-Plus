@@ -592,6 +592,44 @@ async fn read_capped(data_dir: &Path, file: &str) -> Result<String> {
         .map_err(|e| Error::Config(format!("read error: {e}")))
 }
 
+fn url_port(url: &str) -> Option<u16> {
+    url::Url::parse(url).ok()?.port_or_known_default()
+}
+
+fn connector_client(pinned: Option<(&str, u16, &[String])>) -> Result<reqwest::Client> {
+    let mut builder = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .no_proxy();
+    if let Some((host, port, addresses)) = pinned {
+        let pinned: Vec<std::net::SocketAddr> = addresses
+            .iter()
+            .filter_map(|ip| ip.parse::<std::net::IpAddr>().ok())
+            .map(|ip| std::net::SocketAddr::new(ip, port))
+            .collect();
+        builder = builder.resolve_to_addrs(host, &pinned);
+    }
+    builder
+        .build()
+        .map_err(|e| Error::Config(format!("http client: {e}")))
+}
+
+async fn pinned_client(url: &str) -> Result<reqwest::Client> {
+    let checked = crate::security::check_url_resolved(url).await;
+    if !checked.ok {
+        return Err(Error::Config(format!(
+            "SSRF guard: {}",
+            checked.reason.unwrap_or_else(|| "refused".into())
+        )));
+    }
+    let pinned = match (checked.host.as_deref(), url_port(url)) {
+        (Some(host), Some(port)) if !checked.resolved.is_empty() => {
+            Some((host, port, checked.resolved.as_slice()))
+        }
+        _ => None,
+    };
+    connector_client(pinned)
+}
+
 async fn fetch_rows(connector: &Value, data_dir: &Path) -> Result<Vec<NormalizedRow>> {
     let kind = connector.get("kind").and_then(|v| v.as_str()).unwrap_or("");
     let config = connector.get("config").cloned().unwrap_or(Value::Null);
@@ -673,11 +711,7 @@ async fn fetch_rows(connector: &Value, data_dir: &Path) -> Result<Vec<Normalized
         }
         "http" => {
             let url = config.get("url").and_then(|v| v.as_str()).unwrap_or("");
-            crate::security::validate_ssrf_full_async(url).await?;
-            let client = reqwest::Client::builder()
-                .redirect(reqwest::redirect::Policy::none())
-                .build()
-                .map_err(|e| Error::Config(format!("http client: {e}")))?;
+            let client = pinned_client(url).await?;
             let mut request = client
                 .get(url)
                 .header("Accept", "application/json, text/csv, text/plain")
@@ -961,6 +995,76 @@ mod batch31_tests {
         assert_eq!(plain.len(), 1);
         assert_eq!(plain[0]["x"], "10");
         assert_eq!(plain[0]["y"], "20");
+    }
+}
+
+#[cfg(test)]
+mod pinned_client_tests {
+    use super::*;
+    use std::io::{Read, Write};
+
+    fn serve_once(body: &'static str) -> (u16, std::thread::JoinHandle<String>) {
+        let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("bind");
+        let port = listener.local_addr().expect("local address").port();
+        let thread = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept");
+            let mut request = [0u8; 2048];
+            let read = stream.read(&mut request).unwrap_or(0);
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            stream
+                .write_all(response.as_bytes())
+                .expect("write the response");
+            String::from_utf8_lossy(&request[..read]).into_owned()
+        });
+        (port, thread)
+    }
+
+    #[test]
+    fn a_pinned_client_reaches_the_checked_addresses_only() {
+        let (port, server) = serve_once("a,b\n1,2\n");
+        let addresses = vec!["127.0.0.1".to_string()];
+        let url = format!("http://connector.test:{port}/rows.csv");
+        let body = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime")
+            .block_on(async {
+                let client = connector_client(Some(("connector.test", port, &addresses)))
+                    .expect("the pinned client is built");
+                client
+                    .get(&url)
+                    .timeout(std::time::Duration::from_secs(10))
+                    .send()
+                    .await
+                    .expect("the request goes to the pinned address")
+                    .text()
+                    .await
+                    .expect("the response body")
+            });
+        let request = server.join().expect("the server thread");
+        assert_eq!(body, "a,b\n1,2\n");
+        assert!(
+            request.starts_with("GET /rows.csv HTTP/1.1"),
+            "the server saw {request:?}"
+        );
+    }
+
+    #[test]
+    fn a_pinned_client_is_refused_for_a_private_address() {
+        let refused = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime")
+            .block_on(pinned_client("http://192.168.1.10/rows.csv"))
+            .expect_err("a private address must be refused before any request is made");
+        let refused = refused.to_string();
+        assert!(
+            refused.contains("SSRF guard:") && refused.contains("RFC1918 private"),
+            "{refused}"
+        );
     }
 }
 

@@ -3,6 +3,7 @@
 #![allow(clippy::module_name_repetitions, clippy::missing_errors_doc)]
 
 pub(crate) mod app;
+pub(crate) mod bg_task;
 pub(crate) mod chart;
 pub mod design;
 pub mod fatal;

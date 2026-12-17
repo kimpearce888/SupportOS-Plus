@@ -6,6 +6,83 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Bound secret envelopes.** Stored secrets (Help Scout credentials, the
+  webhook secret, the Docs API key and AI endpoint keys) are encrypted with
+  the setting's name bound into the envelope, so a value copied under
+  another name no longer decrypts. Envelopes written by earlier versions
+  still decrypt and are rebound once at the next start (boot step
+  `m066_secret_binding`).
+- **Lost key file handling.** When `secrets.key` is missing but the
+  database still holds encrypted secrets, SupportOS+ no longer creates a
+  replacement key silently. It starts, logs the situation and shows a
+  notice on the Help Scout settings tab: put the key file back and restart
+  to use the saved credentials again, or enter them again and press Save
+  Credentials, which starts a new key and discards the secrets that only the
+  old key could read (recorded in the diagnostics event log).
+
+### Changed
+
+- **Backups and exports are written atomically.** The backup database, its
+  settings sidecar, the JSON export and the conversations CSV export are
+  written to a private staging file, flushed to disk and then moved into
+  place, so an interrupted write never leaves a half-written file behind.
+  The backups directory is accessible to its owner only (0700) and every
+  written file is private to the owner (0600).
+- **Settings operations run in the background.** Create Backup, Export
+  JSON, Export Conversations CSV, Restore and Knowledge → Re-index run on
+  a background thread; the page shows which operation is running and stays
+  responsive. A failed export is reported as an error instead of a path
+  reading "(failed)".
+- **Connector requests are pinned.** An HTTP connector sends its request to
+  the addresses that passed the SSRF check instead of resolving the host a
+  second time (which could answer with an internal address), and it ignores
+  proxy environment variables.
+- **Bounded shutdown.** At exit the app waits up to five seconds for the
+  background worker thread; if it has not stopped by then the app logs a
+  warning and leaves the thread to finish on its own instead of hanging.
+- The README documents the remaining environment variables
+  (`HELPSCOUT_API_BASE`, `HELPSCOUT_DOCS_API_BASE`, `SPP_RENDERER`,
+  `SPP_LOG_FORMAT`).
+
+### Fixed
+
+- **Interrupted replies.** A reply that was being sent when the app stopped
+  is marked failed with an explanation instead of being sent again.
+- **Interrupted jobs and webhook events.** Work left running by a restart is
+  closed out at stop, at start and on the ten-minute sweep. Safe jobs return
+  to the queue without spending a retry attempt; an AI note or a workflow
+  run whose remote effect cannot be checked is failed instead of run twice.
+- **AI note posted twice.** When the follow-up refresh failed after an AI
+  note was posted, the job was retried and could post the note again; the
+  refresh failure is now logged and the job completes.
+- **Outbound replies wait behind background jobs.** Sending replies has its
+  own two-second timer, and embedding and rebuild jobs no longer hold the
+  database on the worker threads that serve timers and sends.
+- **Delete webhooks.** A conversation or customer delete webhook asks Help
+  Scout first and changes local rows only when Help Scout confirms the
+  record is gone.
+- **Local webhook listener.** The listener accepts at most 32 connections,
+  reads with a 10-second timeout and a 30-second deadline per connection,
+  and rate-limits its overload log.
+- **Help Scout client.** A rejected access token is renewed once (refresh
+  token first, then client credentials) and shared by concurrent requests;
+  response bodies are read in pieces with a 64 MiB cap and an unreadable
+  body is an error; request URLs are kept out of error messages; the client
+  refuses to connect to an API base that is not `https` (plain `http` is
+  allowed only on a loopback address) and connects with a 10-second
+  timeout.
+- **Database lock at shutdown.** Shutdown cleanup waits at most two seconds
+  for the database write lock.
+- **Help Scout rate-limit state.** The rate-limit state is written to the
+  database only when one of its values changes, instead of on every
+  response.
+- **LM Studio and AI endpoint client.** When the HTTP client for an LM
+  Studio or OpenAI-compatible endpoint cannot be built, every request now
+  fails with that error instead of retrying the same build and silently
+  falling back to a default client.
+
 ## [1.11.0] — 2026-12-16
 
 ### Added

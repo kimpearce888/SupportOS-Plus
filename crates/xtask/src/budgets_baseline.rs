@@ -99,7 +99,7 @@ pub(super) const LONG_FUNCTIONS: &[LongFunction] = &[
     LongFunction {
         file: "crates/core/src/connectors.rs",
         name: "fetch_rows",
-        lines: 170,
+        lines: 166,
     },
     LongFunction {
         file: "crates/core/src/copilot.rs",
@@ -455,19 +455,9 @@ pub(super) const DISCARDS: &[Discard] = &[
         why: "channel send: a dropped receiver is an expected shutdown",
     },
     Discard {
-        file: "crates/app-shell/src/workers_host.rs",
-        text: "let _ = thread.join();",
-        why: "thread join after the worker stored its own result",
-    },
-    Discard {
         file: "crates/core/src/coaching/mod.rs",
         text: "let _ = HashMap::<String, String>::new();",
         why: "infallible constructor",
-    },
-    Discard {
-        file: "crates/core/src/crypto.rs",
-        text: "let _ = path;",
-        why: "plain value without a call, not a Result",
     },
     Discard {
         file: "crates/core/src/embeddings.rs",

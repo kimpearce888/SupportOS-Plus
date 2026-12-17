@@ -68,11 +68,12 @@ pub fn backup(conn: &Connection, backups_dir: &Path) -> BackupResult {
 }
 
 fn try_backup(conn: &Connection, backups_dir: &Path) -> Result<BackupResult> {
-    fs::create_dir_all(backups_dir)?;
+    crypto::ensure_private_dir(backups_dir)?;
     let stamp = stamp();
     let target = backups_dir.join(format!("supportos-backup-{stamp}.db"));
-    conn.execute("VACUUM INTO ?1", [target.to_string_lossy().as_ref()])?;
-    crypto::restrict_permissions(&target);
+    let staged = crypto::stage_private(&target)?;
+    conn.execute("VACUUM INTO ?1", [staged.to_string_lossy().as_ref()])?;
+    crypto::publish(&staged, &target)?;
 
     let settings_target = target.with_extension("settings.json");
     let mut safe_rows: Vec<Value> = Vec::new();
@@ -88,15 +89,15 @@ fn try_backup(conn: &Connection, backups_dir: &Path) -> Result<BackupResult> {
             }
         }
     }
-    fs::write(
+    crypto::write_private(
         &settings_target,
         serde_json::to_string_pretty(&json!({
             "version": 1,
             "exported_at": now_iso(),
             "settings": safe_rows,
-        }))?,
+        }))?
+        .as_bytes(),
     )?;
-    crypto::restrict_permissions(&settings_target);
 
     let size = fs::metadata(&target)?.len();
     let verified = verify_backup(&target);
@@ -273,7 +274,7 @@ pub fn export_json(conn: &Connection, backups_dir: &Path) -> Value {
 }
 
 fn try_export_json(conn: &Connection, backups_dir: &Path) -> Result<Value> {
-    fs::create_dir_all(backups_dir)?;
+    crypto::ensure_private_dir(backups_dir)?;
     let target = backups_dir.join(format!(
         "supportos-export-{}.json",
         jiff::Timestamp::now().as_millisecond()
@@ -338,15 +339,15 @@ fn try_export_json(conn: &Connection, backups_dir: &Path) -> Result<Value> {
         let collected: Vec<Value> = rows.flatten().collect();
         data.insert(table.to_string(), Value::Array(collected));
     }
-    fs::write(
+    crypto::write_private(
         &target,
         serde_json::to_string_pretty(&json!({
             "version": 1,
             "exported_at": now_iso(),
             "data": data,
-        }))?,
+        }))?
+        .as_bytes(),
     )?;
-    crypto::restrict_permissions(&target);
     Ok(json!({
         "ok": true,
         "message": "JSON export created. Note: this export contains customer data - handle it carefully.",
@@ -375,7 +376,7 @@ pub fn export_conversations_csv(conn: &Connection, backups_dir: &Path) -> Value 
 }
 
 fn try_export_csv(conn: &Connection, backups_dir: &Path) -> Result<Value> {
-    fs::create_dir_all(backups_dir)?;
+    crypto::ensure_private_dir(backups_dir)?;
     let target = backups_dir.join(format!(
         "supportos-conversations-{}.csv",
         jiff::Timestamp::now().as_millisecond()
@@ -443,8 +444,7 @@ fn try_export_csv(conn: &Connection, backups_dir: &Path) -> Result<Value> {
         ];
         lines.push(values.iter().map(esc).collect::<Vec<_>>().join(","));
     }
-    fs::write(&target, lines.join("\n"))?;
-    crypto::restrict_permissions(&target);
+    crypto::write_private(&target, lines.join("\n").as_bytes())?;
     Ok(json!({
         "ok": true,
         "message": "CSV export created. Note: this export contains customer data.",
@@ -517,6 +517,53 @@ mod tests {
         assert_eq!(result.verified, Some(true));
         assert!(PathBuf::from(result.path.expect("backup path")).exists());
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn backup_files_are_private_and_leave_no_staging_files() {
+        let dir = temp_dir("private");
+        let mut conn = Connection::open_in_memory().expect("in-memory connection");
+        crate::bootstrap::apply_all(&mut conn).expect("migrations");
+        conn.execute_batch(
+            "INSERT INTO application_settings (key, value) VALUES ('api_token', 'hunter2');",
+        )
+        .expect("settings row");
+        let result = backup(&conn, &dir);
+        assert!(result.ok, "backup failed: {}", result.message);
+        let json = export_json(&conn, &dir);
+        assert_eq!(json["ok"], true, "{}", json["message"]);
+        let csv = export_conversations_csv(&conn, &dir);
+        assert_eq!(csv["ok"], true, "{}", csv["message"]);
+
+        let staging: Vec<String> = fs::read_dir(dir.path())
+            .expect("list the backups directory")
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|name| name.ends_with(".tmp"))
+            .collect();
+        assert!(staging.is_empty(), "staging files left behind: {staging:?}");
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let mode =
+                |path: &Path| fs::metadata(path).expect("metadata").permissions().mode() & 0o777;
+            assert_eq!(mode(dir.path()), 0o700, "the backups directory");
+            let written = [
+                PathBuf::from(result.path.expect("backup path")),
+                PathBuf::from(json["path"].as_str().expect("json path")),
+                PathBuf::from(csv["path"].as_str().expect("csv path")),
+            ];
+            for path in &written {
+                assert_eq!(
+                    mode(path),
+                    0o600,
+                    "{} must be readable by its owner only",
+                    path.display()
+                );
+            }
+        }
         let _ = fs::remove_dir_all(&dir);
     }
 

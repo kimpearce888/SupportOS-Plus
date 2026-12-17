@@ -296,6 +296,11 @@ const BOOT_STEPS: &[BootStep] = &[
         label: "m065_provider_surface",
         apply: crate::mirror_tables::apply_m065_provider_surface,
     },
+    BootStep {
+        version: 57,
+        label: "m066_secret_binding",
+        apply: crate::settings::apply_m066_secret_binding,
+    },
 ];
 
 fn apply_boot_steps(conn: &mut Connection, steps: &[BootStep]) -> Result<()> {
@@ -354,12 +359,8 @@ fn apply_one_step(conn: &mut Connection, step: &BootStep) -> Result<()> {
 pub fn apply_all(conn: &mut Connection) -> Result<()> {
     crate::db::ensure_migrations_table(conn)?;
     if let Some(db_path) = crate::db::db_file_path(conn) {
-        let key_path = db_path
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .unwrap_or(std::path::Path::new("."))
-            .join("secrets.key");
-        crate::settings::init_master_key(&key_path)?;
+        let key_path = crate::settings::key_file_for(&db_path);
+        crate::settings::init_master_key_for_db(&key_path, conn)?;
     }
     crate::migrations::run_all(conn)?;
     apply_boot_steps(conn, BOOT_STEPS)

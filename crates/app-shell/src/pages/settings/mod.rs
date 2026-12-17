@@ -380,6 +380,18 @@ pub(crate) fn save_business_hours(
     Ok(())
 }
 
+enum DataOutcome {
+    Backup(spp_core::backup_service::BackupResult),
+    Export {
+        kind: &'static str,
+        result: serde_json::Value,
+    },
+    Restore {
+        path: String,
+        result: serde_json::Value,
+    },
+}
+
 pub struct SettingsPage {
     tab: Tab,
     general: Option<GeneralSettings>,
@@ -421,6 +433,8 @@ pub struct SettingsPage {
     workers: Option<std::sync::Arc<crate::workers_host::WorkersHost>>,
     update_result: std::sync::Arc<std::sync::Mutex<Option<Result<String, String>>>>,
     update_running: bool,
+    data_task: crate::bg_task::BgTask<DataOutcome>,
+    secrets_key_missing: bool,
     message: Option<String>,
     error: Option<String>,
 }
@@ -468,6 +482,8 @@ impl SettingsPage {
             workers: None,
             update_result: std::sync::Arc::new(std::sync::Mutex::new(None)),
             update_running: false,
+            data_task: crate::bg_task::BgTask::new(),
+            secrets_key_missing: false,
             message: None,
             error: None,
         }
@@ -539,6 +555,7 @@ impl SettingsPage {
                 load_business_hours(conn),
             )
         });
+        self.secrets_key_missing = db.with_read(spp_core::settings::secrets_key_missing);
         let dirty = self
             .general
             .as_ref()
@@ -768,6 +785,7 @@ impl SettingsPage {
             self.hs_docs_api_key.trim().to_string(),
         );
         let result = db.with_write(|conn| {
+            spp_core::settings::start_new_master_key_for_db(conn)?;
             spp_core::helpscout_real::HsCredentials::store_in_envelope(conn, &cid, &cs, &ws, &dk)?;
             spp_core::error::Result::Ok(())
         });
@@ -962,19 +980,12 @@ impl SettingsPage {
             self.error = Some("backup directory not configured".into());
             return;
         };
-        let result = db.with_read(|conn| spp_core::backup_service::backup(conn, &dir));
-        if result.ok {
-            self.message = Some(format!(
-                "backup {}",
-                result
-                    .path
-                    .clone()
-                    .unwrap_or_else(|| "(path unknown)".into())
-            ));
-        } else {
-            self.error = Some(result.message);
-        }
-        self.reload_backups();
+        let handle = db.clone();
+        self.start_data_task("Backup", move || {
+            DataOutcome::Backup(
+                handle.with_read(|conn| spp_core::backup_service::backup(conn, &dir)),
+            )
+        });
     }
 
     fn export_json(&mut self, db: &DbHandle) {
@@ -982,14 +993,11 @@ impl SettingsPage {
             self.error = Some("backup directory not configured".into());
             return;
         };
-        let result = db.with_read(|conn| spp_core::backup_service::export_json(conn, &dir));
-        self.message = Some(format!(
-            "export: {}",
-            result
-                .get("path")
-                .and_then(|p| p.as_str())
-                .unwrap_or("(failed)")
-        ));
+        let handle = db.clone();
+        self.start_data_task("JSON export", move || DataOutcome::Export {
+            kind: "JSON export",
+            result: handle.with_read(|conn| spp_core::backup_service::export_json(conn, &dir)),
+        });
     }
 
     fn export_csv(&mut self, db: &DbHandle) {
@@ -997,15 +1005,12 @@ impl SettingsPage {
             self.error = Some("backup directory not configured".into());
             return;
         };
-        let result =
-            db.with_read(|conn| spp_core::backup_service::export_conversations_csv(conn, &dir));
-        self.message = Some(format!(
-            "export: {}",
-            result
-                .get("path")
-                .and_then(|p| p.as_str())
-                .unwrap_or("(failed)")
-        ));
+        let handle = db.clone();
+        self.start_data_task("Conversations CSV export", move || DataOutcome::Export {
+            kind: "Conversations CSV export",
+            result: handle
+                .with_read(|conn| spp_core::backup_service::export_conversations_csv(conn, &dir)),
+        });
     }
 
     fn restore_backup(&mut self, db: &DbHandle, path: &str) {
@@ -1013,23 +1018,93 @@ impl SettingsPage {
             self.error = Some("restore needs a file-backed database".into());
             return;
         };
-        let result = spp_core::backup_service::restore(&db_path, std::path::Path::new(path));
-        let ok = result.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
-        if ok {
-            self.message = Some(format!("restored {} — restart the app to reload it", path));
-        } else {
+        let source = path.to_string();
+        self.start_data_task("Restore", move || {
+            let result = spp_core::backup_service::restore(&db_path, std::path::Path::new(&source));
+            DataOutcome::Restore {
+                path: source,
+                result,
+            }
+        });
+    }
+
+    fn start_data_task(
+        &mut self,
+        label: &'static str,
+        job: impl FnOnce() -> DataOutcome + Send + 'static,
+    ) {
+        if self.data_task.is_running() {
+            return;
+        }
+        if !self.data_task.start(label, job) {
             self.error = Some(format!(
-                "restore failed: {}",
-                result
-                    .get("message")
-                    .and_then(|m| m.as_str())
-                    .unwrap_or("unknown")
+                "{label} could not be started; the log file has the reason."
             ));
+        }
+    }
+
+    fn apply_data_outcome(&mut self, outcome: DataOutcome) {
+        match outcome {
+            DataOutcome::Backup(result) => {
+                if result.ok {
+                    self.message = Some(format!(
+                        "backup {}",
+                        result.path.unwrap_or_else(|| "(path unknown)".into())
+                    ));
+                } else {
+                    self.error = Some(result.message);
+                }
+                self.reload_backups();
+            }
+            DataOutcome::Export { kind, result } => {
+                let ok = result.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+                if ok {
+                    self.message = Some(format!(
+                        "{kind}: {}",
+                        result
+                            .get("path")
+                            .and_then(|p| p.as_str())
+                            .unwrap_or("(path unknown)")
+                    ));
+                } else {
+                    self.error = Some(format!(
+                        "{kind} failed: {}",
+                        result
+                            .get("message")
+                            .and_then(|m| m.as_str())
+                            .unwrap_or("unknown")
+                    ));
+                }
+            }
+            DataOutcome::Restore { path, result } => {
+                let ok = result.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+                if ok {
+                    self.message = Some(format!("restored {path} — restart the app to reload it"));
+                } else {
+                    self.error = Some(format!(
+                        "restore failed: {}",
+                        result
+                            .get("message")
+                            .and_then(|m| m.as_str())
+                            .unwrap_or("unknown")
+                    ));
+                }
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn wait_for_data_task(&mut self) {
+        if let Some(outcome) = self.data_task.wait() {
+            self.apply_data_outcome(outcome);
         }
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) -> Option<NavRequest> {
         self.ensure_loaded(db);
+        if let Some(outcome) = self.data_task.take_finished() {
+            self.apply_data_outcome(outcome);
+        }
 
         design::page_header(
             ui,
@@ -1799,6 +1874,10 @@ impl SettingsPage {
 
     fn backups_export_card(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
         design::card_titled_wide(ui, "Back up or export your data", None, |ui| {
+            if self.data_task.is_running() {
+                ui.label(format!("{} is running…", self.data_task.label()));
+                ui.ctx().request_repaint();
+            }
             ui.horizontal(|ui| {
                 if design::button_with_icon(
                     ui,
