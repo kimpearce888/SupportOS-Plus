@@ -979,10 +979,14 @@ mod tests {
         DbHandle::new(conn)
     }
 
-    fn install_master_key() {
+    fn install_master_key() -> std::sync::MutexGuard<'static, ()> {
+        let key_guard = crate::settings::SECRETS_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
         let key_path =
             std::env::temp_dir().join(format!("spp-loopback-test-key-{}.key", std::process::id()));
         crate::settings::init_master_key(&key_path).expect("init master key");
+        key_guard
     }
 
     fn request(method: &str, target: &str, headers: &[(&str, &str)], body: &[u8]) -> Request {
@@ -1073,7 +1077,7 @@ mod tests {
             let r = handle_request(&request("GET", "/healthz", &[("Host", host)], b""), &c);
             assert_eq!(r.status, 200, "loopback Host {host} must be served");
         }
-        install_master_key();
+        let _key_guard = install_master_key();
         c.db.with_write(|conn| crate::settings::set_secret(conn, "webhook_secret", b"secret"))
             .expect("store webhook secret");
         let r = handle_request(
@@ -1174,7 +1178,7 @@ mod tests {
     #[test]
     fn webhook_maps_result_status_codes() {
         let c = ctx(None);
-        install_master_key();
+        let _key_guard = install_master_key();
         c.db.with_write(|conn| crate::settings::set_secret(conn, "webhook_secret", b"top-secret"))
             .expect("store webhook secret");
         let secret = b"top-secret";
@@ -1226,7 +1230,7 @@ mod tests {
     #[test]
     fn webhook_rejects_bad_signature_and_empty_secret() {
         let c = ctx(None);
-        install_master_key();
+        let _key_guard = install_master_key();
         c.db.with_write(|conn| crate::settings::set_secret(conn, "webhook_secret", b"secret"))
             .expect("store webhook secret");
         let r = handle_request(
@@ -1262,7 +1266,7 @@ mod tests {
     #[test]
     fn webhook_rejects_non_json_bodies() {
         let c = ctx(None);
-        install_master_key();
+        let _key_guard = install_master_key();
         c.db.with_write(|conn| crate::settings::set_secret(conn, "webhook_secret", b"secret"))
             .expect("store webhook secret");
         let body = b"not-json";
@@ -1762,6 +1766,9 @@ mod batch22_audit32_tests {
     #[test]
     fn webhook_secret_over_the_legacy_cap_verifies_full_and_keeps_the_bridge() {
         let c = ctx();
+        let _key_guard = crate::settings::SECRETS_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
         let key_path =
             std::env::temp_dir().join(format!("spp-loopback-ux26b-key-{}.key", std::process::id()));
         crate::settings::init_master_key(&key_path).expect("init master key");

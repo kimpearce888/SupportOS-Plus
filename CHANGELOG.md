@@ -6,6 +6,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.11.1] — 2026-12-17
+
 ### Added
 
 - **Bound secret envelopes.** Stored secrets (Help Scout credentials, the
@@ -1757,6 +1759,7 @@ verified end-to-end by the tag-triggered release pipeline.
 - CI: fmt + clippy (`-D warnings`) + tests + cargo-deny on every push,
   plus a package job that builds and smoke-boots both formats.
 
+[1.11.1]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.11.1
 [1.11.0]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.11.0
 [1.10.2]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.10.2
 [1.10.1]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.10.1
