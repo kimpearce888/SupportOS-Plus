@@ -1,356 +1,225 @@
+<div align="center">
+
+<img src="docs/assets/img/icon-256.png" width="96" alt="SupportOS+ logo — a violet shield with a plus sign" />
+
 # SupportOS+
 
-> **Independent Rust/egui desktop reimplementation of [supportos](https://github.com/kimpearce888/supportos).**
-> Local-first. No telemetry. No cloud AI.
+**The local-first help desk for Linux.**
 
-SupportOS+ is a ground-up rewrite of the SupportOS support-desk platform in pure
-Rust, trading the original TypeScript/React stack for a single-language workspace
-that compiles to a fast, self-contained desktop binary. Everything the original
-does — unified inbox, real-time conversation sync, semantic docs search, SLA
-reporting — is rebuilt on an embedded, zero-service architecture that never
-leaves your machine.
+*Your Help Scout workspace, mirrored to your machine — with hybrid search, an optional AI copilot, SLA tracking, automation and outreach. No server, no account, no telemetry pipeline: your support data lives in one SQLite file you own.*
 
-Repository: <https://github.com/kimpearce888/SupportOS-Plus> ·
-Releases: <https://github.com/kimpearce888/SupportOS-Plus/releases>
+[![Release](https://img.shields.io/badge/release-v1.11.2-7c3aed)](https://github.com/kimpearce888/SupportOS-Plus/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3b82f6)](LICENSE)
+[![Rust](https://img.shields.io/badge/rust-1.99-000000?logo=rust)](https://www.rust-lang.org)
+[![Platform](https://img.shields.io/badge/platform-Linux%20x86__64%20%7C%20arm64-16a34a)](#install)
+[![glibc](https://img.shields.io/badge/glibc-2.35%2B-eab308)](#install)
+[![Tests](https://img.shields.io/badge/tests-verified%20in%20CI-059669)](https://github.com/kimpearce888/SupportOS-Plus/actions)
 
-**Naming layers** (applied where each is allowed): `SupportOS+` is the display
-name — window title, desktop menu entry, release title. `SupportOS-Plus` is the
-product identifier — repository, window/app ID, artifact base name.
-`supportos-plus` is the Debian package name and, since 1.0.0, also the
-installed command and internal crate identifier. (Pre-1.0.0 builds shipped
-the command `supportos-plusplus`; see the upgrade note below.)
+[Download](#install) · [Features](#features) · [How it works](#how-it-works) · [FAQ](#faq) · [Website](https://kimpearce888.github.io/SupportOS-Plus/)
+
+</div>
 
 ---
 
+## Why SupportOS+
+
+Most help-desk tooling keeps every conversation, metric and AI analysis on someone else's server, behind a per-seat subscription. That creates three problems:
+
+1. **You lose custody of your data.** Answers to "what did we promise this customer last March?" depend on someone else's uptime, export formats and pricing.
+2. **AI on your tickets means tickets on someone's AI.** Routing customer conversations through a hosted model is a compliance conversation you never wanted to have.
+3. **Day-to-day operations live in spreadsheets.** SLA breaches, agent workload, recurring issues and follow-up campaigns get tracked by hand.
+
+SupportOS+ is a native Linux desktop application that solves this differently:
+
+- **Local-first.** Your Help Scout conversations are mirrored into a local SQLite database. Search, reports and dashboards work offline; nothing is sent anywhere you have not configured yourself.
+- **Bring your own AI.** The AI layer is optional and points at endpoints *you* choose — a locally running LM Studio instance or any OpenAI-compatible API. One click disables every AI feature at once.
+- **Operations built in.** SLA schedules per mailbox, agent workload and capacity, automation rules with human approval for write actions, issue clustering, incident workspaces and outreach campaigns — all computed locally.
+- **Install and go.** A signed-off `.deb` (Ubuntu 22.04 LTS+, Debian 12+, x86_64 and arm64) or a self-contained AppImage. First launch initializes the database, onboarding walks you through connecting Help Scout — no terminal, no compiler, no Docker.
+
+## Features
+
+Everything below is implemented and exercised by the test suite — nothing on this list is a roadmap item.
+
+### Help desk core
+
+- **Inbox** — conversation list with views (All, Active, Pending, Closed), search and filters; a reader with status, priority, state, tags, snooze and satisfaction ratings; a Reply/Note composer with saved replies, Ctrl-Enter send and rich-text formatting.
+- **Live chats** — Beacon chat conversations mirrored and listed while open, with an end-chat action and an archive of ended chats.
+- **Customers & organizations** — customer records with timeline and history, organizations with domains, members and conversation counts.
+- **Knowledge base** — Markdown documents organized in collections and sources; file import (PDF, DOCX, CSV, JSON); chunking for semantic search; freshness tracking with review/verify marks; a Help Center view; AI-drafted articles from knowledge gaps that wait for human approval.
+- **Global search** — hybrid search across tickets, customers and knowledge: keyword tokenization fused with vector similarity using reciprocal rank fusion, with filters and result export.
+
+### Operations
+
+- **Dashboard** — new/active/pending/closed, unassigned, 7-day-stale backlog, replies sent, first-response and resolution averages, rating counts, new-conversations-per-day chart, breakdowns by mailbox, tag, channel, team and agent — with range and channel filters. Every card labels its source (Help Scout / local / AI-derived).
+- **SLA** — per-mailbox schedules with business hours and timezones, first-response targets, SLA reports (duration and waiting stats) and breach alerts surfaced in Operations.
+- **Operations** — the triage surface: unassigned active conversations, conversations at risk of breaching SLA, automation approvals, background jobs that exhausted retries, AI escalations, campaign activity, plus a workload tab with a configurable capacity model and suggested assignees.
+- **Reports** — metrics across conversations and happiness, an Insights tab with anomaly detection, knowledge-gap digests, a report builder and saved reports; SLA tab; data fetchable from Help Scout or computed locally.
+- **Issue Radar** — AI-derived alerts from local conversation data, automatic clustering of related conversations ("Cluster now"), known issues with linked conversations and refreshed counts, and knowledge-gap detection.
+- **Incidents** — incident workspaces with affected customers, linked conversations, releases, notes and events.
+
+### Automation & outreach
+
+- **Automation rules** — triggers and actions, optional approval for write actions (rules can run read-only automatically while write actions queue for human approval), enable/disable, an approval queue in Operations.
+- **Outreach** — customer segments with criteria-based evaluation and live previews, campaigns with queue, pause, resume, retry-failed and cancel-remaining controls, per-campaign reports, and a do-not-contact list respected by every campaign.
+- **Notifications** — mentions (@-popups in the composer), ratings, job failures and campaign events, with mark-read/unread and deep links into the relevant page.
+
+### AI layer (optional, local by default)
+
+- **AI Center** — manage endpoints (LM Studio or any OpenAI-compatible API), assign models to roles (chat, embedding, analysis), tune concurrency, watch usage analytics (analysis success rate, draft edit rate) and run golden-set evaluations.
+- **Inbox Copilot** — a dockable panel per conversation: signals (topic, urgency), a summary of the thread, past-conversation recall, similar-conversation lookup and AI-drafted replies you approve before sending; automatic draft replies and automatic internal notes can be enabled per preference.
+- **Conversation analysis** — automatic analysis with structured attribute extraction, related-article suggestions and customer-history context, all stored locally with evidence links.
+- **AI tools** — a catalog of read-only tools the model can call (conversation context, customer timeline and memory, similar conversations, issue clusters, knowledge gaps, graph neighbors, support metrics, friction reports), each with permissioning; connectors can be marked "Allow AI" to let tools query them.
+- **Interaction engine** — per-customer behavior baselines, friction flags, communication preferences and human overrides that shape the suggested approach.
+- **Kill switches** — one confirmation disables every AI feature and endpoint call; AI evaluation mode lets you test models against a golden set before trusting them.
+
+### Safety, privacy and data ownership
+
+- **One database you own.** All state lives under `~/.local/share/supportos-plus/` (SQLite + vector index). No cloud storage, no telemetry pipeline, no account. The only network traffic is what you configure: Help Scout sync, your AI endpoints, and the optional update check.
+- **Sealed credentials.** Help Scout OAuth tokens, refresh tokens and API keys are encrypted at rest with AES-256-GCM (key file `secrets.key`, mode 0600, ciphertext bound to its purpose via associated data, atomic staged writes); private directories are 0700.
+- **Sandboxed document parsing.** PDF/DOCX/CSV/JSON imports parse inside a Linux Landlock + seccomp sandbox (compute-only syscall allow-list, filesystem restricted to the data directory), so a hostile file cannot read your home directory.
+- **Backups and export.** One-click backups with restore, full JSON export and conversations CSV export; a data-retention horizon; uninstalling the package never deletes your data.
+- **Audit trail.** A diagnostics page records every background event, outbound delivery and error with filters, and an audit log tracks sensitive actions.
+- **Single-instance lock and crash reporting.** A second launch cannot corrupt the database; a panic hook writes a diagnostic report to disk instead of dying silently.
+
+## Screenshots
+
+Real renders of the application (captured by the automated UI snapshot suite):
+
+| Dashboard | Inbox with AI Copilot |
+| --- | --- |
+| ![Dashboard: metric cards, new conversations per day chart, issue radar, mailbox/tag/channel breakdowns](docs/assets/img/dashboard.png) | ![Inbox: conversation reader with status, priority, tags, snooze, ratings, composer with AI Draft and the Copilot signals/summary/suggested-reply panel](docs/assets/img/inbox-copilot.png) |
+
+| AI Center | Knowledge |
+| --- | --- |
+| ![AI Center: endpoints, models per role, usage analytics, golden-set evals, kill switches](docs/assets/img/ai-center.png) | ![Knowledge: documents, collections, sources, freshness and the Help Center](docs/assets/img/knowledge.png) |
+
 ## Install
 
-Install-ready Linux packages are published on the
-[Releases](https://github.com/kimpearce888/SupportOS-Plus/releases) page, built
-and verified by CI from the tagged source commit. Both packages carry the same
-release binary, including the Landlock + seccomp parse sandbox.
+**Requirements:** Linux with glibc 2.35+ (Ubuntu 22.04 LTS, Debian 12 or newer), x86_64 (amd64) or arm64 (aarch64), a desktop session (X11 or Wayland) with Mesa or any GPU driver, about 200 MB of disk. No development tools, no Docker, no manual dependency hunting.
 
-| Package | File | Target |
-|---|---|---|
-| `.deb` | `supportos-plus_<version>_amd64.deb`, `supportos-plus_<version>_arm64.deb` | Ubuntu 22.04 LTS / 24.04 LTS, Debian 12+ (x86_64 and arm64) |
-| `.AppImage` | `SupportOS-Plus-<version>-x86_64.AppImage`, `SupportOS-Plus-<version>-aarch64.AppImage` | any modern x86_64 or arm64 desktop (glibc >= 2.35) |
+**Version 1.11.2** — built and verified by CI from commit `9235d0a`; assets: [SHA256SUMS.txt](https://github.com/kimpearce888/SupportOS-Plus/releases/download/v1.11.2/SHA256SUMS.txt) · [BUILD-INFO.txt](https://github.com/kimpearce888/SupportOS-Plus/releases/download/v1.11.2/BUILD-INFO.txt)
 
-The arm64 files are built by the release workflow for every release tagged
-from v1.11.0; the releases up to and including v1.10.2 carry x86_64 files
-only.
+### .deb (Ubuntu 22.04 LTS+, Debian 12+) — recommended
 
-**System requirements:** x86_64 (amd64) or arm64 (aarch64) Linux with glibc
-2.35 or newer, a desktop session (X11 or Wayland) and a GL or Vulkan driver
-(Mesa software rendering works on GPU-less machines). ~200 MB free disk
-space. No compilation, no development tools, no Docker, no external
-services, no manual configuration.
-
-### .deb
+`sudo apt install ./…` resolves every declared dependency automatically — no manual package chasing.
 
 ```sh
 # x86_64 (amd64)
-sudo apt install ./supportos-plus_<version>_amd64.deb
+curl -fsSLO https://github.com/kimpearce888/SupportOS-Plus/releases/download/v1.11.2/supportos-plus_1.11.2_amd64.deb
+sudo apt install ./supportos-plus_1.11.2_amd64.deb
+
 # arm64 (aarch64)
-sudo apt install ./supportos-plus_<version>_arm64.deb
+curl -fsSLO https://github.com/kimpearce888/SupportOS-Plus/releases/download/v1.11.2/supportos-plus_1.11.2_arm64.deb
+sudo apt install ./supportos-plus_1.11.2_arm64.deb
 ```
 
-APT downloads and resolves every declared dependency automatically — the
-package's `Depends` set covers the full X11/GL/Wayland client-library surface
-the GUI loads at runtime. Launch **SupportOS+** from the desktop application
-menu, or run `supportos-plus`.
+Launch **SupportOS+** from your desktop application menu, or run `supportos-plus`.
 
-### AppImage
+### AppImage (any modern desktop, no installation)
 
 ```sh
-# x86_64 (amd64)
-chmod +x SupportOS-Plus-<version>-x86_64.AppImage
-./SupportOS-Plus-<version>-x86_64.AppImage
-# arm64 (aarch64)
-chmod +x SupportOS-Plus-<version>-aarch64.AppImage
-./SupportOS-Plus-<version>-aarch64.AppImage
+# x86_64
+chmod +x SupportOS-Plus-1.11.2-x86_64.AppImage && ./SupportOS-Plus-1.11.2-x86_64.AppImage
+# arm64
+chmod +x SupportOS-Plus-1.11.2-aarch64.AppImage && ./SupportOS-Plus-1.11.2-aarch64.AppImage
 ```
 
-Runs without installation; the type-2 AppImage bundles the binary, icons and
-desktop entry (AppImageLauncher integrates it into the menu). Only the host
-display server and GL/Vulkan driver are used from the system.
+Runs self-contained; it bundles everything except your display server and GL/Vulkan driver. Use AppImageLauncher for menu integration or just execute it.
 
-**First run** initializes itself: the SQLite database is created (all
-migrations applied) under `~/.local/share/supportos-plus/` (override with
-`SPP_DATA_DIR`), background workers start, a loopback listener serves Help
-Scout webhooks and the OAuth callback on `127.0.0.1`, and the shell boots
-**empty** — no sample, demo or simulated data of any kind — until Help
-Scout credentials are configured. No setup steps.
+### Verify a download
 
-**Connecting your Help Scout account** (updated in 1.2.0): open
-*Settings → Help Scout* and fill in the credentials form — client ID, client
-secret, webhook secret (and, optionally, the Docs API key) from your Help
-Scout custom app. The values are stored encrypted in the local secrets
-envelope. Then:
+```sh
+sha256sum -c SHA256SUMS.txt
+```
 
-1. On your Help Scout profile create a *custom app* and set its **callback
-   URL** to exactly `http://localhost:3000/oauth/callback` (shown in the
-   connection card; change the port with `HELPSCOUT_REDIRECT_URI` — the
-   registered URL and the setting must match).
-2. Save the credentials in the form and **restart SupportOS+**.
-3. **That is all.** Since 1.2.0 the app signs in with the stored client
-   credentials automatically (no token dance required) and immediately
-   starts the initial sync — conversations, customers, threads, ratings and
-   the rest start arriving on the first boot. The browser OAuth flow and
-   the in-page "connect with client credentials" button remain available
-   if you prefer an explicit connect.
+### First launch
 
-Every failure along the way — a rejected login, a rate limit, a failed
-resource sync, a rejected webhook — is recorded and shown on the
-*Diagnostics* page (see below) instead of vanishing into stdout logs.
+The app initializes `~/.local/share/supportos-plus/` on its own (SQLite database, sealed-key store, vector index), then shows a setup checklist: connect Help Scout (OAuth with a local loopback callback, plus your Docs API key) and run the initial sync. Until then, every screen works on local data. Upgrading from a pre-1.0 **0.2.x** install? Your data directory migrates in place on first launch — nothing to do manually.
 
-Environment variables (`HELPSCOUT_CLIENT_ID`, `HELPSCOUT_CLIENT_SECRET`,
-`HELPSCOUT_WEBHOOK_SECRET`, `HELPSCOUT_DOCS_API_KEY`,
-`HELPSCOUT_REDIRECT_URI`) still work and override the stored values per
-field — useful for CI and headless setups. If the callback listener cannot
-bind its port (another program is using it), SupportOS+ never silently moves
-to a random port: it logs the failure, keeps retrying the configured port,
-and *Settings → Help Scout* shows a persistent error and disables the
-browser authorization flow until the listener answers on the port of the
-redirect URI.
+### Upgrade & uninstall
 
-The remaining environment knobs (audit §4: none of these were documented
-before):
+```sh
+sudo apt install ./supportos-plus_<newer>_amd64.deb   # upgrade in place
+sudo apt remove supportos-plus                       # uninstall (user data is kept)
+sudo apt purge supportos-plus                        # remove package + dpkg record
+```
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `SPP_LOOPBACK_PORT` | redirect-URI port (`3000`) | Pin the localhost OAuth/webhook listener port — register the SAME port in the Help Scout app's redirect URI. Unset: the port from the redirect URI is used. If that port is busy SupportOS+ keeps retrying it (webhooks and the OAuth callback stay off, and Settings → Help Scout says so); it never falls back to a random port, and the browser flow is disabled whenever the listener port differs from the redirect URI's port |
-| `LOG_LEVEL` | `info` | tracing filter level |
-| `LMSTUDIO_BASE_URL` | `http://127.0.0.1:1234` | Local LLM server (copilot, embeddings) |
-| `LMSTUDIO_CHAT_MODEL` / `LMSTUDIO_EMBEDDING_MODEL` | server default | Model overrides |
-| `LMSTUDIO_TIMEOUT_MS` / `LMSTUDIO_CONCURRENCY` | `120000` / `2` | Request budget |
-| `QDRANT_URL` / `QDRANT_ENABLED` | *no effect* | Legacy names from the removed external vector store. The app does not read them: the vector index is built in (sqlite-vec) and switched by the `vector_index_enabled` setting (Settings → Vector index). Databases that still hold the older `qdrant_enabled` row have it renamed once at startup |
-| `SYNC_INTERVAL_MINUTES` | `1` | Incremental-sync quiet ceiling |
-| `SYNC_API_CONCURRENCY` | `2` | Parallel Help Scout requests during sync |
-| `HELPSCOUT_API_BASE` | `https://api.helpscout.net` | Help Scout API origin. Must be `https`; plain `http` is accepted only for a loopback address (local test servers). Any other value keeps Help Scout disconnected and records the reason in the audit log |
-| `HELPSCOUT_DOCS_API_BASE` | `https://docsapi.helpscout.net` | Docs API origin, same rule |
-| `SPP_RENDERER` | `glow` | Window renderer: `glow` (default) or `wgpu` |
-| `SPP_LOG_FORMAT` | release build: `json`, debug build: `text` | Log format; set `json` to force JSON logs in a debug build |
+## Build from source
 
-**Working in real time** (updated in 1.3.0): the local mirror polls Help
-Scout **every minute by default** (configurable in Settings), streams
-conversations into the inbox while the initial sync is still running
-(live progress on Sync Health), and applies what you do immediately —
-replies, notes, status changes and assignments are dispatched to Help
-Scout within seconds, with a per-conversation status line that says
-"delivering…", "delivered ✓" or the exact failure. A "Sync now" button
-sits on the Inbox header, every conversation has its own refresh, and
-Dashboard / Reports / Customers / Organizations / Knowledge all carry
-reload buttons that re-pull real data rather than repaint a stale
-cache. (True push via webhooks cannot reach a loopback-only desktop app
-directly — Help Scout delivers to publicly reachable URLs only. The
-optional user-run relay closes that gap: a tunnel (cloudflared, ngrok —
-see [docs/USER_MANUAL.md](docs/USER_MANUAL.md), section 6.6) forwards a public https URL to the loopback
-listener, which the webhook health system then registers; without one,
-fast polling plus everywhere-refresh is the honest real-time design —
-polling-only, and beacon chats/satisfaction ratings, which have no list
-endpoint to pull, do not arrive on their own. The Live Chats page says so
-in its empty state; a chat that is already in the mirror is refreshed by
-id — selecting it fetches the chat from Help Scout and merges any events
-the webhook has not delivered.)
+```sh
+git clone https://github.com/kimpearce888/SupportOS-Plus.git
+cd SupportOS-Plus
+cargo build --locked --release -p supportos-plus-app-shell --features supportos-plus-core/sandbox
+```
 
-**The Copilot** (new in 1.3.0): open the spark icon on any conversation
-and the panel reads the entire thread *locally* — no configuration, no
-AI service: what the customer needs (extractive summary), their open
-questions, intent / urgency / sentiment / escalation signals, the
-customer's history, **similar past issues** with the resolution that
-worked and why they matched, relevant Help Center articles, and a
-**suggested reply assembled from that evidence** (every line traces to
-a real past resolution or article — nothing is invented) that inserts
-into the composer for editing. Install [LM
-Studio](https://lmstudio.ai) and set a chat model in Settings to add
-generative drafts on top; the local engine keeps working without it.
+The pinned toolchain is declared in `rust-toolchain.toml` (Rust 1.99.1, edition 2024). The `sandbox` feature enables the Landlock/seccomp document-parsing sandbox and is Linux-only by design. Headless boot verification: `SPP_SMOKE=1 ./target/release/supportos-plus` constructs the shell, renders every page and exits non-zero on any failure. Packaging (`cargo xtask deb|package`), formatting, clippy `-D warnings`, the workspace test suite and the full multi-distro release pipeline live in [`.github/workflows/release.yml`](.github/workflows/release.yml).
 
-**Help Center sync** (fixed in 1.3.0): Help Scout's Docs API is used at
-its real v1 endpoints (the previous build called a `/v2/` that does not
-exist, so articles never arrived). Collections, categories and full
-article contents sync on the initial pull, on every incremental pass
-and via the "Sync Help Center now" button. The Docs API uses a
-separate key from the Mailbox API (Help Scout → Profile → Security &
-Access → Docs API); the Knowledge page says exactly that when the key
-is missing instead of showing a silently empty tab.
+## How it works
 
-**Diagnostics & reports** (new in 1.2.0): the *Diagnostics* page shows every
-recorded error, warning and info event — sync failures with the failing
-resource and reason, automatic sign-ins, OAuth callback outcomes, webhook
-rejections, background job failures — with level filters and a clear
-button, plus the outcome of every recent sync run (records processed,
-errors, state). If "nothing is syncing", the answer is on this page.
-
-**Resetting workspace data** (updated in 1.2.0): *Settings → Help Scout →
-Workspace data* deletes every synced record (conversations, customers,
-threads, ratings, knowledge base, incidents, reports, AI records — plus
-anything left over from the demo dataset that shipped before 1.2.0),
-resets sync state and the vector index in one click after a two-step
-confirmation, and arms a fresh first sync for the next start. Credentials,
-application settings, business hours, automation rules, saved views/replies
-and custom object types are kept.
-
-**The provider surface** (shipped in v1.11.0; see the [1.11.0]
-section of the [changelog](CHANGELOG.md)): the parts of Help
-Scout the app never exercised before are wired to real features now. The inbox composer
-has a **Send later** row — the reply is created as a Help Scout draft and
-scheduled (unschedule-on-customer-reply is on, so a customer reply cancels
-it); scheduled threads show a badge in the reader with **Send now** and
-**Cancel**. Conversation **custom fields** are mirrored and editable in the
-reader's action bar (dropdown for list fields), saved through
-`PUT /v2/conversations/{id}/fields`. **Operations → Library → Mailbox
-routing** fetches each mailbox's live routing configuration.
-**Sync Health → Provider round-trip** pings `GET /v2/users/me` and reports
-the latency. The Knowledge page can **reconcile all docs** in one flat pass
-(articles that vanished remotely are removed from the mirror). The reader
-can **record a rating** the customer gave outside the survey — kept in the
-local mirror (Help Scout documents no rating-creation endpoint), and the
-`message.survey.response.received` webhook records the same way.
-Resetting workspace data also resets the provider's local rate-limit state.
-
-**Upgrading from 0.2.x:** the first 1.0.0 launch moves your existing data from
-the old `~/.local/share/supportos-plusplus/` directory to the new location
-(and renames the database inside it) automatically — one atomic directory
-rename, nothing lost, no manual steps. Downgrading back to 0.2.x afterwards
-is not supported.
-
-**Checksums:** every release ships `SHA256SUMS.txt` covering both packages;
-`sha256sum -c SHA256SUMS.txt` after download.
-
-## What's inside (from the source)
-
-A single Cargo workspace, split by concern:
+SupportOS+ is a single Rust workspace of four crates:
 
 | Crate | Role |
-|---|---|
-| `crates/catalog` | Shared type catalog re-exported by every other crate |
-| `crates/core` | Pure-Rust business core — SQLite persistence, sync engine, Help Scout provider (real), AI providers, sqlite-vec vector store, loopback listener, diagnostics event log. No UI deps. |
-| `crates/app-shell` | Native desktop shell (eframe/egui) — 23 pages render in-process against `core`, no HTTP hop |
-| `crates/xtask` | Developer entry point, fourteen subcommands — build and run: `dev`, `lint`, `verify-icons`, `package`, `deb`; database: `migrate`, `backup`, `restore`, `healthcheck`, `vector-count`; policy gates: `gate` (the app builds empty), `unwrap-policy` (no production unwrap or panic), `budgets` (function length and discarded results against a baseline), `strip-comments --check` (the zero-comment policy). Run them as `cargo xtask <command>`; see [CONTRIBUTING.md](CONTRIBUTING.md). |
+| --- | --- |
+| `app-shell` | The egui desktop application: 22 pages, theming (light/dark), command palette, toasts, confirm dialogs, renderer choice (`glow` by default, `wgpu` via `SPP_RENDERER=wgpu`) |
+| `core` | Domain logic: Help Scout provider + sync engine, local mirror, search and vector index, AI layer, automation, SLA, outreach, crypto, sandbox |
+| `catalog` | The AI tool catalog and its typed surface |
+| `xtask` | Build automation: policy gates, packaging (.deb, AppImage), budgets, health checks |
 
-The 23 shell pages: Shell, Dashboard, Inbox, Customers, Knowledge, Reports,
-Operations, AI Center, Automation, Connectors, Custom Objects, Incidents,
-Issue Radar, Notifications, Onboarding, Organizations, Outreach, Search,
-Settings, Support Graph, Sync Health, Diagnostics, Live Chats.
+Boot chain on every start: migrate legacy data directory → acquire the single-instance lock → open SQLite and apply all migrations → build boot services (real Help Scout provider when credentials resolve, otherwise a fully functional empty mode) → start the vector index, background workers (job loop, adaptive auto-sync, maintenance, stale-job sweep, notification/customer-event/intelligence sweeps, connector refresh) and the OAuth/webhook loopback listener → render the shell. Pages invalidate reactively off a central event bus, so every view stays fresh during long syncs.
 
-The superseded design material — the HTML mockups of the reskin (Design Lab
-v1–v3), the UX audit reports and the pre-1.11 manuals — is kept in the
-private [SupportOS-Plus-archive](https://github.com/kimpearce888/SupportOS-Plus-archive)
-repository, so this repository carries only production files.
+Help Scout stays the system of record for conversation history: the sync engine performs checkpointed initial and incremental syncs with cancel support, the mirror serves reads locally, and writes (replies, notes, status changes) go out through a retry-budgeted outbound job queue with an inbound webhook endpoint for push updates.
 
-## Key design decisions
+## Configuration & data
 
-- **Native egui shell.** The Phase 4 cutover replaced the Leptos/WASM frontend
-  and the Tauri 2 webview shell with a single eframe/egui desktop app — no
-  browser engine, no CSP plumbing, no wasm target. Pages query the core
-  directly through the `DbHandle` facade (writer lane + 2 WAL reader
-  connections behind it); live updates flow over the in-process `EventBus`
-  and wake the render loop on demand.
-- **sqlite-vec vector index (decision D4).** The chunk count sits far below the
-  100k gate, so dense vectors live in a `vec0` SQLite table behind the
-  `VectorStore` trait — the store stays swappable, and there is no external
-  vector-database server to run or babysit.
-- **Loopback listener.** A minimal `127.0.0.1` HTTP listener serves exactly two
-  routes: `POST /webhook` (Help Scout event ingress, HMAC-SHA1 verified) and
-  `GET /oauth/callback` (single-use state, code exchange) — the only inbound
-  network surface of the desktop app.
-- **SQLite everywhere.** `rusqlite` (bundled) for tickets, conversations and docs;
-  business-minutes SLA math with full IANA timezone parity (`jiff`).
-- **One crypto module.** All encrypted artifacts (`.sosync` sync bundles, settings
-  exports) share `core::crypto`: scrypt key derivation + AES-256-GCM sealing,
-  written once and tested.
-- **Local AI adapters.** LM Studio, Ollama and generic OpenAI-compatible endpoints
-  via `reqwest` with SSE streaming — pointed at `localhost` services only.
-- **Hardened input handling.** `ammonia` HTML sanitization, bounded NFA regex
-  (no ReDoS surface), SSRF-guarded URL parsing for connectors, and a
-  Landlock + seccomp sandbox around pdf/docx parsing — a default feature of
-  the app (`cargo run`, `cargo xtask dev`, the tests and the shipped packages
-  all parse inside it). Kernels without Landlock degrade to seccomp-only,
-  logged. The only unsandboxed build is an explicit
-  `--no-default-features`, and it logs a warning on the first parse.
-- **Small release binaries.** LTO + `opt-level = "s"` + stripped symbols.
+| What | Where / how |
+| --- | --- |
+| Data directory | `~/.local/share/supportos-plus/` (honors `XDG_DATA_HOME`) |
+| Database | `supportos-plus.db` (bundled SQLite — no server process) |
+| Key store | `secrets.key` — AES-256-GCM key, created 0600, never overwritten |
+| Vector index | `vectors/` — toggleable in Settings → Semantic search, rebuildable |
+| Renderer | `SPP_RENDERER=glow` (default) or `wgpu` |
+| Smoke test | `SPP_SMOKE=1` — headless boot-chain + every-page render check |
+| OAuth port | `SPP_LOOPBACK_PORT` — override the loopback listener port |
+| Log level | Settings → Log level (structured JSON logging) |
+| AI kill switch | Settings → AI enabled (single switch, confirm-protected) |
 
-## Building from source
+## FAQ
 
-Requires the pinned Rust toolchain (see `rust-toolchain.toml`) and no build-time
-system packages — the egui shell needs no webkit and no wasm target. At runtime
-a machine needs the usual Linux desktop graphics stack: an X11 (or Wayland)
-session, `libxkbcommon-x11`, and a GL or Vulkan implementation (Mesa;
-software rendering via llvmpipe/lavapipe works fine on GPU-less and headless
-setups).
+**Does SupportOS+ need Help Scout?**
+No. It boots in a fully functional empty mode — dashboards, knowledge base, custom objects, automation and every tool work on local data. Connecting Help Scout adds conversation mirroring, live chats, webhooks and outbound writes.
 
-```sh
-cargo xtask dev
-cargo xtask lint
-cargo xtask package   # AppImage → target/appimage/SupportOS-Plus-x86_64.AppImage
-cargo xtask deb       # .deb     → target/deb/supportos-plus_<version>_amd64.deb
-cargo test            # unit tests (crypto round-trips, HMAC vectors, SLA math, page models)
-```
+**Does it phone home?**
+No telemetry, no account, no hosted component. Network use is limited to what you configure: Help Scout API sync, your own AI endpoints, and an explicit "Check for Updates" action that queries GitHub releases.
 
-The `sandbox` feature (Landlock + seccomp around pdf/docx parsing) is on by
-default for the app. It needs Linux: a build that requests it on another
-system stops with a compile error that names the opt-out. Opting out is an
-explicit decision — `cargo run -p supportos-plus-app-shell --no-default-features`
-— and such a build logs one warning when it first parses a document.
+**Where is my data, and what format?**
+In one directory you own: `~/.local/share/supportos-plus/` — a standard SQLite database file (readable by any SQLite client), the vector index, and sealed credentials. JSON and CSV export are built in.
 
-`cargo xtask` works because `.cargo/config.toml` aliases it to
-`cargo run --locked -p supportos-plus-xtask --`.
+**Which AI providers work?**
+Any OpenAI-compatible endpoint, including a locally running LM Studio instance — set base URL, API key (optional) and model per role. Analysis runs through the same role assignment, and a golden-set evaluation mode lets you score a model before enabling it.
 
-`xtask package` stages the AppDir (release binary, `.desktop` entry, hicolor
-icons, `AppRun`) and runs `appimagetool` — located via `APPIMAGETOOL`, cached
-under `target/tools/`, or downloaded from the official 1.9.1 release pinned
-per arch (x86_64 + aarch64) with sha256 verification (a test forbids the
-rolling `continuous` tag — it cannot be checksum-pinned), together with the
-pinned type-2 runtime handed over via `--runtime-file`.
-The AppImage bundles the X11 keyboard libraries (`libxkbcommon`,
-`libxkbcommon-x11`, `libxcb-xkb`) from the build host so it also opens windows
-on GUI-less systems, so the build host must have `libxkbcommon0
-libxkbcommon-x11-0 libxcb-xkb1` installed (every desktop machine has them; CI
-installs them explicitly). `xtask deb` stages the same payload for dpkg and
-packs it with `dpkg-deb --root-owner-group`. The Tauri-era msi/nsis/dmg/app
-targets are gone; the two Linux packages are the complete packaging surface.
+**Is my customers' data sent to an AI?**
+Only if you enable the AI layer and choose an endpoint. Point the roles at LM Studio on localhost and nothing leaves the machine. Kill switches disable every AI feature at once, and AI tools are read-only with per-tool permissioning.
 
-## Verification
+**What does "local-first" mean for a team?**
+SupportOS+ is a workstation tool: one database per machine, no shared server to run. Use it for personal support work, evaluation, data custody and analysis alongside your shared help desk.
 
-- **CI (every push to main):** the no-simulation gate (the xtask `gate`
-  subcommand — the app builds empty), the unwrap/panic policy gate (xtask
-  `unwrap-policy`: zero production unwraps, one allowlisted
-  constant-regex expect), the complexity budgets (xtask `budgets`: no
-  function over 100 lines and no discarded result outside the baseline),
-  fmt, icon verification, the zero-comment check
-  (xtask `strip-comments --check`), clippy (`-D warnings`,
-  including a 20-lint zero-fire pedantic set) across the workspace and the
-  `sandbox` feature, the full workspace test suite plus the sandbox-feature
-  tests, `cargo-deny` advisories/licenses/bans/sources with every feature
-  enabled and for the x86_64 Linux, aarch64 Linux and x86_64 Windows
-  targets, and the kittest snapshot locks (the reskin drift gate — the
-  205 golden snapshot images under `crates/app-shell/tests/snapshots`,
-  diff-locked on lavapipe). A second job runs `cargo check` for every
-  workspace target on Windows (built without the Linux-only `sandbox`
-  feature). A third job adds an AppImage build, a
-  `.deb` build, and boot-chain smoke runs of both packages (`SPP_SMOKE=1`
-  verifies logging, single-instance lock, migrations, boot services,
-  background workers and the loopback listener), on x86_64 and arm64.
-  Workflow actions are pinned to commit hashes. A weekly maintenance
-  workflow measures test coverage (`cargo llvm-cov`) and runs the ignored
-  benchmark tests.
-- **Release pipeline (every tag):** builds both packages for x86_64 and for
-  arm64 on the ubuntu:22.04 glibc 2.35 baseline, installs each `.deb`
-  through APT on clean ubuntu:22.04 / ubuntu:24.04 / debian:12 containers
-  of its own architecture (dependency resolution,
-  desktop entry + icons, boot smoke, GUI launch under Xvfb using only the
-  declared dependencies, reinstall, uninstall with user data preserved,
-  purge), launches both AppImages under Xvfb, then publishes the release
-  with SHA-256 checksums and live-verified download links. Nothing is
-  published unless every step passes.
+**How is this different from web help desks (FreeScout, Zammad…)?**
+Those are self-hosted servers you operate. SupportOS+ is a native desktop application: nothing to deploy, nothing to patch on the server side, full offline capability, and a GUI that starts from your application menu.
 
-## Contributing and reporting a problem
+**Which architectures and distros are supported?**
+x86_64 (amd64) and arm64 (aarch64). The `.deb` targets Ubuntu 22.04 LTS / 24.04 LTS and Debian 12+ (glibc 2.35 baseline, verified by installing on all three in CI); the AppImage runs on any modern desktop with the same baseline.
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request: it
-lists the local checks that CI runs (the xtask gates, clippy, the tests,
-cargo-deny) and the policies they enforce. Please report security problems
-privately as described in [SECURITY.md](SECURITY.md), not in a public issue.
-The end-user manual is [docs/USER_MANUAL.md](docs/USER_MANUAL.md).
+**I upgraded from the old 0.2.x app. Where did my data go?**
+It moved. On first launch the app renames the legacy `supportos-plusplus` directory to `supportos-plus` in place — database, keys and vector store included.
+
+## Project
+
+- **User manual:** [docs/USER_MANUAL.md](docs/USER_MANUAL.md)
+- **Changelog:** [CHANGELOG.md](CHANGELOG.md)
+- **Security policy:** [SECURITY.md](SECURITY.md) · **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md) · **Code of conduct:** [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- **Releases:** [github.com/kimpearce888/SupportOS-Plus/releases](https://github.com/kimpearce888/SupportOS-Plus/releases)
+- **Landing page:** [kimpearce888.github.io/SupportOS-Plus](https://kimpearce888.github.io/SupportOS-Plus/)
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE). Built with Rust, egui, SQLite (bundled), rusqlite, AES-256-GCM, Landlock and seccomp.

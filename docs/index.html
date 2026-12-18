@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <title>SupportOS+ — Local-First Help Desk for Linux | Help Scout Mirroring, AI Copilot, SLA &amp; Automation</title>
+  <meta name="description" content="SupportOS+ is a free, open-source, local-first customer support desktop application for Linux (x86_64 &amp; arm64, Ubuntu 22.04+/Debian 12+). Mirrors your Help Scout workspace into a local SQLite database, adds hybrid semantic search, an optional AI copilot (LM Studio or any OpenAI-compatible endpoint), SLA reports, agent workload, automation with approvals, outreach campaigns, issue radar and a knowledge base. Install via .deb or run the AppImage — no server, no account, no telemetry." />
+  <meta name="keywords" content="help desk software Linux, open source help desk, customer support app, Help Scout client, local-first, desktop ticketing, AI copilot support, LM Studio, semantic search tickets, SLA reports, support automation, knowledge base, outreach campaigns, SQLite, privacy-first, Ubuntu, Debian, AppImage, .deb" />
+  <meta name="author" content="kimpearce888" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <meta name="theme-color" content="#0b0e14" />
+  <link rel="canonical" href="https://kimpearce888.github.io/SupportOS-Plus/" />
+
+  <!-- Open Graph (SMO) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SupportOS+" />
+  <meta property="og:title" content="SupportOS+ — The Local-First Help Desk for Linux" />
+  <meta property="og:description" content="Your Help Scout workspace mirrored to your machine: hybrid search, optional AI copilot, SLA tracking, automation and outreach. Free, open source, no server, no account, no telemetry." />
+  <meta property="og:url" content="https://kimpearce888.github.io/SupportOS-Plus/" />
+  <meta property="og:image" content="https://kimpearce888.github.io/SupportOS-Plus/assets/img/og-banner.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="SupportOS+ — Local-first help desk for Linux, with the dashboard screenshot and supported platform badges" />
+  <meta property="og:locale" content="en_US" />
+
+  <!-- Twitter / X (SMO) -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="SupportOS+ — The Local-First Help Desk for Linux" />
+  <meta name="twitter:description" content="Free, open-source Linux desktop app that mirrors Help Scout locally: hybrid search, optional AI copilot, SLA, automation, outreach. .deb or AppImage." />
+  <meta name="twitter:image" content="https://kimpearce888.github.io/SupportOS-Plus/assets/img/og-banner.png" />
+  <meta name="twitter:image:alt" content="SupportOS+ dashboard screenshot with platform badges" />
+
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon.png" />
+  <link rel="icon" type="image/png" sizes="256x256" href="assets/img/icon-256.png" />
+  <link rel="apple-touch-icon" href="assets/img/icon-256.png" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+
+  <!-- Structured data for AI search engines and rich results -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "SupportOS+",
+        "alternateName": "SupportOS-Plus",
+        "applicationCategory": "BusinessApplication",
+        "applicationSubCategory": "Customer Support / Help Desk",
+        "operatingSystem": "Linux (x86_64, arm64; glibc 2.35+ — Ubuntu 22.04 LTS+, Debian 12+)",
+        "softwareVersion": "1.11.2",
+        "datePublished": "2026-12-18",
+        "author": { "@type": "Person", "name": "kimpearce888" },
+        "license": "https://opensource.org/licenses/MIT",
+        "url": "https://kimpearce888.github.io/SupportOS-Plus/",
+        "downloadUrl": "https://github.com/kimpearce888/SupportOS-Plus/releases/latest",
+        "fileSize": "~10 MB (.deb), ~13 MB (AppImage)",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "featureList": "Help Scout two-way sync and local mirror, hybrid keyword + vector search, optional AI copilot with bring-your-own endpoints (LM Studio or OpenAI-compatible), SLA schedules and alerts, agent workload and capacity, automation rules with human approval, outreach campaigns and segments, issue radar with clustering, incident workspaces, knowledge base with PDF/DOCX import, live chats, dashboards and reports, JSON/CSV export, AES-256-GCM sealed credentials, Landlock+seccomp document-parsing sandbox",
+        "screenshot": "https://kimpearce888.github.io/SupportOS-Plus/assets/img/inbox-copilot.png",
+        "isAccessibleForFree": true
+      },
+      {
+        "@type": "Organization",
+        "name": "SupportOS+",
+        "url": "https://kimpearce888.github.io/SupportOS-Plus/",
+        "logo": "https://kimpearce888.github.io/SupportOS-Plus/assets/img/icon-256.png",
+        "sameAs": ["https://github.com/kimpearce888/SupportOS-Plus"]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Does SupportOS+ need Help Scout?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. SupportOS+ boots in a fully functional empty mode — dashboards, knowledge base, custom objects, automation and reporting all work on local data. Connecting Help Scout adds conversation mirroring, live chats, webhooks and outbound writes." }
+          },
+          {
+            "@type": "Question",
+            "name": "Does SupportOS+ send my support data anywhere?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. There is no telemetry, no account and no hosted component. Network use is limited to what you configure: Help Scout API sync, your own AI endpoints, and an explicit Check for Updates action that queries GitHub releases." }
+          },
+          {
+            "@type": "Question",
+            "name": "Which AI providers does SupportOS+ support?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Any OpenAI-compatible endpoint, including a locally running LM Studio instance. You assign models per role (chat, embedding, analysis) in the AI Center, can score models with a golden-set evaluation mode, and can disable every AI feature with one kill switch." }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I install SupportOS+ on Ubuntu or Debian?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Download the .deb for your architecture from GitHub Releases and run: sudo apt install ./supportos-plus_1.11.2_amd64.deb (x86_64) or supportos-plus_1.11.2_arm64.deb (arm64). APT resolves every declared dependency automatically. Alternatively run the self-contained AppImage with no installation." }
+          },
+          {
+            "@type": "Question",
+            "name": "Which Linux versions does SupportOS+ support?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Any Linux distribution with glibc 2.35 or newer — Ubuntu 22.04 LTS, Ubuntu 24.04 LTS and Debian 12 or newer — on x86_64 (amd64) and arm64 (aarch64) processors, with an X11 or Wayland desktop session." }
+          },
+          {
+            "@type": "Question",
+            "name": "Where is my data stored?",
+            "acceptedAnswer": { "@type": "Answer", "text": "In ~/.local/share/supportos-plus/ — a standard SQLite database you can open with any SQLite client, a vector index, JSON and CSV exports you can generate at any time, and credentials sealed with AES-256-GCM. Uninstalling the package never deletes your data." }
+          },
+          {
+            "@type": "Question",
+            "name": "Is my customers' data sent to an AI model?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Only if you enable the optional AI layer and choose an endpoint. Point the model roles at LM Studio on localhost and nothing leaves your machine. AI tools are read-only, permissioned per tool, and a single kill switch disables all AI features at once." }
+          },
+          {
+            "@type": "Question",
+            "name": "How is SupportOS+ different from self-hosted web help desks?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Self-hosted web help desks are server software you deploy and maintain. SupportOS+ is a native desktop application: nothing to deploy, no server to patch, full offline capability, and it starts from your application menu like any other app." }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#top" aria-label="SupportOS+ home">
+        <img src="assets/img/icon-256.png" alt="" width="28" height="28" />
+        <span>SupportOS<b>+</b></span>
+      </a>
+      <nav aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#install">Install</a>
+        <a href="#security">Security</a>
+        <a href="#faq">FAQ</a>
+        <a class="btn btn-ghost" href="https://github.com/kimpearce888/SupportOS-Plus" rel="noopener">GitHub</a>
+        <a class="btn btn-primary" href="#install">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="wrap hero-grid">
+        <div>
+          <p class="eyebrow">Free &amp; open source · MIT · v1.11.2</p>
+          <h1>The local-first help desk for Linux</h1>
+          <p class="lede">
+            SupportOS+ mirrors your <strong>Help Scout</strong> workspace into a local
+            <strong>SQLite</strong> database and layers on everything the day-to-day needs:
+            <strong>hybrid search</strong>, an <strong>optional AI copilot</strong> that talks to
+            <strong>LM Studio</strong> or any OpenAI-compatible endpoint, SLA tracking,
+            automation with human approval and outreach campaigns.
+            No server. No account. No telemetry. Your data stays yours.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary btn-lg" href="#install">Download for Linux</a>
+            <a class="btn btn-ghost btn-lg" href="https://github.com/kimpearce888/SupportOS-Plus" rel="noopener">View source on GitHub</a>
+          </div>
+          <ul class="badges" aria-label="Platform support">
+            <li>Ubuntu 22.04 LTS+</li>
+            <li>Debian 12+</li>
+            <li>x86_64 &amp; arm64</li>
+            <li>.deb + .AppImage</li>
+            <li>X11 &amp; Wayland</li>
+          </ul>
+        </div>
+        <figure class="hero-shot">
+          <img src="assets/img/inbox-copilot.png" alt="SupportOS+ inbox: conversation reader with status, priority, tags, snooze and ratings; composer with AI Draft; Copilot panel showing signals, summary and a suggested reply" loading="eager" />
+          <figcaption>Real application render — the Inbox with the dockable AI Copilot panel.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="value" aria-label="What problem SupportOS+ solves">
+      <div class="wrap value-grid">
+        <div class="value-card">
+          <h3>Own your support data</h3>
+          <p>Every conversation, metric and analysis lives in one SQLite file under
+             <code>~/.local/share/supportos-plus/</code>. Search and reports work offline;
+             JSON and CSV export are built in; uninstalling never deletes your data.</p>
+        </div>
+        <div class="value-card">
+          <h3>AI on your terms</h3>
+          <p>The AI layer is optional and points at endpoints <em>you</em> choose — LM Studio on
+             localhost or any OpenAI-compatible API. Read-only, permissioned tools; one kill
+             switch disables every AI feature at once.</p>
+        </div>
+        <div class="value-card">
+          <h3>Operations, not spreadsheets</h3>
+          <p>SLA schedules per mailbox, agent workload with a capacity model, automation rules
+             with approval gates, issue clustering, incident workspaces and do-not-contact-aware
+             outreach — computed locally, always.</p>
+        </div>
+        <div class="value-card">
+          <h3>Install and go</h3>
+          <p>A verified <code>.deb</code> or a self-contained AppImage. First launch initializes
+             the database and walks you through connecting Help Scout with OAuth —
+             no compiler, no Docker, no manual dependency hunting.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="features" id="features">
+      <div class="wrap">
+        <h2>Everything a support workstation needs</h2>
+        <p class="section-sub">22 purpose-built screens, one native window. Implemented, tested and shipped in v1.11.2.</p>
+        <div class="grid">
+          <article><h3>Inbox</h3><p>Views, search and filters; a reader with status, priority, state, tags, snooze and ratings; Reply/Note composer with saved replies and AI drafts you approve before sending.</p></article>
+          <article><h3>Help Scout sync</h3><p>Checkpointed initial + incremental syncs, a local mirror for instant offline reads, retry-budgeted outbound writes and an inbound webhook endpoint.</p></article>
+          <article><h3>Hybrid search</h3><p>Keyword tokenization fused with vector similarity (reciprocal rank fusion) across tickets, customers and knowledge — with filters and export.</p></article>
+          <article><h3>Knowledge base</h3><p>Markdown docs in collections, PDF/DOCX/CSV/JSON import, chunked embeddings, freshness tracking, a Help Center view and AI-drafted articles that wait for human approval.</p></article>
+          <article><h3>AI Center &amp; Copilot</h3><p>Endpoints, per-role models, concurrency, usage analytics and golden-set evals; per-conversation signals, summaries, recall and drafted replies.</p></article>
+          <article><h3>Dashboard &amp; reports</h3><p>First-response and resolution times, backlog, ratings, per-day volume, breakdowns by mailbox/tag/channel/team/agent, anomaly insights and digests.</p></article>
+          <article><h3>SLA &amp; workload</h3><p>Per-mailbox business hours and targets, breach alerts, an operations triage surface, capacity model and suggested assignees.</p></article>
+          <article><h3>Automation</h3><p>Trigger-and-action rules; write actions can require human approval and queue up for one-click decisions in Operations.</p></article>
+          <article><h3>Outreach</h3><p>Criteria-based segments with previews, campaigns with pause/resume/retry controls, per-campaign reports and a do-not-contact list every campaign respects.</p></article>
+          <article><h3>Issue Radar &amp; incidents</h3><p>AI-derived alerts, automatic clustering of related conversations, known issues with counts, and incident workspaces with notes and releases.</p></article>
+          <article><h3>Support Graph &amp; custom objects</h3><p>Link people, organizations, products and issues into an explorable graph; define custom types with fields and links when tickets aren't enough.</p></article>
+          <article><h3>Live chats, diagnostics &amp; more</h3><p>Beacon chat mirroring, an event log and audit trail, sync health with checkpoints, notifications with @mentions, light/dark themes and a command palette.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="how" id="how">
+      <div class="wrap">
+        <h2>How it works</h2>
+        <div class="steps">
+          <div class="step"><span>1</span><h3>Install</h3><p>Grab the <code>.deb</code> for Ubuntu/Debian (APT resolves all dependencies) or run the AppImage anywhere. Launch <strong>SupportOS+</strong> from your application menu.</p></div>
+          <div class="step"><span>2</span><h3>Connect</h3><p>The onboarding checklist walks you through Help Scout OAuth (a local loopback callback, credentials sealed with AES-256-GCM) and the first sync — or skip it and work locally.</p></div>
+          <div class="step"><span>3</span><h3>Work</h3><p>Everything runs on your machine: reads come from the local mirror, reports and SLA math are computed locally, and the optional AI layer talks only to the endpoints you configured.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="shots" aria-label="Screenshots">
+      <div class="wrap">
+        <h2>See it</h2>
+        <figure>
+          <img src="assets/img/dashboard.png" alt="Dashboard with metric cards, a new-conversations-per-day chart, issue radar alerts and mailbox, tag and channel breakdowns" loading="lazy" />
+          <figcaption>Dashboard — every card labels its data source (Help Scout / local / AI-derived).</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/img/ai-center.png" alt="AI Center with endpoints, models per role, usage analytics and kill switches" loading="lazy" />
+          <figcaption>AI Center — endpoints, per-role models, usage analytics, golden-set evals, kill switches.</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/img/knowledge.png" alt="Knowledge page with documents, collections, sources, freshness and the Help Center" loading="lazy" />
+          <figcaption>Knowledge — documents, collections, sources, freshness and the Help Center.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="install" id="install">
+      <div class="wrap">
+        <h2>Install SupportOS+ on Linux</h2>
+        <p class="section-sub">Version 1.11.2 · built and verified by CI from commit <code>9235d0a</code> ·
+          <a href="https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.11.2" rel="noopener">all downloads and checksums on GitHub Releases</a></p>
+
+        <div class="install-grid">
+          <div class="install-card">
+            <h3>.deb — Ubuntu 22.04 LTS+ / Debian 12+</h3>
+            <p>APT resolves every declared dependency automatically. Launch from the application menu as <strong>SupportOS+</strong>.</p>
+<pre><code id="deb-code"># x86_64 (amd64)
+curl -fsSLO https://github.com/kimpearce888/SupportOS-Plus/releases/download/v1.11.2/supportos-plus_1.11.2_amd64.deb
+sudo apt install ./supportos-plus_1.11.2_amd64.deb
+
+# arm64 (aarch64)
+curl -fsSLO https://github.com/kimpearce888/SupportOS-Plus/releases/download/v1.11.2/supportos-plus_1.11.2_arm64.deb
+sudo apt install ./supportos-plus_1.11.2_arm64.deb</code></pre>
+            <button class="copy" data-target="deb-code" type="button">Copy commands</button>
+          </div>
+
+          <div class="install-card">
+            <h3>AppImage — no installation, any modern desktop</h3>
+            <p>Self-contained: bundles everything except your display server and GL/Vulkan driver.</p>
+<pre><code id="appimage-code"># x86_64
+chmod +x SupportOS-Plus-1.11.2-x86_64.AppImage
+./SupportOS-Plus-1.11.2-x86_64.AppImage
+
+# arm64
+chmod +x SupportOS-Plus-1.11.2-aarch64.AppImage
+./SupportOS-Plus-1.11.2-aarch64.AppImage</code></pre>
+            <button class="copy" data-target="appimage-code" type="button">Copy commands</button>
+          </div>
+        </div>
+
+        <div class="install-notes">
+          <p><strong>Verify a download:</strong> <code>sha256sum -c SHA256SUMS.txt</code> — checksums and
+             <code>BUILD-INFO.txt</code> (commit, version, build environment) ship with every release.</p>
+          <p><strong>First launch:</strong> the app creates <code>~/.local/share/supportos-plus/</code> by itself,
+             then the onboarding checklist connects Help Scout and runs the initial sync. Upgrading from a pre-1.0 0.2.x install
+             migrates your old data directory in place on first run.</p>
+          <p><strong>Requirements:</strong> glibc 2.35+ (Ubuntu 22.04 LTS / Debian 12 or newer), x86_64 or arm64,
+             X11 or Wayland session, Mesa or any GPU driver, ~200 MB disk. Uninstall keeps your data: <code>sudo apt remove supportos-plus</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="security" id="security">
+      <div class="wrap">
+        <h2>Security &amp; privacy by construction</h2>
+        <div class="sec-grid">
+          <div><h3>Sealed credentials</h3><p>OAuth tokens and API keys are encrypted at rest with AES-256-GCM, bound to their purpose via associated data, written atomically with 0600 key files in 0700 directories.</p></div>
+          <div><h3>Sandboxed parsing</h3><p>Imported PDF/DOCX/CSV/JSON files are parsed inside a Landlock + seccomp sandbox — filesystem access restricted to the data directory, compute-only syscall allow-list.</p></div>
+          <div><h3>Local by default</h3><p>No telemetry, no account, no hosted service. The only network traffic is the Help Scout sync, your AI endpoints, and an explicit update check.</p></div>
+          <div><h3>Audit &amp; diagnostics</h3><p>Every background event, outbound delivery and error is recorded in an event log with filters; sensitive actions land in an audit trail; crashes write a diagnostic report.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="faq" id="faq">
+      <div class="wrap">
+        <h2>Frequently asked questions</h2>
+        <details>
+          <summary>Does SupportOS+ need Help Scout?</summary>
+          <p>No. It boots in a fully functional empty mode — dashboards, knowledge base, custom objects, automation and reports all work on local data. Connecting Help Scout adds conversation mirroring, live chats, webhooks and outbound writes.</p>
+        </details>
+        <details>
+          <summary>Does SupportOS+ phone home?</summary>
+          <p>No telemetry, no account, no hosted component. Network use is limited to what you configure: Help Scout API sync, your own AI endpoints, and an explicit "Check for Updates" action that queries GitHub releases.</p>
+        </details>
+        <details>
+          <summary>Which AI providers work with it?</summary>
+          <p>Any OpenAI-compatible endpoint, including a locally running LM Studio instance — set base URL, optional API key and model per role (chat, embedding, analysis). A golden-set evaluation mode lets you score a model before enabling it, and one kill switch disables every AI feature at once.</p>
+        </details>
+        <details>
+          <summary>Is my customers' data sent to an AI?</summary>
+          <p>Only if you enable the AI layer and choose an endpoint. Point the roles at LM Studio on localhost and nothing leaves the machine. AI tools are read-only with per-tool permissioning, and connectors must be explicitly marked "Allow AI".</p>
+        </details>
+        <details>
+          <summary>Where is my data, and what format?</summary>
+          <p>In one directory you own: <code>~/.local/share/supportos-plus/</code> — a standard SQLite database readable by any SQLite client, the vector index, and sealed credentials. JSON and CSV export are built in; backups with restore too.</p>
+        </details>
+        <details>
+          <summary>Which distros and architectures are supported?</summary>
+          <p>Ubuntu 22.04 LTS, Ubuntu 24.04 LTS, Debian 12 and anything with glibc 2.35+, on x86_64 (amd64) and arm64 (aarch64). The .deb is CI-verified by installing on all three distros; the AppImage runs on any modern desktop with the same baseline.</p>
+        </details>
+        <details>
+          <summary>How is it different from self-hosted web help desks?</summary>
+          <p>Those are servers you deploy and maintain. SupportOS+ is a native desktop application: nothing to deploy, no server to patch, full offline capability, and it starts from your application menu like any other app.</p>
+        </details>
+        <details>
+          <summary>Is it free?</summary>
+          <p>Yes — MIT-licensed, free and open source. The full source is on GitHub, built with a pinned toolchain and reproducible CI.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="final-cta">
+      <div class="wrap">
+        <h2>Ready to own your support data?</h2>
+        <p>Download v1.11.2, install in one command, and connect Help Scout in the onboarding checklist.</p>
+        <div class="cta-row center">
+          <a class="btn btn-primary btn-lg" href="https://github.com/kimpearce888/SupportOS-Plus/releases/latest" rel="noopener">Get SupportOS+</a>
+          <a class="btn btn-ghost btn-lg" href="https://github.com/kimpearce888/SupportOS-Plus/blob/main/docs/USER_MANUAL.md" rel="noopener">Read the user manual</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-grid">
+      <div>
+        <a class="brand" href="#top"><img src="assets/img/icon-256.png" alt="" width="22" height="22" /><span>SupportOS<b>+</b></span></a>
+        <p>Local-first help desk for Linux. MIT licensed, open source, no telemetry.</p>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <a href="https://github.com/kimpearce888/SupportOS-Plus" rel="noopener">Source code</a>
+        <a href="https://github.com/kimpearce888/SupportOS-Plus/releases" rel="noopener">Releases</a>
+        <a href="https://github.com/kimpearce888/SupportOS-Plus/blob/main/CHANGELOG.md" rel="noopener">Changelog</a>
+      </div>
+      <div>
+        <h4>Docs</h4>
+        <a href="https://github.com/kimpearce888/SupportOS-Plus/blob/main/docs/USER_MANUAL.md" rel="noopener">User manual</a>
+        <a href="https://github.com/kimpearce888/SupportOS-Plus/blob/main/SECURITY.md" rel="noopener">Security policy</a>
+        <a href="https://github.com/kimpearce888/SupportOS-Plus/blob/main/CONTRIBUTING.md" rel="noopener">Contributing</a>
+      </div>
+    </div>
+    <p class="fine">© 2026 kimpearce888 · SupportOS+ is not affiliated with Help Scout. Built with Rust, egui and SQLite.</p>
+  </footer>
+
+  <script>
+    (function () {
+      "use strict";
+      document.querySelectorAll("button.copy").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var el = document.getElementById(btn.getAttribute("data-target"));
+          if (el && navigator.clipboard) {
+            navigator.clipboard.writeText(el.textContent.trim()).then(function () {
+              btn.textContent = "Copied";
+              setTimeout(function () { btn.textContent = "Copy commands"; }, 1600);
+            });
+          }
+        });
+      });
+      document.querySelectorAll('a[href^="#"]').forEach(function (a) {
+        a.addEventListener("click", function (e) {
+          var t = document.querySelector(a.getAttribute("href"));
+          if (t) { e.preventDefault(); t.scrollIntoView({ behavior: "smooth" }); }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
