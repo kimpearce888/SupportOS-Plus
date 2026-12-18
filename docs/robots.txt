@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://kimpearce888.github.io/SupportOS-Plus/sitemap.xml
