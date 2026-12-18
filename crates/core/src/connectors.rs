@@ -687,13 +687,22 @@ async fn refresh_inner(
     connector: &Value,
     data_dir: &Path,
 ) -> Result<RefreshResult> {
+    refresh_inner_with(conn, connector, data_dir, &checked_client).await
+}
+
+async fn refresh_inner_with(
+    conn: &crate::db::DbHandle,
+    connector: &Value,
+    data_dir: &Path,
+    client_for: ClientSource<'_>,
+) -> Result<RefreshResult> {
     let connector = {
         let c = conn.write_guard();
         let mut prepared = connector.clone();
         attach_credentials(&c, &mut prepared)?;
         prepared
     };
-    let rows = fetch_rows(&connector, data_dir).await?;
+    let rows = fetch_rows(&connector, data_dir, client_for).await?;
     let fetched_at = sqlite_now();
     let schema = infer_schema(&rows);
     let connector_id = connector.get("id").and_then(|v| v.as_i64()).unwrap_or(0);
@@ -872,7 +881,19 @@ async fn pinned_client(url: &str) -> Result<reqwest::Client> {
     connector_client(pinned)
 }
 
-async fn fetch_rows(connector: &Value, data_dir: &Path) -> Result<Vec<NormalizedRow>> {
+type ClientFuture =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Result<reqwest::Client>> + Send>>;
+type ClientSource<'a> = &'a (dyn Fn(String) -> ClientFuture + Send + Sync);
+
+fn checked_client(url: String) -> ClientFuture {
+    Box::pin(async move { pinned_client(&url).await })
+}
+
+async fn fetch_rows(
+    connector: &Value,
+    data_dir: &Path,
+    client_for: ClientSource<'_>,
+) -> Result<Vec<NormalizedRow>> {
     let kind = connector.get("kind").and_then(|v| v.as_str()).unwrap_or("");
     let config = connector.get("config").cloned().unwrap_or(Value::Null);
     let key_column = config
@@ -952,85 +973,8 @@ async fn fetch_rows(connector: &Value, data_dir: &Path) -> Result<Vec<Normalized
             normalize_rows(Value::Array(rows), key_column.as_deref(), "table rows")
         }
         "http" => {
-            let url = config.get("url").and_then(|v| v.as_str()).unwrap_or("");
-            let client = pinned_client(url).await?;
-            let mut request = client
-                .get(url)
-                .header("Accept", "application/json, text/csv, text/plain")
-                .timeout(std::time::Duration::from_millis(HTTP_TIMEOUT_MS));
             let auth = connector.get("auth").cloned().unwrap_or(Value::Null);
-            let mode = auth.get("mode").and_then(|v| v.as_str()).unwrap_or("");
-            if mode == "header"
-                && let (Some(name), Some(value)) = (
-                    auth.get("headerName").and_then(|v| v.as_str()),
-                    auth.get("headerValue").and_then(|v| v.as_str()),
-                )
-            {
-                request = request.header(name, value);
-            }
-            if mode == "bearer"
-                && let Some(token) = auth.get("token").and_then(|v| v.as_str())
-            {
-                request = request.header("Authorization", format!("Bearer {token}"));
-            }
-            let response = request
-                .send()
-                .await
-                .map_err(|e| Error::Config(format!("http: {e}")))?;
-            if !response.status().is_success() {
-                return Err(Error::Config(format!(
-                    "HTTP {}",
-                    response.status().as_u16()
-                )));
-            }
-            if let Some(len) = response.content_length()
-                && len > HTTP_MAX_BYTES
-            {
-                return Err(Error::Config(format!(
-                    "response too large ({}MB > 10MB cap)",
-                    len / 1024 / 1024
-                )));
-            }
-            let content_type = response
-                .headers()
-                .get("content-type")
-                .and_then(|v| v.to_str().ok())
-                .unwrap_or("")
-                .to_lowercase();
-            let mut body: Vec<u8> = Vec::new();
-            let mut stream = response;
-            while let Some(chunk) = stream
-                .chunk()
-                .await
-                .map_err(|e| Error::Config(format!("read: {e}")))?
-            {
-                if body.len() + chunk.len() > HTTP_MAX_BYTES as usize {
-                    return Err(Error::Config(
-                        "response exceeded the 10MB cap mid-stream".into(),
-                    ));
-                }
-                body.extend_from_slice(&chunk);
-            }
-            let body_text = String::from_utf8_lossy(&body).to_string();
-            let trimmed = body_text.trim_start();
-            if content_type.contains("json") || trimmed.starts_with('{') || trimmed.starts_with('[')
-            {
-                let payload: Value = serde_json::from_str(&body_text)
-                    .map_err(|e| Error::Config(format!("invalid JSON: {e}")))?;
-                normalize_rows(payload, key_column.as_deref(), "the JSON response")
-            } else if content_type.contains("csv") || content_type.contains("plain") {
-                let rows = parse_csv(&body_text, MAX_ROWS_PER_CONNECTOR);
-                normalize_rows(Value::Array(rows), key_column.as_deref(), "CSV rows")
-            } else {
-                Err(Error::Config(format!(
-                    "unsupported content type: {}",
-                    if content_type.is_empty() {
-                        "(none)"
-                    } else {
-                        &content_type
-                    }
-                )))
-            }
+            fetch_http(&config, &auth, key_column.as_deref(), client_for).await
         }
         _ => Err(Error::Config(format!(
             "unsupported connector kind: {}",
@@ -1039,6 +983,90 @@ async fn fetch_rows(connector: &Value, data_dir: &Path) -> Result<Vec<Normalized
     }
 }
 
+async fn fetch_http(
+    config: &Value,
+    auth: &Value,
+    key_column: Option<&str>,
+    client_for: ClientSource<'_>,
+) -> Result<Vec<NormalizedRow>> {
+    let url = config.get("url").and_then(|v| v.as_str()).unwrap_or("");
+    let client = client_for(url.to_string()).await?;
+    let mut request = client
+        .get(url)
+        .header("Accept", "application/json, text/csv, text/plain")
+        .timeout(std::time::Duration::from_millis(HTTP_TIMEOUT_MS));
+    let mode = auth.get("mode").and_then(|v| v.as_str()).unwrap_or("");
+    if mode == "header"
+        && let (Some(name), Some(value)) = (
+            auth.get("headerName").and_then(|v| v.as_str()),
+            auth.get("headerValue").and_then(|v| v.as_str()),
+        )
+    {
+        request = request.header(name, value);
+    }
+    if mode == "bearer"
+        && let Some(token) = auth.get("token").and_then(|v| v.as_str())
+    {
+        request = request.header("Authorization", format!("Bearer {token}"));
+    }
+    let response = request
+        .send()
+        .await
+        .map_err(|e| Error::Config(format!("http: {e}")))?;
+    if !response.status().is_success() {
+        return Err(Error::Config(format!(
+            "HTTP {}",
+            response.status().as_u16()
+        )));
+    }
+    if let Some(len) = response.content_length()
+        && len > HTTP_MAX_BYTES
+    {
+        return Err(Error::Config(format!(
+            "response too large ({}MB > 10MB cap)",
+            len / 1024 / 1024
+        )));
+    }
+    let content_type = response
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_lowercase();
+    let mut body: Vec<u8> = Vec::new();
+    let mut stream = response;
+    while let Some(chunk) = stream
+        .chunk()
+        .await
+        .map_err(|e| Error::Config(format!("read: {e}")))?
+    {
+        if body.len() + chunk.len() > HTTP_MAX_BYTES as usize {
+            return Err(Error::Config(
+                "response exceeded the 10MB cap mid-stream".into(),
+            ));
+        }
+        body.extend_from_slice(&chunk);
+    }
+    let body_text = String::from_utf8_lossy(&body).to_string();
+    let trimmed = body_text.trim_start();
+    if content_type.contains("json") || trimmed.starts_with('{') || trimmed.starts_with('[') {
+        let payload: Value = serde_json::from_str(&body_text)
+            .map_err(|e| Error::Config(format!("invalid JSON: {e}")))?;
+        normalize_rows(payload, key_column, "the JSON response")
+    } else if content_type.contains("csv") || content_type.contains("plain") {
+        let rows = parse_csv(&body_text, MAX_ROWS_PER_CONNECTOR);
+        normalize_rows(Value::Array(rows), key_column, "CSV rows")
+    } else {
+        Err(Error::Config(format!(
+            "unsupported content type: {}",
+            if content_type.is_empty() {
+                "(none)"
+            } else {
+                &content_type
+            }
+        )))
+    }
+}
 pub(crate) fn parse_csv(text: &str, max_rows: usize) -> Vec<Value> {
     let mut records: Vec<Vec<String>> = Vec::new();
     let mut field = String::new();
@@ -1241,32 +1269,69 @@ mod batch31_tests {
 }
 
 #[cfg(test)]
-mod pinned_client_tests {
-    use super::*;
+mod test_server {
     use std::io::{Read, Write};
+    use std::time::{Duration, Instant};
 
-    fn serve_once(body: &'static str) -> (u16, std::thread::JoinHandle<String>) {
+    pub(super) fn serve_once(
+        status: &'static str,
+        content_type: &'static str,
+        body: &'static str,
+    ) -> (u16, std::thread::JoinHandle<String>) {
         let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("bind");
         let port = listener.local_addr().expect("local address").port();
+        listener
+            .set_nonblocking(true)
+            .expect("non-blocking listener");
         let thread = std::thread::spawn(move || {
-            let (mut stream, _) = listener.accept().expect("accept");
-            let mut request = [0u8; 2048];
-            let read = stream.read(&mut request).unwrap_or(0);
+            let started = Instant::now();
+            let mut stream = loop {
+                match listener.accept() {
+                    Ok((stream, _)) => break stream,
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                        if started.elapsed() > Duration::from_secs(10) {
+                            return String::new();
+                        }
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(error) => panic!("accept: {error}"),
+                }
+            };
+            stream.set_nonblocking(false).expect("blocking stream");
+            let mut request = Vec::new();
+            let mut buffer = [0u8; 2048];
+            loop {
+                let read = stream.read(&mut buffer).unwrap_or(0);
+                if read == 0 {
+                    break;
+                }
+                request.extend_from_slice(&buffer[..read]);
+                if request.windows(4).any(|w| w == b"\r\n\r\n") {
+                    break;
+                }
+            }
             let response = format!(
-                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\n\
+                 Connection: close\r\n\r\n{body}",
                 body.len()
             );
             stream
                 .write_all(response.as_bytes())
                 .expect("write the response");
-            String::from_utf8_lossy(&request[..read]).into_owned()
+            String::from_utf8_lossy(&request).into_owned()
         });
         (port, thread)
     }
+}
+
+#[cfg(test)]
+mod pinned_client_tests {
+    use super::test_server::serve_once;
+    use super::*;
 
     #[test]
     fn a_pinned_client_reaches_the_checked_addresses_only() {
-        let (port, server) = serve_once("a,b\n1,2\n");
+        let (port, server) = serve_once("200 OK", "text/csv", "a,b\n1,2\n");
         let addresses = vec!["127.0.0.1".to_string()];
         let url = format!("http://connector.test:{port}/rows.csv");
         let body = tokio::runtime::Builder::new_current_thread()
@@ -1312,6 +1377,7 @@ mod pinned_client_tests {
 
 #[cfg(test)]
 mod audp12_tests {
+    use super::test_server::serve_once;
     use super::*;
     use crate::db::DbHandle;
     use crate::event_bus::EventBus;
@@ -1874,6 +1940,171 @@ mod audp12_tests {
             })
             .expect_err("missing id rejected");
         assert!(err.to_string().contains("not found"), "got: {err}");
+        crate::settings::clear_master_key_for_tests();
+    }
+
+    fn pinned_source(port: u16) -> impl Fn(String) -> ClientFuture + Send + Sync {
+        move |_: String| -> ClientFuture {
+            Box::pin(async move {
+                let addresses = vec!["127.0.0.1".to_string()];
+                connector_client(Some(("connector.test", port, &addresses)))
+            })
+        }
+    }
+
+    fn refresh_over_http(handle: &DbHandle, id: i64, port: u16) -> Result<RefreshResult> {
+        let dir = crate::testkit::TempDir::new("spp-http-refresh");
+        let connector = handle
+            .with_read(|conn| get(conn, id))
+            .expect("the connector is readable")
+            .expect("the connector exists");
+        runtime().block_on(refresh_inner_with(
+            handle,
+            &connector,
+            &dir,
+            &pinned_source(port),
+        ))
+    }
+
+    fn create_http_at(conn: &Connection, port: u16, auth: &Value) -> i64 {
+        create(
+            conn,
+            "Ledger",
+            "http",
+            &json!({"kind": "http", "url": format!("http://connector.test:{port}/rows.csv")}),
+            auth,
+            "manual",
+            3600,
+            false,
+        )
+        .expect("the connector is created")["id"]
+            .as_i64()
+            .expect("id")
+    }
+
+    fn sync_state(conn: &Connection, id: i64) -> (Option<String>, Option<String>, Option<i64>) {
+        conn.query_row(
+            "SELECT last_sync_status, last_sync_error, last_sync_rows FROM connectors
+             WHERE id = ?1",
+            params![id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .expect("the sync state")
+    }
+
+    fn stored_row_count(conn: &Connection, id: i64) -> i64 {
+        conn.query_row(
+            "SELECT COUNT(*) FROM connector_rows WHERE connector_id = ?1",
+            params![id],
+            |r| r.get(0),
+        )
+        .expect("the stored rows")
+    }
+
+    #[test]
+    fn a_refresh_sends_the_sealed_bearer_token_to_the_pinned_server() {
+        let _g = key_guard();
+        crate::settings::set_master_key_for_tests([7u8; 32]);
+        let (port, server) = serve_once("200 OK", "text/csv", "sku,amount\nA-1,10\nA-2,20\n");
+        let handle = db();
+        let id = handle.with_write(|conn| {
+            create_http_at(
+                conn,
+                port,
+                &json!({"mode": "bearer", "token": "tok-secret"}),
+            )
+        });
+
+        let result = refresh_over_http(&handle, id, port).expect("the fetch completes");
+
+        assert!(result.ok, "{:?}", result.error);
+        assert_eq!(result.rows, 2);
+        let request = server.join().expect("the server thread");
+        assert!(request.starts_with("GET /rows.csv HTTP/1.1"), "{request:?}");
+        assert!(
+            request
+                .to_ascii_lowercase()
+                .contains("authorization: bearer tok-secret\r\n"),
+            "{request:?}"
+        );
+        handle.with_read(|conn| {
+            assert_eq!(
+                sync_state(conn, id),
+                (Some("ok".to_string()), None, Some(2))
+            );
+            assert_eq!(stored_row_count(conn, id), 2);
+            assert!(!stored_auth_text(conn, id).contains("tok-secret"));
+        });
+        crate::settings::clear_master_key_for_tests();
+    }
+
+    #[test]
+    fn a_refresh_sends_the_sealed_header_value_under_its_header_name() {
+        let _g = key_guard();
+        crate::settings::set_master_key_for_tests([7u8; 32]);
+        let (port, server) = serve_once(
+            "200 OK",
+            "application/json",
+            r#"{"data":[{"sku":"A-1","amount":10},{"sku":"A-2","amount":20}]}"#,
+        );
+        let handle = db();
+        let id = handle.with_write(|conn| {
+            create_http_at(
+                conn,
+                port,
+                &json!({"mode": "header", "headerName": "X-Api-Key", "headerValue": "hv-secret"}),
+            )
+        });
+
+        let result = refresh_over_http(&handle, id, port).expect("the fetch completes");
+
+        assert!(result.ok, "{:?}", result.error);
+        assert_eq!(result.rows, 2);
+        let request = server.join().expect("the server thread");
+        let headers = request.to_ascii_lowercase();
+        assert!(headers.contains("x-api-key: hv-secret\r\n"), "{request:?}");
+        assert!(!headers.contains("authorization:"), "{request:?}");
+        handle.with_read(|conn| {
+            assert_eq!(
+                sync_state(conn, id),
+                (Some("ok".to_string()), None, Some(2))
+            );
+            assert_eq!(stored_row_count(conn, id), 2);
+            let stored = stored_auth_text(conn, id);
+            assert_eq!(stored, r#"{"headerName":"X-Api-Key","mode":"header"}"#);
+        });
+        crate::settings::clear_master_key_for_tests();
+    }
+
+    #[test]
+    fn a_refresh_reports_the_status_of_a_refusing_server() {
+        let _g = key_guard();
+        crate::settings::set_master_key_for_tests([7u8; 32]);
+        let (port, server) = serve_once("401 Unauthorized", "text/plain", "denied\n");
+        let handle = db();
+        let id = handle.with_write(|conn| {
+            create_http_at(
+                conn,
+                port,
+                &json!({"mode": "bearer", "token": "tok-secret"}),
+            )
+        });
+
+        let refused =
+            refresh_over_http(&handle, id, port).expect_err("a refusing server fails the refresh");
+
+        assert!(refused.to_string().contains("HTTP 401"), "{refused}");
+        let request = server.join().expect("the server thread");
+        assert!(
+            request
+                .to_ascii_lowercase()
+                .contains("authorization: bearer tok-secret\r\n"),
+            "{request:?}"
+        );
+        handle.with_read(|conn| {
+            assert_eq!(stored_row_count(conn, id), 0);
+            assert_eq!(sync_state(conn, id), (None, None, None));
+        });
         crate::settings::clear_master_key_for_tests();
     }
 

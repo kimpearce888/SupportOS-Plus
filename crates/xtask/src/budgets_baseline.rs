@@ -97,11 +97,6 @@ pub(super) const LONG_FUNCTIONS: &[LongFunction] = &[
         lines: 135,
     },
     LongFunction {
-        file: "crates/core/src/connectors.rs",
-        name: "fetch_rows",
-        lines: 166,
-    },
-    LongFunction {
         file: "crates/core/src/copilot.rs",
         name: "chat",
         lines: 322,
