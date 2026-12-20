@@ -240,9 +240,8 @@ fn sweep_conversation_events(
                 for m in mentions {
                     if let Some(team_id) = m.team_local_id {
                         let members: Vec<i64> = {
-                            let mut stmt = conn.prepare(
-                                "SELECT user_id FROM team_members WHERE team_id = ?1",
-                            )?;
+                            let mut stmt = conn
+                                .prepare("SELECT user_id FROM team_members WHERE team_id = ?1")?;
                             stmt.query_map(params![team_id], |r| r.get::<_, i64>(0))?
                                 .flatten()
                                 .collect()

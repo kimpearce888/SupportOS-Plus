@@ -139,10 +139,8 @@ fn whole_file_test_modules(root: &Path, files: &[PathBuf]) -> std::collections::
         let text = String::from_utf8_lossy(&bytes).into_owned();
         let analysis = crate::unwrap_policy::strip_for_analysis(&text);
         let lines = split_lines(&analysis);
-        let (_, declared) = crate::unwrap_policy::detect_regions(
-            &lines,
-            path.parent().unwrap_or(path.as_path()),
-        );
+        let (_, declared) =
+            crate::unwrap_policy::detect_regions(&lines, path.parent().unwrap_or(path.as_path()));
         for ext in declared {
             externals.insert(rel_display(&ext, root));
         }

@@ -299,7 +299,10 @@ fn initial_sync_round_trips_the_full_fixture_into_the_mirror() {
         "me (42) + agent (43); the system user mirrors into system_users"
     );
     assert_eq!(
-        count(&db, "SELECT COUNT(*) FROM system_users WHERE remote_id = 44"),
+        count(
+            &db,
+            "SELECT COUNT(*) FROM system_users WHERE remote_id = 44"
+        ),
         1,
         "system user (44) mirrors into the dedicated system_users table"
     );

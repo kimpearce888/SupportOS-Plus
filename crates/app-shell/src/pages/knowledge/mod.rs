@@ -877,12 +877,13 @@ impl KnowledgePage {
                 .clicked()
                     && let Some(engine) = engine
                 {
-                    self.status_message = Some(if crate::pages::sync_health::spawn_docs_sync(db, engine) {
-                        "Help Center sync started…".into()
-                    } else {
-                        "A sync is already running — the Help Center sync was not started."
-                            .into()
-                    });
+                    self.status_message =
+                        Some(if crate::pages::sync_health::spawn_docs_sync(db, engine) {
+                            "Help Center sync started…".into()
+                        } else {
+                            "A sync is already running — the Help Center sync was not started."
+                                .into()
+                        });
                 }
                 if design::button_with_icon(
                     ui,
@@ -897,12 +898,13 @@ impl KnowledgePage {
                 .clicked()
                     && let Some(engine) = engine
                 {
-                    self.status_message =
-                        Some(if crate::pages::sync_health::spawn_docs_reconcile(db, engine) {
+                    self.status_message = Some(
+                        if crate::pages::sync_health::spawn_docs_reconcile(db, engine) {
                             "Help Center reconcile started…".into()
                         } else {
                             "A sync is already running — the reconcile was not started.".into()
-                        });
+                        },
+                    );
                 }
             },
         );

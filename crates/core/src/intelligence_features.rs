@@ -764,8 +764,7 @@ pub fn set_incident_status(conn: &Connection, incident_id: i64, status: &str) ->
                 title: format!("{title} is now “{status}”"),
                 body: None,
                 payload: Some(
-                    serde_json::json!({ "incident_id": incident_id, "status": status })
-                        .to_string(),
+                    serde_json::json!({ "incident_id": incident_id, "status": status }).to_string(),
                 ),
                 dedup_key: format!("n:incident_update:{incident_id}:{status}"),
                 ..Default::default()

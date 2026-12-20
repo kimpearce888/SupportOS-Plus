@@ -35,16 +35,15 @@ pub(crate) fn apply_m063_drop_orphan_tables(conn: &Connection) -> Result<()> {
 }
 
 pub(crate) fn apply_m067_drop_orphan_tables(conn: &Connection) -> Result<()> {
-    const ORPHAN_TABLES: &[&str] = &[
-        "webhook_configs",
-        "known_issue_conversations",
-        "docs",
-    ];
+    const ORPHAN_TABLES: &[&str] = &["webhook_configs", "known_issue_conversations", "docs"];
     for table in ORPHAN_TABLES {
         conn.execute(&format!("DROP TABLE IF EXISTS \"{table}\""), [])?;
     }
     conn.execute("DROP INDEX IF EXISTS idx_docs_collection", [])?;
-    conn.execute("DROP INDEX IF EXISTS idx_known_issue_conversations_conversation", [])?;
+    conn.execute(
+        "DROP INDEX IF EXISTS idx_known_issue_conversations_conversation",
+        [],
+    )?;
     crate::log_failure(
         conn.execute("UPDATE app_state SET schema_version = 58 WHERE id = 1", []),
         "record schema version 58",

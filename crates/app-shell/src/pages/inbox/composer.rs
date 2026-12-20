@@ -259,8 +259,7 @@ impl InboxPage {
                 && let Some((query, start)) = caret_query(&self.composer_body, self.mention_caret)
             {
                 let matches = filter_matches(&self.directory, &query);
-                if let Some((token, _, _)) =
-                    matches.get(self.mention_active.min(matches.len() - 1))
+                if let Some((token, _, _)) = matches.get(self.mention_active.min(matches.len() - 1))
                 {
                     let completed =
                         apply_completion(&self.composer_body, start, token, self.mention_caret);

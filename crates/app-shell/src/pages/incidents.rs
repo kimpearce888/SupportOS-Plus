@@ -611,7 +611,13 @@ impl IncidentsPage {
                 ui.add_space(design::scale::space::SP1);
                 let names: Vec<String> = products
                     .iter()
-                    .map(|p| format!("{} ({})", str_field(p, "product"), i64_field(p, "conversations")))
+                    .map(|p| {
+                        format!(
+                            "{} ({})",
+                            str_field(p, "product"),
+                            i64_field(p, "conversations")
+                        )
+                    })
                     .collect();
                 ui.label(
                     egui::RichText::new(format!("Products: {}", names.join(", ")))
