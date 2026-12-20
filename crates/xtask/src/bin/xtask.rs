@@ -363,8 +363,8 @@ fn run_strip_comments(check: bool, paths: &[String]) -> anyhow::Result<()> {
     })?;
     if check {
         println!(
-            "strip-comments: clean ({}/{} scanned)",
-            stats.files_scanned, stats.files_scanned
+            "strip-comments: clean ({}/{} scanned had comments)",
+            stats.files_with_comments, stats.files_scanned
         );
     } else {
         println!(

@@ -160,7 +160,7 @@ SupportOS+ is a single Rust workspace of four crates:
 
 | Crate | Role |
 | --- | --- |
-| `app-shell` | The egui desktop application: 22 pages, theming (light/dark), command palette, toasts, confirm dialogs, renderer choice (`glow` by default, `wgpu` via `SPP_RENDERER=wgpu`) |
+| `app-shell` | The egui desktop application: 23 pages, theming (light/dark), command palette, toasts, confirm dialogs, renderer choice (`glow` by default, `wgpu` via `SPP_RENDERER=wgpu`) |
 | `core` | Domain logic: Help Scout provider + sync engine, local mirror, search and vector index, AI layer, automation, SLA, outreach, crypto, sandbox |
 | `catalog` | The AI tool catalog and its typed surface |
 | `xtask` | Build automation: policy gates, packaging (.deb, AppImage), budgets, health checks |

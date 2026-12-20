@@ -279,9 +279,9 @@ pub(crate) fn sync_now_button(
     }
 }
 
-pub(crate) fn spawn_docs_sync(db: &DbHandle, engine: &Arc<SyncEngine>) {
+pub(crate) fn spawn_docs_sync(db: &DbHandle, engine: &Arc<SyncEngine>) -> bool {
     if engine.is_running() {
-        return;
+        return false;
     }
     let engine = Arc::clone(engine);
     let db = db.clone();
@@ -336,12 +336,14 @@ pub(crate) fn spawn_docs_sync(db: &DbHandle, engine: &Arc<SyncEngine>) {
                 "log the job error",
             );
         });
+        return false;
     }
+    true
 }
 
-pub(crate) fn spawn_docs_reconcile(db: &DbHandle, engine: &Arc<SyncEngine>) {
+pub(crate) fn spawn_docs_reconcile(db: &DbHandle, engine: &Arc<SyncEngine>) -> bool {
     if engine.is_running() {
-        return;
+        return false;
     }
     let engine = Arc::clone(engine);
     let db = db.clone();
@@ -396,7 +398,9 @@ pub(crate) fn spawn_docs_reconcile(db: &DbHandle, engine: &Arc<SyncEngine>) {
                 "log the job error",
             );
         });
+        return false;
     }
+    true
 }
 
 pub(crate) fn spawn_provider_ping(db: &DbHandle) {

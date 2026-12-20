@@ -147,7 +147,7 @@ At the very bottom of the sidebar is a theme row — **"switch to dark theme"** 
 - A small **freshness pill** showing your sync status, for example:
   - **"syncing…"** (blue) — a sync is running right now.
   - **"never synced"** (grey) — no sync has happened yet.
-  - **"synced 45s ago"** (green) — all good; turns **amber** after 30 minutes and **red** after that.
+  - **"synced 45s ago"** (green) — all good; turns **amber** after 2 minutes and **red** after 30 minutes.
   - Clicking the pill opens the **Sync Health** page.
 
 ### The command palette (Ctrl+K)

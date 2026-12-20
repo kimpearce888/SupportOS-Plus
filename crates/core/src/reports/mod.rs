@@ -126,7 +126,7 @@ pub(crate) fn get_dashboard_metrics(
         .unwrap_or_default();
 
     let total: i64 = conn.query_row(
-        &format!("SELECT COUNT(*) FROM conversations WHERE 1=1 {mailbox_clause}"),
+        &format!("SELECT COUNT(*) FROM conversations WHERE deleted_at IS NULL {mailbox_clause}"),
         [],
         |r| r.get(0),
     )?;
@@ -143,13 +143,19 @@ pub(crate) fn get_dashboard_metrics(
     )?;
 
     let closed: i64 = conn.query_row(
-        &format!("SELECT COUNT(*) FROM conversations WHERE status = 'closed' {mailbox_clause}"),
+        &format!(
+            "SELECT COUNT(*) FROM conversations
+             WHERE status = 'closed' AND deleted_at IS NULL {mailbox_clause}"
+        ),
         [],
         |r| r.get(0),
     )?;
 
     let active: i64 = conn.query_row(
-        &format!("SELECT COUNT(*) FROM conversations WHERE status = 'active' {mailbox_clause}"),
+        &format!(
+            "SELECT COUNT(*) FROM conversations
+             WHERE status = 'active' AND deleted_at IS NULL {mailbox_clause}"
+        ),
         [],
         |r| r.get(0),
     )?;
@@ -1179,9 +1185,19 @@ pub(crate) struct FrictionFactors {
 pub(crate) const HIGH_FRICTION_THRESHOLD: f64 = 0.6;
 
 pub(crate) fn compute_friction(conn: &Connection, conversation_id: i64) -> Result<FrictionScore> {
+    let remote_id: i64 = conn
+        .query_row(
+            "SELECT COALESCE(remote_id, ?1) FROM conversations WHERE id = ?1",
+            params![conversation_id],
+            |r| r.get(0),
+        )
+        .unwrap_or(conversation_id);
+
     let message_count: i64 = conn
         .query_row(
-            "SELECT COUNT(*) FROM activity_events WHERE conversation_id = ?1 AND event_type = 'message'",
+            "SELECT COUNT(*) FROM activity_events
+             WHERE conversation_id = ?1
+               AND event_type IN ('customer_message','human_agent_message')",
             params![conversation_id],
             |r| r.get(0),
         )
@@ -1191,7 +1207,7 @@ pub(crate) fn compute_friction(conn: &Connection, conversation_id: i64) -> Resul
         .query_row(
             "SELECT (julianday(closed_at) - julianday(created_at)) * 24
              FROM conversations WHERE remote_id = ?1 AND closed_at IS NOT NULL",
-            params![conversation_id],
+            params![remote_id],
             |r| r.get(0),
         )
         .ok()
@@ -1202,7 +1218,7 @@ pub(crate) fn compute_friction(conn: &Connection, conversation_id: i64) -> Resul
             "SELECT COUNT(*) FROM ticket_state_transitions
              WHERE conversation_remote_id = ?1 AND to_state = 'active'
              AND from_state = 'closed'",
-            params![conversation_id],
+            params![remote_id],
             |r| r.get(0),
         )
         .unwrap_or(0);
@@ -1214,7 +1230,7 @@ pub(crate) fn compute_friction(conn: &Connection, conversation_id: i64) -> Resul
                AND attribute = 'escalation_signal'
                AND value = 'true'
                AND superseded_at IS NULL)",
-            params![conversation_id],
+            params![remote_id],
             |r| r.get::<_, i64>(0),
         )
         .map(|v: i64| v != 0)
@@ -1727,7 +1743,7 @@ mod item56_tests {
         conn.execute(
             "INSERT INTO conversations (id, remote_id, number, subject, preview, status,
                                         customer_local_id, created_at, closed_at)
-             VALUES (10, 10, 10, 'rough ride', 'p', 'closed', 1,
+             VALUES (10, 1010, 7, 'rough ride', 'p', 'closed', 1,
                      '2026-01-01T00:00:00.000Z', '2026-01-04T00:00:00.000Z')",
             [],
         )
@@ -1735,7 +1751,7 @@ mod item56_tests {
         for i in 0..21 {
             conn.execute(
                 "INSERT INTO activity_events (conversation_id, event_type, actor_type, occurred_at, dedup_key)
-                 VALUES (10, 'message', 'customer', ?1, ?2)",
+                 VALUES (10, 'customer_message', 'customer', ?1, ?2)",
                 params![
                     format!("2026-01-0{}T00:00:{:02}.000Z", 1 + (i % 4), i),
                     format!("m-{i}")
@@ -1743,6 +1759,19 @@ mod item56_tests {
             )
             .expect("activity event");
         }
+        conn.execute(
+            "INSERT INTO ticket_state_transitions (conversation_remote_id, from_state, to_state, actor_type)
+             VALUES (1010, 'closed', 'active', 'customer')",
+            [],
+        )
+        .expect("reopen transition");
+        conn.execute(
+            "INSERT INTO ai_attributes (conversation_id, attribute, value, value_type,
+                                        confidence, source, schema_version)
+             VALUES (10, 'escalation_signal', 'true', 'bool', 'high', 'ai', '1')",
+            [],
+        )
+        .expect("escalation attribute");
 
         let (computed, high) = recompute_recent_friction(&conn, 100).expect("recompute");
         assert_eq!(computed, 1);

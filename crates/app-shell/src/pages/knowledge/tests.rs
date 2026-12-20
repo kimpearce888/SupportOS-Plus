@@ -536,6 +536,7 @@ fn import_file_action_updates_page_state() {
     assert!(page.documents.is_empty());
 
     page.import_file_action(&db, "note.md");
+    page.wait_for_import(&db);
     assert_eq!(
         page.status_message.as_deref(),
         Some("Imported 1 document(s) from file.")
@@ -545,6 +546,7 @@ fn import_file_action_updates_page_state() {
     assert_eq!(page.documents.len(), 1);
 
     page.import_file_action(&db, "../escape.md");
+    page.wait_for_import(&db);
     assert!(page.error.is_some_and(|e| e.contains("knowledge-import")));
 }
 

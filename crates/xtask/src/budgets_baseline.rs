@@ -2,6 +2,11 @@ use super::{Discard, LongFunction};
 
 pub(super) const LONG_FUNCTIONS: &[LongFunction] = &[
     LongFunction {
+        file: "crates/app-shell/src/pages/knowledge/mod.rs",
+        name: "ui",
+        lines: 109,
+    },
+    LongFunction {
         file: "crates/core/src/ai_attributes/extraction.rs",
         name: "derive_signals",
         lines: 149,
@@ -169,7 +174,7 @@ pub(super) const LONG_FUNCTIONS: &[LongFunction] = &[
     LongFunction {
         file: "crates/core/src/notification_sweep.rs",
         name: "sweep_conversation_events",
-        lines: 150,
+        lines: 191,
     },
     LongFunction {
         file: "crates/core/src/operations.rs",

@@ -114,6 +114,7 @@ pub struct DiagnosticsPage {
     filter: LevelFilter,
     message: Option<String>,
     error: Option<String>,
+    highlight_job: Option<i64>,
 }
 
 impl DiagnosticsPage {
@@ -127,7 +128,12 @@ impl DiagnosticsPage {
             filter: LevelFilter::All,
             message: None,
             error: None,
+            highlight_job: None,
         }
+    }
+
+    pub(crate) fn open_job(&mut self, id: i64) {
+        self.highlight_job = Some(id);
     }
 
     pub(crate) fn invalidate(&mut self) {
@@ -222,7 +228,7 @@ impl DiagnosticsPage {
         sync_reports_card_ui(ui, &runs);
         ui.add_space(10.0);
 
-        outbound_deliveries_card_ui(ui, db);
+        outbound_deliveries_card_ui(ui, db, self.highlight_job);
         if clear_requested {
             return Some(NavRequest::Confirm(ConfirmRequest::clear_diagnostics_log(
                 events.len(),
@@ -493,7 +499,7 @@ fn sync_reports_card_ui(ui: &mut egui::Ui, runs: &[SyncRunRow]) {
     );
 }
 
-fn outbound_deliveries_card_ui(ui: &mut egui::Ui, db: &DbHandle) {
+fn outbound_deliveries_card_ui(ui: &mut egui::Ui, db: &DbHandle, highlight_job: Option<i64>) {
     let (out_stats, failed_rows) = db.with_read(|conn| {
         let stats = spp_core::outbound::stats(conn);
         let mut stmt = conn
@@ -523,6 +529,12 @@ fn outbound_deliveries_card_ui(ui: &mut egui::Ui, db: &DbHandle) {
                      assignments are dispatched to Help Scout within seconds.",
             );
         } else {
+            if highlight_job.is_some_and(|id| failed_rows.iter().any(|(job, ..)| *job == id)) {
+                design::hint_text(
+                    ui,
+                    "The job you followed from Notifications is highlighted below.",
+                );
+            }
             design::data_table(
                 ui,
                 "diagnostics-outbound",
@@ -531,10 +543,26 @@ fn outbound_deliveries_card_ui(ui: &mut egui::Ui, db: &DbHandle) {
                 22.0,
                 |ui, i| {
                     let (id, kind, at, error) = &failed_rows[i];
-                    ui.monospace(egui::RichText::new(id.to_string()).size(12.5));
-                    ui.monospace(egui::RichText::new(kind.as_str()).size(12.5));
-                    ui.monospace(egui::RichText::new(at.as_str()).size(12.0).weak());
-                    ui.monospace(egui::RichText::new(error.as_str()).size(11.5).weak());
+                    let highlighted = highlight_job.is_some_and(|h| h == *id);
+                    let (job_text, kind_text, at_text, error_text) = if highlighted {
+                        (
+                            egui::RichText::new(id.to_string()).size(12.5).strong(),
+                            egui::RichText::new(kind.as_str()).size(12.5).strong(),
+                            egui::RichText::new(at.as_str()).size(12.0).strong(),
+                            egui::RichText::new(error.as_str()).size(11.5).strong(),
+                        )
+                    } else {
+                        (
+                            egui::RichText::new(id.to_string()).size(12.5),
+                            egui::RichText::new(kind.as_str()).size(12.5),
+                            egui::RichText::new(at.as_str()).size(12.0).weak(),
+                            egui::RichText::new(error.as_str()).size(11.5).weak(),
+                        )
+                    };
+                    ui.monospace(job_text);
+                    ui.monospace(kind_text);
+                    ui.monospace(at_text);
+                    ui.monospace(error_text);
                 },
             );
         }

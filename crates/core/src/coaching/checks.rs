@@ -501,8 +501,8 @@ fn internal_leakage_corpus(
     corpus.extend(collect_internal_fields(
         conn,
         conv.id,
-        "SELECT ki.title, ki.internal_explanation, ki.known_cause FROM known_issue_conversations kic
-            JOIN known_issues ki ON ki.id = kic.known_issue_id WHERE kic.conversation_id = ?1",
+        "SELECT ki.title, ki.internal_explanation, ki.known_cause FROM known_issue_links kil
+            JOIN known_issues ki ON ki.id = kil.known_issue_id WHERE kil.conversation_id = ?1",
         &|title, field, _| format!("known issue \"{title}\" {field} (internal)"),
     ));
     corpus.extend(internal_document_corpus(conn, conv.id));

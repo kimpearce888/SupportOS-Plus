@@ -135,6 +135,11 @@ impl OutreachPage {
         self.report = Some(db.with_read(|conn| spp_core::outreach::campaign_report(conn, id)));
     }
 
+    pub(crate) fn open_campaign(&mut self, db: &DbHandle, id: i64) {
+        self.selected = Some(id);
+        self.reload_report(db, id);
+    }
+
     fn set_message(&mut self, message: impl Into<String>) {
         self.message = Some(message.into());
         self.message_at = Some(std::time::Instant::now());

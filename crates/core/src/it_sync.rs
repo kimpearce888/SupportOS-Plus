@@ -295,8 +295,16 @@ fn initial_sync_round_trips_the_full_fixture_into_the_mirror() {
     assert_eq!(count(&db, "SELECT COUNT(*) FROM accounts"), 1);
     assert_eq!(
         count(&db, "SELECT COUNT(*) FROM users"),
-        3,
-        "me (42) + agent (43) + system user (44)"
+        2,
+        "me (42) + agent (43); the system user mirrors into system_users"
+    );
+    assert_eq!(
+        count(
+            &db,
+            "SELECT COUNT(*) FROM system_users WHERE remote_id = 44"
+        ),
+        1,
+        "system user (44) mirrors into the dedicated system_users table"
     );
     assert_eq!(count(&db, "SELECT COUNT(*) FROM teams"), 1);
     assert_eq!(count(&db, "SELECT COUNT(*) FROM mailboxes"), 2);
@@ -366,7 +374,11 @@ fn initial_sync_round_trips_the_full_fixture_into_the_mirror() {
     tag_names.sort();
     assert_eq!(tag_names, vec!["login".to_string(), "urgent".to_string()]);
 
-    assert_eq!(count(&db, "SELECT COUNT(*) FROM user_statuses"), 3);
+    assert_eq!(
+        count(&db, "SELECT COUNT(*) FROM user_statuses"),
+        2,
+        "statuses sweep only real users; the system user is not swept"
+    );
 
     assert_eq!(crate::sync_engine::get_state(&db.write_guard()), "LIVE");
     let (run_state, finished_at, errors): (String, Option<String>, i64) = db

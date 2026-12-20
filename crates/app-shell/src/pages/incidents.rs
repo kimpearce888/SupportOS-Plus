@@ -33,6 +33,7 @@ pub struct IncidentsPage {
     customers: Vec<serde_json::Value>,
     notes: Vec<serde_json::Value>,
     releases: Vec<serde_json::Value>,
+    impact: Option<serde_json::Value>,
     show_new: bool,
     new_title: String,
     new_status: String,
@@ -87,6 +88,7 @@ impl IncidentsPage {
             customers: Vec::new(),
             notes: Vec::new(),
             releases: Vec::new(),
+            impact: None,
             show_new: false,
             new_title: String::new(),
             new_status: "investigating".into(),
@@ -111,6 +113,7 @@ impl IncidentsPage {
         self.loaded = false;
         self.rows.clear();
         self.detail = None;
+        self.impact = None;
     }
 
     fn reload_list(&mut self, db: &DbHandle) {
@@ -141,13 +144,14 @@ impl IncidentsPage {
     }
 
     fn reload_detail(&mut self, db: &DbHandle, id: i64) {
-        let (detail, conversations, customers, notes, releases) = db.with_read(|conn| {
+        let (detail, conversations, customers, notes, releases, impact) = db.with_read(|conn| {
             (
                 spp_core::incident_workspace::incident_detail(conn, id),
                 spp_core::incident_workspace::list_conversations(conn, id, 100),
                 spp_core::incident_workspace::affected_customers(conn, id, 100),
                 spp_core::incident_workspace::list_notes(conn, id, 100),
                 spp_core::incident_workspace::list_releases(conn, id),
+                spp_core::issue_impact::for_incident(conn, id),
             )
         });
         self.detail = detail;
@@ -155,6 +159,7 @@ impl IncidentsPage {
         self.customers = customers;
         self.notes = notes;
         self.releases = releases;
+        self.impact = impact;
         self.sync_editors();
     }
 
@@ -542,6 +547,9 @@ impl IncidentsPage {
                 incident_detail_header(ui, &incident, t);
                 design::divider(ui);
 
+                self.impact_card_ui(ui, t);
+                ui.add_space(design::scale::space::SP2);
+
                 let nav = self.lifecycle_card_ui(ui, db, &incident);
                 if panel_nav.is_none() {
                     panel_nav = nav;
@@ -561,6 +569,65 @@ impl IncidentsPage {
         );
         self.panel_open = panel_open;
         panel_nav
+    }
+
+    fn impact_card_ui(&mut self, ui: &mut egui::Ui, t: &'static design::Tokens) {
+        let Some(impact) = self.impact.clone() else {
+            return;
+        };
+        let trend = str_field(&impact, "trend");
+        let growth = impact.get("growth_rate_7d").cloned().unwrap_or_default();
+        let direction = str_field(&growth, "direction");
+        design::card_titled(ui, "Impact", None, |ui| {
+            ui.horizontal(|ui| {
+                impact_stat(ui, t, "Conversations", &impact, "affected_conversations");
+                ui.separator();
+                impact_stat(ui, t, "Customers", &impact, "affected_customers");
+                ui.separator();
+                impact_stat(ui, t, "Organizations", &impact, "affected_organizations");
+                ui.separator();
+                impact_stat(ui, t, "Waiting", &impact, "customer_waiting_count");
+            });
+            ui.add_space(design::scale::space::SP1);
+            ui.horizontal(|ui| {
+                ui.label(
+                    egui::RichText::new(format!("7-day growth: {direction}"))
+                        .size(design::scale::text::SMALL)
+                        .color(t.muted_foreground),
+                );
+                ui.separator();
+                ui.label(
+                    egui::RichText::new(format!("trend: {trend}"))
+                        .size(design::scale::text::SMALL)
+                        .color(t.muted_foreground),
+                );
+            });
+            let products = impact
+                .get("products")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default();
+            if !products.is_empty() {
+                ui.add_space(design::scale::space::SP1);
+                let names: Vec<String> = products
+                    .iter()
+                    .map(|p| {
+                        format!(
+                            "{} ({})",
+                            str_field(p, "product"),
+                            i64_field(p, "conversations")
+                        )
+                    })
+                    .collect();
+                ui.label(
+                    egui::RichText::new(format!("Products: {}", names.join(", ")))
+                        .size(design::scale::text::SMALL)
+                        .color(t.muted_foreground),
+                );
+            }
+            ui.add_space(design::scale::space::SP1);
+            design::hint_text(ui, &str_field(&impact, "note"));
+        });
     }
 
     fn workspace_text_cards(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
@@ -919,6 +986,7 @@ impl IncidentsPage {
         self.panel_open = false;
         self.selected = None;
         self.detail = None;
+        self.impact = None;
     }
 
     fn new_incident_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
@@ -1047,6 +1115,28 @@ fn incident_row(ui: &mut egui::Ui, row: &serde_json::Value) -> Option<i64> {
         },
     );
     picked
+}
+
+fn impact_stat(
+    ui: &mut egui::Ui,
+    t: &'static design::Tokens,
+    label: &str,
+    impact: &serde_json::Value,
+    key: &str,
+) {
+    ui.vertical(|ui| {
+        ui.label(
+            egui::RichText::new(label)
+                .size(design::scale::text::META)
+                .color(t.muted_foreground),
+        );
+        ui.label(
+            egui::RichText::new(i64_field(impact, key).to_string())
+                .size(design::scale::text::BODY)
+                .strong()
+                .color(t.foreground),
+        );
+    });
 }
 
 fn incident_detail_header(

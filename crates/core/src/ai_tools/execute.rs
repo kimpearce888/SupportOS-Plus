@@ -628,8 +628,8 @@ fn tool_get_supportos_metadata(conn: &Connection, args: &serde_json::Map<String,
                     (SELECT m.name FROM mailboxes m WHERE m.id = c.mailbox_local_id),
                     c.closed_at, c.first_customer_message_at, c.first_response_at,
                     c.last_customer_reply_at, c.last_human_agent_response_at, c.customer_waiting_since,
-                    (SELECT kic.known_issue_id FROM known_issue_conversations kic
-                      WHERE kic.conversation_id = c.id LIMIT 1)
+                    (SELECT kil.known_issue_id FROM known_issue_links kil
+                      WHERE kil.conversation_id = c.id LIMIT 1)
                FROM conversations c WHERE c.number = ?1 AND c.deleted_at IS NULL",
             params![num],
             |r| {
@@ -1225,10 +1225,10 @@ fn tool_get_customer_memory(
     };
     let issue_rows: Vec<(String, Option<String>, Option<String>)> = conn
         .prepare(
-            "SELECT ki.title, ki.status, MAX(kic.linked_at)
-               FROM known_issue_conversations kic
-               JOIN known_issues ki ON ki.id = kic.known_issue_id
-               JOIN conversations c ON c.id = kic.conversation_id
+            "SELECT ki.title, ki.status, MAX(kil.id)
+               FROM known_issue_links kil
+               JOIN known_issues ki ON ki.id = kil.known_issue_id
+               JOIN conversations c ON c.id = kil.conversation_id
               WHERE c.customer_local_id = ?1
               GROUP BY ki.id ORDER BY 3 DESC LIMIT 5",
         )

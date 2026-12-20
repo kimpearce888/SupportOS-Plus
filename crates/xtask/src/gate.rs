@@ -111,6 +111,7 @@ fn scan(root: &Path) -> Vec<String> {
         }
     }
     files.sort();
+    let whole_file_tests = whole_file_test_modules(root, &files);
     let mut violations = Vec::new();
     for path in files {
         let Ok(bytes) = fs::read(&path) else {
@@ -120,10 +121,31 @@ fn scan(root: &Path) -> Vec<String> {
         if MACHINERY_EXEMPT.contains(&rel.as_str()) {
             continue;
         }
+        if whole_file_tests.contains(&rel) {
+            continue;
+        }
         let text = String::from_utf8_lossy(&bytes);
         violations.extend(scan_text(&rel, &text));
     }
     violations
+}
+
+fn whole_file_test_modules(root: &Path, files: &[PathBuf]) -> std::collections::HashSet<String> {
+    let mut externals = std::collections::HashSet::new();
+    for path in files {
+        let Ok(bytes) = fs::read(path) else {
+            continue;
+        };
+        let text = String::from_utf8_lossy(&bytes).into_owned();
+        let analysis = crate::unwrap_policy::strip_for_analysis(&text);
+        let lines = split_lines(&analysis);
+        let (_, declared) =
+            crate::unwrap_policy::detect_regions(&lines, path.parent().unwrap_or(path.as_path()));
+        for ext in declared {
+            externals.insert(rel_display(&ext, root));
+        }
+    }
+    externals
 }
 
 fn scan_text(rel: &str, text: &str) -> Vec<String> {

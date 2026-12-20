@@ -249,6 +249,14 @@ impl ShellApp {
                 self.page = PageKey::IssueRadar;
                 self.issue_radar.open_known_tab();
             }
+            NavRequest::OpenOutreachCampaign(id) => {
+                self.page = PageKey::Outreach;
+                self.outreach.open_campaign(&self.db, id);
+            }
+            NavRequest::OpenDiagnosticsJob(id) => {
+                self.page = PageKey::Diagnostics;
+                self.diagnostics.open_job(id);
+            }
             NavRequest::Confirm(request) => {
                 if self.pending_confirm.is_some() {
                     tracing::warn!(
