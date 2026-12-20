@@ -56,6 +56,7 @@ pub fn days_before(ts: Timestamp, days: i64) -> Timestamp {
     shifted(ts, Span::new().try_hours(days.saturating_mul(24)), false)
 }
 
+#[cfg(test)]
 #[must_use]
 pub fn hours_before(ts: Timestamp, hours: i64) -> Timestamp {
     shifted(ts, Span::new().try_hours(hours), false)

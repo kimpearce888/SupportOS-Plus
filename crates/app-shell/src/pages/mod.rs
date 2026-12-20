@@ -314,6 +314,7 @@ pub enum NavRequest {
     OpenKnowledgeDoc(i64),
     OpenHelpArticle(i64),
     OpenKnownIssues,
+    OpenIncident(i64),
     OpenOutreachCampaign(i64),
     OpenDiagnosticsJob(i64),
 }

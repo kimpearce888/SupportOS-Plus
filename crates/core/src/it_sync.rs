@@ -154,7 +154,10 @@ fn fixture_handler(fix: &Fixture) -> crate::mockserver::Handler {
             ("GET", "/v2/organizations") => MockResponse::json(
                 200,
                 json!({"_embedded": {"organizations": [
-                    {"id": 5, "name": "Analytical Engines", "domains": ["example.com"]}
+                    {"id": 5, "name": "Analytical Engines", "domains": ["example.com"],
+                     "properties": [
+                        {"definitionRemoteId": 81, "key": "region", "name": "Region", "value": "EU"}
+                     ]}
                 ]}, "page": {"number": 1, "totalPages": 1}}),
             ),
             ("GET", "/v3/customers") if req.query_param("cursor").is_none() => MockResponse::json(
@@ -327,6 +330,22 @@ fn initial_sync_round_trips_the_full_fixture_into_the_mirror() {
         ),
         1
     );
+    assert_eq!(
+        count(&db, "SELECT COUNT(*) FROM organization_properties"),
+        1
+    );
+    let org_region: String = db
+        .with_read(|conn| {
+            conn.query_row(
+                "SELECT op.value FROM organization_properties op
+                 JOIN organizations o ON o.id = op.organization_id
+                 WHERE o.remote_id = 5",
+                [],
+                |r| r.get(0),
+            )
+        })
+        .expect("organization property value");
+    assert_eq!(org_region, "EU");
     assert_eq!(count(&db, "SELECT COUNT(*) FROM saved_replies"), 1);
     assert_eq!(count(&db, "SELECT COUNT(*) FROM workflows"), 2);
 

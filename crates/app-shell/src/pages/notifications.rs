@@ -121,6 +121,14 @@ fn deep_link(record: &NotificationRecord) -> Option<NavRequest> {
     if record.job_id.is_some() {
         return record.job_id.map(NavRequest::OpenDiagnosticsJob);
     }
+    if let Some(id) = record
+        .payload
+        .as_deref()
+        .and_then(|p| serde_json::from_str::<serde_json::Value>(p).ok())
+        .and_then(|v| v["incident_id"].as_i64())
+    {
+        return Some(NavRequest::OpenIncident(id));
+    }
     None
 }
 
@@ -133,6 +141,7 @@ fn deep_link_hover(record: &NotificationRecord) -> Option<String> {
         ),
         NavRequest::OpenCustomer(id) => format!("open this customer's profile (#{id})"),
         NavRequest::OpenKnownIssues => "open Issue Radar on the Known issues tab".to_string(),
+        NavRequest::OpenIncident(id) => format!("open incident #{id} with the detail panel"),
         NavRequest::OpenOutreachCampaign(id) => {
             format!("open Outreach with campaign #{id} selected")
         }
@@ -678,6 +687,14 @@ mod tests {
         assert_eq!(
             deep_link(&link_record(None, None, None, None, Some(11))),
             Some(NavRequest::OpenDiagnosticsJob(11))
+        );
+        let mut incident_record = link_record(None, None, None, None, None);
+        incident_record.payload =
+            Some(serde_json::json!({ "incident_id": 33, "status": "investigating" }).to_string());
+        assert_eq!(
+            deep_link(&incident_record),
+            Some(NavRequest::OpenIncident(33)),
+            "incident updates deep-link through the payload"
         );
         assert_eq!(
             deep_link(&link_record(None, None, None, None, None)),

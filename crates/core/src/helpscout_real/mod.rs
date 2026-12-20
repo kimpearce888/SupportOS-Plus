@@ -490,6 +490,19 @@ impl RealHelpScoutProvider {
                 .unwrap_or_default(),
             created_at: json_str(v, "createdAt"),
             updated_at: json_str(v, "updatedAt"),
+            properties: v["properties"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .map(|p| crate::helpscout::HsOrgPropertyValue {
+                            definition_remote_id: p["definitionRemoteId"].as_i64(),
+                            key: json_str(p, "key"),
+                            name: json_str(p, "name"),
+                            value: json_str(p, "value"),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
         }
     }
 }

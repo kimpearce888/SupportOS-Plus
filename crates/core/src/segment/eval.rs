@@ -594,16 +594,16 @@ impl<'a> SegmentEngine<'a> {
             match cf.op.as_str() {
                 "is_empty" => {
                     where_clauses.push(
-                        "NOT EXISTS (SELECT 1 FROM conversation_fields f WHERE f.conversation_id = c.id
-                           AND f.field_id = ?N_CF1 AND COALESCE(f.text_value, f.value) IS NOT NULL
-                           AND COALESCE(f.text_value, f.value) <> '')".to_string());
+                        "NOT EXISTS (SELECT 1 FROM conversation_field_values f WHERE f.conversation_id = c.id
+                           AND f.field_id = ?N_CF1 AND COALESCE(f.text, f.value) IS NOT NULL
+                           AND COALESCE(f.text, f.value) <> '')".to_string());
                     p.push(integer(cf.field_local_id));
                 }
                 "is_not_empty" => {
                     where_clauses.push(
-                        "EXISTS (SELECT 1 FROM conversation_fields f WHERE f.conversation_id = c.id
-                           AND f.field_id = ?N_CF1 AND COALESCE(f.text_value, f.value) IS NOT NULL
-                           AND COALESCE(f.text_value, f.value) <> '')"
+                        "EXISTS (SELECT 1 FROM conversation_field_values f WHERE f.conversation_id = c.id
+                           AND f.field_id = ?N_CF1 AND COALESCE(f.text, f.value) IS NOT NULL
+                           AND COALESCE(f.text, f.value) <> '')"
                             .to_string(),
                     );
                     p.push(integer(cf.field_local_id));
@@ -613,8 +613,8 @@ impl<'a> SegmentEngine<'a> {
                         return None;
                     }
                     where_clauses.push(
-                        "EXISTS (SELECT 1 FROM conversation_fields f WHERE f.conversation_id = c.id
-                           AND f.field_id = ?N_CF1 AND LOWER(COALESCE(f.text_value, f.value)) = LOWER(?N_CF2))".to_string());
+                        "EXISTS (SELECT 1 FROM conversation_field_values f WHERE f.conversation_id = c.id
+                           AND f.field_id = ?N_CF1 AND LOWER(COALESCE(f.text, f.value)) = LOWER(?N_CF2))".to_string());
                     p.push(integer(cf.field_local_id));
                     p.push(text(&val));
                 }
@@ -623,8 +623,8 @@ impl<'a> SegmentEngine<'a> {
                         return None;
                     }
                     where_clauses.push(
-                        "NOT EXISTS (SELECT 1 FROM conversation_fields f WHERE f.conversation_id = c.id
-                           AND f.field_id = ?N_CF1 AND LOWER(COALESCE(f.text_value, f.value)) = LOWER(?N_CF2))".to_string());
+                        "NOT EXISTS (SELECT 1 FROM conversation_field_values f WHERE f.conversation_id = c.id
+                           AND f.field_id = ?N_CF1 AND LOWER(COALESCE(f.text, f.value)) = LOWER(?N_CF2))".to_string());
                     p.push(integer(cf.field_local_id));
                     p.push(text(&val));
                 }
@@ -633,8 +633,8 @@ impl<'a> SegmentEngine<'a> {
                         return None;
                     }
                     where_clauses.push(
-                        "EXISTS (SELECT 1 FROM conversation_fields f WHERE f.conversation_id = c.id
-                           AND f.field_id = ?N_CF1 AND COALESCE(f.text_value, f.value) LIKE ?N_CF2 ESCAPE '\\')".to_string());
+                        "EXISTS (SELECT 1 FROM conversation_field_values f WHERE f.conversation_id = c.id
+                           AND f.field_id = ?N_CF1 AND COALESCE(f.text, f.value) LIKE ?N_CF2 ESCAPE '\\')".to_string());
                     p.push(integer(cf.field_local_id));
                     p.push(text(&format!("%{}%", escape_like(&val))));
                 }

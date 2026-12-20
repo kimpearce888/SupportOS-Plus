@@ -224,19 +224,6 @@ pub(crate) struct RepeatIssue {
 }
 
 #[derive(Debug, Clone, Serialize)]
-pub struct OverrideRow {
-    pub id: i64,
-    pub field: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub ai_value: Option<String>,
-    pub human_value: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reason: Option<String>,
-    pub created_at: String,
-    pub active: bool,
-}
-
-#[derive(Debug, Clone, Serialize)]
 pub struct CommunicationPreference {
     pub preference: String,
     pub evidence_count: i64,
@@ -291,7 +278,6 @@ pub struct ClientInteractionProfile {
     pub outcomes: Option<SupportOutcomeSummary>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub playbook: Option<ClientPlaybook>,
-    pub overrides: Vec<OverrideRow>,
 }
 
 #[derive(Debug, Clone)]
@@ -790,46 +776,6 @@ pub(crate) fn get_preferences(
                         overridden_at: hoa.unwrap_or_default(),
                     }),
                 }
-            },
-        )
-        .collect())
-}
-
-pub(crate) fn get_active_overrides(
-    conn: &Connection,
-    customer_id: i64,
-) -> Result<Vec<OverrideRow>> {
-    let mut stmt = conn.prepare(
-        "SELECT id, field, ai_value, human_value, reason, created_at, active
-           FROM client_human_overrides
-          WHERE customer_id = ?1 AND active = 1
-          ORDER BY created_at DESC",
-    )?;
-    let rows = stmt
-        .query_map(params![customer_id], |r| {
-            Ok((
-                r.get::<_, i64>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, Option<String>>(2)?,
-                r.get::<_, String>(3)?,
-                r.get::<_, Option<String>>(4)?,
-                r.get::<_, String>(5)?,
-                r.get::<_, i64>(6)?,
-            ))
-        })?
-        .filter_map(|r| r.ok())
-        .collect::<Vec<_>>();
-    Ok(rows
-        .into_iter()
-        .map(
-            |(id, field, ai_value, human_value, reason, created_at, active)| OverrideRow {
-                id,
-                field,
-                ai_value,
-                human_value,
-                reason,
-                created_at,
-                active: active == 1,
             },
         )
         .collect())
