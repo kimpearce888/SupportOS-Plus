@@ -42,53 +42,6 @@ fn add_column_if_missing(conn: &Connection, table: &str, column: &str, decl: &st
     Ok(())
 }
 
-pub(crate) fn compute_trends(conn: &Connection) -> Result<()> {
-    conn.execute(
-        "UPDATE issue_clusters SET trend = CASE
-           WHEN julianday(first_seen_at) >= julianday('now', '-14 days') THEN 'new'
-           ELSE 'stable'
-         END",
-        [],
-    )?;
-    let clusters: Vec<(i64, i64, i64)> = {
-        let mut stmt = conn.prepare(
-            "SELECT ic.id,
-               (SELECT COUNT(*) FROM issue_cluster_conversations icm
-                  JOIN conversations c ON c.id = icm.conversation_id
-                 WHERE icm.cluster_id = ic.id
-                   AND julianday(c.created_at) >= julianday('now', '-14 days')) AS recent,
-               (SELECT COUNT(*) FROM issue_cluster_conversations icm
-                  JOIN conversations c ON c.id = icm.conversation_id
-                 WHERE icm.cluster_id = ic.id
-                   AND julianday(c.created_at) >= julianday('now', '-28 days')
-                   AND julianday(c.created_at) <  julianday('now', '-14 days')) AS previous
-             FROM issue_clusters ic",
-        )?;
-
-        stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-            .filter_map(|r| r.ok())
-            .collect()
-    };
-    let tx = conn.unchecked_transaction()?;
-    for (id, recent, previous) in clusters {
-        let trend = if recent as f64 > previous as f64 * 1.3 && recent >= 3 {
-            "rising"
-        } else if previous > 0 && (recent as f64) < previous as f64 * 0.7 {
-            "falling"
-        } else if previous == 0 && recent > 0 {
-            "new"
-        } else {
-            "stable"
-        };
-        tx.execute(
-            "UPDATE issue_clusters SET trend = ?1 WHERE id = ?2",
-            rusqlite::params![trend, id],
-        )?;
-    }
-    tx.commit()?;
-    Ok(())
-}
-
 pub(crate) fn refresh_products(conn: &Connection) -> Result<usize> {
     let before: i64 = conn.query_row("SELECT COUNT(*) FROM products", [], |r| r.get(0))?;
     conn.execute(

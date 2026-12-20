@@ -401,7 +401,7 @@ impl SyncEngine {
         let users = self.provider.list_system_users().await?;
         let conn = self.lock();
         for u in &users {
-            mirror::upsert_user(&conn, u)?;
+            mirror::upsert_system_user(&conn, u)?;
         }
         Ok(ResourceSyncResult {
             resource,

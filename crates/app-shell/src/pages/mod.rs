@@ -314,6 +314,8 @@ pub enum NavRequest {
     OpenKnowledgeDoc(i64),
     OpenHelpArticle(i64),
     OpenKnownIssues,
+    OpenOutreachCampaign(i64),
+    OpenDiagnosticsJob(i64),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

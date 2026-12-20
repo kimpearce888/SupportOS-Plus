@@ -1,7 +1,6 @@
 use rusqlite::{Connection, params};
 
 use crate::business_hours::now_iso;
-use crate::catalog::ResponseState;
 use crate::error::Result;
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -160,42 +159,13 @@ fn derive_mirror_event(t: &MirrorThread) -> Option<(String, String, Option<i64>)
                 "user".into(),
                 t.created_by_user_id,
             )),
+            "system_user" => Some(("system_message".into(), "system_user".into(), None)),
             _ => Some(("customer_message".into(), "unknown".into(), None)),
         },
     }
 }
 
 pub(crate) fn update_derived_columns_by_local_id(conn: &Connection, conv_local: i64) -> Result<()> {
-    let status: Option<String> = conn
-        .query_row(
-            "SELECT status FROM conversations WHERE id = ?1",
-            params![conv_local],
-            |r| r.get(0),
-        )
-        .ok()
-        .flatten();
-
-    let state = if status.as_deref() == Some("closed") {
-        ResponseState::Closed
-    } else {
-        let last_event: Option<String> = conn
-            .query_row(
-                "SELECT actor_type FROM activity_events
-                 WHERE conversation_id = ?1
-                 ORDER BY julianday(occurred_at) DESC, id DESC
-                 LIMIT 1",
-                params![conv_local],
-                |r| r.get(0),
-            )
-            .ok()
-            .flatten();
-        match last_event.as_deref() {
-            Some("customer") => ResponseState::CustomerWaiting,
-            Some("user" | "agent") => ResponseState::AgentWaiting,
-            _ => ResponseState::NeedsFirstResponse,
-        }
-    };
-
     let first_customer_message_at: Option<String> = conn
         .query_row(
             "SELECT MIN(occurred_at) FROM activity_events
@@ -233,29 +203,34 @@ pub(crate) fn update_derived_columns_by_local_id(conn: &Connection, conv_local: 
         )
         .ok()
         .flatten();
-    let customer_waiting_since = match state {
-        ResponseState::CustomerWaiting => last_customer_reply_at.clone(),
-        _ => None,
-    };
 
     conn.execute(
         "UPDATE conversations SET
             first_customer_message_at = ?1,
             first_response_at = ?2,
             last_customer_reply_at = ?3,
-            last_human_agent_response_at = ?4,
-            customer_waiting_since = ?5,
-            response_state = ?6
-         WHERE id = ?7",
+            last_human_agent_response_at = ?4
+         WHERE id = ?5",
         params![
             first_customer_message_at,
             first_response_at,
             last_customer_reply_at,
             last_human_agent_response_at,
-            customer_waiting_since,
-            state.as_str(),
             conv_local,
         ],
+    )?;
+
+    let state_expr = crate::saved_views::RESPONSE_STATE_SQL;
+    conn.execute(
+        &format!(
+            "UPDATE conversations SET
+                response_state = (SELECT {state_expr} FROM conversations c WHERE c.id = ?1),
+                customer_waiting_since = CASE
+                    WHEN (SELECT {state_expr} FROM conversations c WHERE c.id = ?1) = 'customer_waiting'
+                    THEN last_customer_reply_at ELSE NULL END
+             WHERE id = ?1"
+        ),
+        params![conv_local],
     )?;
     Ok(())
 }

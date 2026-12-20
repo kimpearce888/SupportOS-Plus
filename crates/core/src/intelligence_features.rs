@@ -748,6 +748,31 @@ pub fn set_incident_status(conn: &Connection, incident_id: i64, status: &str) ->
         ),
         "record the incident event",
     );
+    let title: String = conn
+        .query_row(
+            "SELECT COALESCE(NULLIF(TRIM(title), ''), 'Incident #' || ?1) FROM incidents WHERE id = ?1",
+            params![incident_id],
+            |r| r.get::<_, String>(0),
+        )
+        .unwrap_or_else(|_| format!("Incident #{incident_id}"));
+    crate::log_failure(
+        crate::notifications::record_notification(
+            conn,
+            None,
+            &crate::notifications::NotificationInput {
+                notification_type: crate::catalog::NotificationType::IncidentUpdate,
+                title: format!("{title} is now “{status}”"),
+                body: None,
+                payload: Some(
+                    serde_json::json!({ "incident_id": incident_id, "status": status })
+                        .to_string(),
+                ),
+                dedup_key: format!("n:incident_update:{incident_id}:{status}"),
+                ..Default::default()
+            },
+        ),
+        "record the incident update notification",
+    );
     Ok(true)
 }
 

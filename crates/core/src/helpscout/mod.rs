@@ -477,6 +477,7 @@ pub struct HsThread {
     pub body: Option<String>,
     pub created_by_customer_id: Option<i64>,
     pub created_by_user_id: Option<i64>,
+    pub created_by_system_user_id: Option<i64>,
     pub assigned_to_id: Option<i64>,
     pub created_at: Option<String>,
     #[serde(default)]

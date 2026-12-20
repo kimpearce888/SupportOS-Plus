@@ -251,6 +251,24 @@ impl InboxPage {
                 self.mention_active =
                     crate::palette::move_selection(self.mention_active, mention_len, -1);
             }
+            let commit = ui.input_mut(|i| {
+                i.consume_key(egui::Modifiers::NONE, egui::Key::Enter)
+                    || i.consume_key(egui::Modifiers::NONE, egui::Key::Tab)
+            });
+            if commit
+                && let Some((query, start)) = caret_query(&self.composer_body, self.mention_caret)
+            {
+                let matches = filter_matches(&self.directory, &query);
+                if let Some((token, _, _)) =
+                    matches.get(self.mention_active.min(matches.len() - 1))
+                {
+                    let completed =
+                        apply_completion(&self.composer_body, start, token, self.mention_caret);
+                    self.composer_body = completed;
+                    self.mention_caret = 0;
+                    self.mention_active = 0;
+                }
+            }
         }
     }
 
@@ -400,16 +418,6 @@ impl InboxPage {
                     ui,
                     "Enter/Tab completes the highlighted entry when typed; click to pick",
                 );
-                if ui.input(|i| i.key_pressed(egui::Key::Tab) || i.key_pressed(egui::Key::Enter))
-                    && self.composer_focused
-                    && let Some((token, _, _)) =
-                        matches.get(self.mention_active.min(matches.len() - 1))
-                {
-                    let completed = apply_completion(&body, start, token, self.mention_caret);
-                    self.composer_body = completed;
-                    self.mention_caret = 0;
-                    self.mention_active = 0;
-                }
             }
         }
     }

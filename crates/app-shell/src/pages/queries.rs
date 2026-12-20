@@ -46,14 +46,18 @@ pub(crate) fn invalidated_pages(event: &ServerEvent) -> Vec<PageKey> {
         ],
         ServerEvent::SyncProgress(_) => vec![PageKey::SyncHealth],
         ServerEvent::OutboundJobFinished(_) => {
-            vec![PageKey::Inbox, PageKey::Diagnostics]
+            vec![PageKey::Inbox, PageKey::Diagnostics, PageKey::Operations]
         }
         ServerEvent::ConnectorRefreshed(_) => vec![PageKey::Connectors],
         ServerEvent::NotificationReceived(_) => {
             vec![PageKey::Inbox, PageKey::Notifications, PageKey::Operations]
         }
         ServerEvent::ErrorOccurred(e) => {
-            let mut pages = vec![PageKey::Diagnostics, PageKey::SyncHealth];
+            let mut pages = vec![
+                PageKey::Diagnostics,
+                PageKey::SyncHealth,
+                PageKey::Operations,
+            ];
             match e.service.as_str() {
                 "docs" => pages.push(PageKey::Knowledge),
                 "connect" => pages.push(PageKey::Settings),

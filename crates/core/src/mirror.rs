@@ -67,6 +67,35 @@ pub(crate) fn upsert_user(conn: &Connection, u: &HsUser) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn upsert_system_user(conn: &Connection, u: &HsUser) -> Result<()> {
+    conn.execute(
+        "INSERT INTO system_users (remote_id, first_name, last_name, initials, timezone, role,
+            remote_created_at, remote_updated_at, last_synced_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+         ON CONFLICT(remote_id) DO UPDATE SET
+            first_name = excluded.first_name,
+            last_name = excluded.last_name,
+            initials = excluded.initials,
+            timezone = excluded.timezone,
+            role = excluded.role,
+            remote_created_at = excluded.remote_created_at,
+            remote_updated_at = excluded.remote_updated_at,
+            last_synced_at = excluded.last_synced_at,
+            deleted_at = NULL",
+        params![
+            u.remote_id,
+            u.first_name,
+            u.last_name,
+            u.initials,
+            u.timezone,
+            u.role,
+            u.created_at,
+            u.updated_at,
+        ],
+    )?;
+    Ok(())
+}
+
 pub(crate) fn upsert_team(conn: &Connection, t: &HsTeam) -> Result<()> {
     conn.execute(
         "INSERT INTO teams (remote_id, name)
@@ -175,6 +204,10 @@ pub(crate) fn upsert_conversation(conn: &Connection, c: &HsConversation) -> Resu
     if let Some(conv_local) = local {
         let prev_fields = previous_fields.unwrap_or_default();
         record_custom_fields_change(conn, conv_local, c.remote_id, prev_fields)?;
+        crate::log_failure(
+            crate::activity::update_derived_columns_by_local_id(conn, conv_local),
+            "refresh the derived response columns after conversation upsert",
+        );
     }
     Ok(())
 }

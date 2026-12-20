@@ -301,6 +301,11 @@ const BOOT_STEPS: &[BootStep] = &[
         label: "m066_secret_binding",
         apply: crate::settings::apply_m066_secret_binding,
     },
+    BootStep {
+        version: 58,
+        label: "m067_drop_orphan_tables",
+        apply: crate::migrations::cleanup::apply_m067_drop_orphan_tables,
+    },
 ];
 
 fn apply_boot_steps(conn: &mut Connection, steps: &[BootStep]) -> Result<()> {

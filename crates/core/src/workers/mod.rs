@@ -1354,7 +1354,7 @@ impl WorkerManager {
                 tracing::info!(operation = "backup", pruned, "Pruned old backups");
             }
             let conn = db_handle.write_guard();
-            if let Err(e) = crate::maintenance::compute_trends(&conn) {
+            if let Err(e) = crate::ai_pipeline::compute_trends(&conn) {
                 tracing::warn!(error = %e, operation = "maintenance", "compute_trends failed");
             }
             crate::log_failure(

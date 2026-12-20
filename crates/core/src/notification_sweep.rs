@@ -238,6 +238,48 @@ fn sweep_conversation_events(
                 let mentions = parse_mentions(&body, &directory)?;
                 let author = e.actor_local_id;
                 for m in mentions {
+                    if let Some(team_id) = m.team_local_id {
+                        let members: Vec<i64> = {
+                            let mut stmt = conn.prepare(
+                                "SELECT user_id FROM team_members WHERE team_id = ?1",
+                            )?;
+                            stmt.query_map(params![team_id], |r| r.get::<_, i64>(0))?
+                                .flatten()
+                                .collect()
+                        };
+                        for user in members {
+                            if Some(user) == author {
+                                continue;
+                            }
+                            let r = record_notification(
+                                conn,
+                                bus,
+                                &NotificationInput {
+                                    notification_type: NotificationType::TeamMentioned,
+                                    title: format!(
+                                        "{} mentioned @team:{} on #{}",
+                                        user_display(conn, author),
+                                        m.display,
+                                        number.unwrap_or(conv_id)
+                                    ),
+                                    body: Some(truncate_chars(&body, 200)),
+                                    target_user_local_id: Some(user),
+                                    actor_user_local_id: author,
+                                    conversation_id: Some(conv_id),
+                                    conversation_number: number,
+                                    dedup_key: format!(
+                                        "n:team_mention:{}:{team_id}:{user}",
+                                        e.dedup_key
+                                    ),
+                                    ..Default::default()
+                                },
+                            )?;
+                            if r.is_some() {
+                                created += 1;
+                            }
+                        }
+                        continue;
+                    }
                     let Some(user) = m.user_local_id else {
                         continue;
                     };

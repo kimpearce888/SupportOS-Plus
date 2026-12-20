@@ -53,7 +53,7 @@ pub mod incident_workspace;
 pub mod intelligence_features;
 pub mod interaction_engine;
 pub(crate) mod interaction_signals;
-pub(crate) mod issue_impact;
+pub mod issue_impact;
 pub mod jobs;
 pub(crate) mod json_fields;
 pub mod knowledge_store;

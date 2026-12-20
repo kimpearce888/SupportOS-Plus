@@ -462,6 +462,11 @@ impl RealHelpScoutProvider {
             } else {
                 v["createdByUser"]["id"].as_i64()
             },
+            created_by_system_user_id: if v["createdBy"]["type"].as_str() == Some("system-user") {
+                v["createdBy"]["id"].as_i64()
+            } else {
+                None
+            },
             assigned_to_id: v["assignedTo"]["id"].as_i64(),
             created_at: json_str(v, "createdAt"),
             to: recipients("to"),

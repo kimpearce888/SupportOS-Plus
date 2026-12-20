@@ -402,7 +402,9 @@ fn iso_now() -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0);
-    crate::saved_views::iso_utc_pub(now)
+    crate::timefmt::from_millisecond(now)
+        .map(crate::timefmt::iso_millis)
+        .unwrap_or_default()
 }
 
 fn count_issue_spikes(conn: &Connection) -> Result<u32> {

@@ -730,7 +730,12 @@ fn upsert_thread(conn: &Connection, conversation_local: i64, t: &HsThread) -> Re
                 .and_then(|rid| local_id(conn, "customers", rid))
         })
         .flatten();
-    let created_by_system_user_id: Option<i64> = None;
+    let created_by_system_user_id = (from_type == "system_user")
+        .then(|| {
+            t.created_by_system_user_id
+                .and_then(|rid| local_id(conn, "system_users", rid))
+        })
+        .flatten();
     conn.execute(
         "INSERT INTO conversation_threads
              (conversation_id, type, state, body_text, from_type,
@@ -772,8 +777,13 @@ fn upsert_thread(conn: &Connection, conversation_local: i64, t: &HsThread) -> Re
         from_type,
         created_by_user_id,
         created_by_customer_id,
+        created_by_system_user_id,
     )?;
     persist_thread_details(conn, t)?;
+    crate::log_failure(
+        crate::activity::update_derived_columns_by_local_id(conn, conversation_local),
+        "refresh the derived response columns after thread ingest",
+    );
     if t.kind == "customer" {
         crate::log_failure(
             crate::interaction_signals::record_current_interaction(conn, conversation_local),
@@ -832,6 +842,7 @@ fn record_thread_event(
     from_type: &str,
     created_by_user_id: Option<i64>,
     created_by_customer_id: Option<i64>,
+    created_by_system_user_id: Option<i64>,
 ) -> Result<Option<&'static str>> {
     if t.state.as_deref() != Some("published") {
         return Ok(None);
@@ -861,7 +872,7 @@ fn record_thread_event(
             } else if t.created_by_user_id.is_some() {
                 ("human_agent_message", from_type, event_actor_local_id)
             } else {
-                ("customer_message", "unknown", None)
+                ("system_message", "system_user", created_by_system_user_id)
             }
         }
     };

@@ -1728,7 +1728,7 @@ pub(crate) fn upsert_cluster(conn: &Connection, c: &ClusterUpsert) -> Result<i64
     Ok(cluster_id)
 }
 
-fn compute_trends(conn: &Connection) -> Result<()> {
+pub(crate) fn compute_trends(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "UPDATE issue_clusters SET trend = CASE
             WHEN julianday(first_seen_at) >= julianday('now', '-14 days') THEN 'new'

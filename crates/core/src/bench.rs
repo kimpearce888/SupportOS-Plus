@@ -103,6 +103,7 @@ fn sample_thread(conv_remote: i64, j: usize) -> HsThread {
         )),
         created_by_customer_id: Some(1 + (conv_remote as usize % N_CUSTOMERS) as i64),
         created_by_user_id: Some(1 + (conv_remote as usize % N_USERS) as i64),
+        created_by_system_user_id: None,
         assigned_to_id: None,
         created_at: Some(format!("2026-09-{:02}T10:{:02}:00Z", 1 + (j % 28), j * 7)),
         to: vec![crate::helpscout::HsThreadRecipient {

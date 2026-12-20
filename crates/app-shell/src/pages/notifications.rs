@@ -5,7 +5,7 @@ use spp_core::notifications::{ListOptions, NotificationRecord};
 use super::relative_time;
 use crate::design::{self, BadgeTone, ButtonVariant};
 use crate::icons::Icon;
-use crate::pages::{NavRequest, PageKey};
+use crate::pages::NavRequest;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Tab {
@@ -116,10 +116,10 @@ fn deep_link(record: &NotificationRecord) -> Option<NavRequest> {
         return Some(NavRequest::OpenKnownIssues);
     }
     if record.campaign_id.is_some() {
-        return Some(NavRequest::Page(PageKey::Outreach));
+        return record.campaign_id.map(NavRequest::OpenOutreachCampaign);
     }
     if record.job_id.is_some() {
-        return Some(NavRequest::Page(PageKey::Diagnostics));
+        return record.job_id.map(NavRequest::OpenDiagnosticsJob);
     }
     None
 }
@@ -133,11 +133,11 @@ fn deep_link_hover(record: &NotificationRecord) -> Option<String> {
         ),
         NavRequest::OpenCustomer(id) => format!("open this customer's profile (#{id})"),
         NavRequest::OpenKnownIssues => "open Issue Radar on the Known issues tab".to_string(),
-        NavRequest::Page(PageKey::Outreach) => {
-            "open Outreach — the campaign this reply belongs to".to_string()
+        NavRequest::OpenOutreachCampaign(id) => {
+            format!("open Outreach with campaign #{id} selected")
         }
-        NavRequest::Page(PageKey::Diagnostics) => {
-            "open Diagnostics — the background job that failed".to_string()
+        NavRequest::OpenDiagnosticsJob(id) => {
+            format!("open Diagnostics with job #{id} highlighted")
         }
         _ => "open the related page".to_string(),
     })
@@ -673,11 +673,11 @@ mod tests {
         );
         assert_eq!(
             deep_link(&link_record(None, None, None, Some(7), Some(11))),
-            Some(NavRequest::Page(PageKey::Outreach))
+            Some(NavRequest::OpenOutreachCampaign(7))
         );
         assert_eq!(
             deep_link(&link_record(None, None, None, None, Some(11))),
-            Some(NavRequest::Page(PageKey::Diagnostics))
+            Some(NavRequest::OpenDiagnosticsJob(11))
         );
         assert_eq!(
             deep_link(&link_record(None, None, None, None, None)),

@@ -348,6 +348,7 @@ pub struct KnowledgePage {
     status_message: Option<String>,
     error: Option<String>,
     reindex_task: crate::bg_task::BgTask<Result<String, String>>,
+    import_task: crate::bg_task::BgTask<Result<String, String>>,
     data_dir: Option<PathBuf>,
     import: ImportPanel,
     drafts: Vec<spp_core::knowledge_store::ArticleDraftRow>,
@@ -394,6 +395,7 @@ impl KnowledgePage {
             stale_docs_tracked: 0,
             import_force_open: false,
             reindex_task: crate::bg_task::BgTask::new(),
+            import_task: crate::bg_task::BgTask::new(),
         }
     }
 
@@ -419,14 +421,35 @@ impl KnowledgePage {
             self.error = Some("Import is unavailable (no data directory).".to_string());
             return;
         };
-        match run_file_import(db, &dir, file) {
-            Ok(n) => {
-                self.status_message = Some(format!("Imported {n} document(s) from file."));
-                self.reload_all(db);
-            }
-            Err(e) => self.error = Some(format!("Import failed: {e}")),
+        if self.import_task.is_running() {
+            self.error = Some("Another import is already running.".to_string());
+            return;
         }
+        let handle = db.clone();
+        let file = file.to_string();
+        if !self.import_task.start("Import", move || {
+            run_file_import(&handle, &dir, &file)
+                .map(|n| format!("Imported {n} document(s) from file."))
+                .map_err(|e| format!("Import failed: {e}"))
+        }) {
+            self.error = Some("Could not start the import task.".to_string());
+        }
+    }
+
+    fn apply_import_outcome(&mut self, db: &DbHandle, outcome: Result<String, String>) {
+        match outcome {
+            Ok(message) => self.status_message = Some(message),
+            Err(message) => self.error = Some(message),
+        }
+        self.reload_all(db);
         self.reload_importable();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn wait_for_import(&mut self, db: &DbHandle) {
+        if let Some(outcome) = self.import_task.wait() {
+            self.apply_import_outcome(db, outcome);
+        }
     }
 
     pub(crate) fn manual_import_action(&mut self, db: &DbHandle) {
@@ -836,6 +859,9 @@ impl KnowledgePage {
         if let Some(outcome) = self.reindex_task.take_finished() {
             self.apply_reindex_outcome(db, outcome);
         }
+        if let Some(outcome) = self.import_task.take_finished() {
+            self.apply_import_outcome(db, outcome);
+        }
         design::page_header(
             ui,
             "Knowledge",
@@ -851,8 +877,12 @@ impl KnowledgePage {
                 .clicked()
                     && let Some(engine) = engine
                 {
-                    crate::pages::sync_health::spawn_docs_sync(db, engine);
-                    self.status_message = Some("Help Center sync started…".into());
+                    self.status_message = Some(if crate::pages::sync_health::spawn_docs_sync(db, engine) {
+                        "Help Center sync started…".into()
+                    } else {
+                        "A sync is already running — the Help Center sync was not started."
+                            .into()
+                    });
                 }
                 if design::button_with_icon(
                     ui,
@@ -867,8 +897,12 @@ impl KnowledgePage {
                 .clicked()
                     && let Some(engine) = engine
                 {
-                    crate::pages::sync_health::spawn_docs_reconcile(db, engine);
-                    self.status_message = Some("Help Center reconcile started…".into());
+                    self.status_message =
+                        Some(if crate::pages::sync_health::spawn_docs_reconcile(db, engine) {
+                            "Help Center reconcile started…".into()
+                        } else {
+                            "A sync is already running — the reconcile was not started.".into()
+                        });
                 }
             },
         );

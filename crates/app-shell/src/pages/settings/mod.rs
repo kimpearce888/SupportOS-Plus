@@ -1034,6 +1034,11 @@ impl SettingsPage {
         job: impl FnOnce() -> DataOutcome + Send + 'static,
     ) {
         if self.data_task.is_running() {
+            self.error = Some(format!(
+                "{} is already running — wait for it to finish before starting \
+                 another backup or export.",
+                self.data_task.label()
+            ));
             return;
         }
         if !self.data_task.start(label, job) {

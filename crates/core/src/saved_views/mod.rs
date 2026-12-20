@@ -2,17 +2,6 @@ use rusqlite::Connection;
 
 use crate::error::Result;
 
-fn iso_utc(ts_ms: i64) -> String {
-    crate::timefmt::from_millisecond(ts_ms)
-        .map(crate::timefmt::iso_millis)
-        .unwrap_or_default()
-}
-
-#[must_use]
-pub(crate) fn iso_utc_pub(ts_ms: i64) -> String {
-    iso_utc(ts_ms)
-}
-
 pub(crate) const RESPONSE_STATE_SQL: &str = "CASE
   WHEN c.status = 'closed' THEN 'closed'
   WHEN c.status = 'spam' THEN 'closed'
