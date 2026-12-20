@@ -188,6 +188,12 @@ impl IncidentsPage {
         self.reload_detail(db, id);
     }
 
+    pub(crate) fn open_incident(&mut self, db: &DbHandle, id: i64) {
+        self.ensure_loaded(db);
+        self.panel_open = true;
+        self.select(db, id);
+    }
+
     fn create(&mut self, db: &DbHandle) {
         let title = self.new_title.trim().to_string();
         if title.is_empty() || title.chars().count() > 200 {

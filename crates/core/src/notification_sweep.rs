@@ -992,7 +992,15 @@ fn user_display(conn: &Connection, user_local_id: Option<i64>) -> String {
             params![id],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
-        .ok();
+        .ok()
+        .or_else(|| {
+            conn.query_row(
+                "SELECT first_name, last_name, role FROM system_users WHERE id = ?1",
+                params![id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .ok()
+        });
     match row {
         None => format!("user #{id}"),
         Some((first, last, email)) => {

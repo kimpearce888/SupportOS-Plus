@@ -12,7 +12,6 @@ const KEEP_TABLES: &[&str] = &[
     "secrets",
     "oauth_tokens",
     "oauth_states",
-    "inbox_views",
     "inbox_fields",
     "inbox_field_options",
     "mailbox_business_hours",
@@ -26,7 +25,6 @@ const KEEP_TABLES: &[&str] = &[
     "organization_property_definitions",
     "connectors",
     "ai_settings",
-    "metric_definitions",
     "products",
 ];
 

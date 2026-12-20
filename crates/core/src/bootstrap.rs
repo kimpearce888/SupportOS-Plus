@@ -306,6 +306,11 @@ const BOOT_STEPS: &[BootStep] = &[
         label: "m067_drop_orphan_tables",
         apply: crate::migrations::cleanup::apply_m067_drop_orphan_tables,
     },
+    BootStep {
+        version: 59,
+        label: "m068_drop_orphan_scaffolding",
+        apply: crate::migrations::cleanup::apply_m068_drop_orphan_scaffolding,
+    },
 ];
 
 fn apply_boot_steps(conn: &mut Connection, steps: &[BootStep]) -> Result<()> {

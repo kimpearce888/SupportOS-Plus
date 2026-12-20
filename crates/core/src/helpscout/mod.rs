@@ -444,6 +444,20 @@ pub struct HsOrganization {
     pub domains: Vec<String>,
     pub created_at: Option<String>,
     pub updated_at: Option<String>,
+    #[serde(default)]
+    pub properties: Vec<HsOrgPropertyValue>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct HsOrgPropertyValue {
+    #[serde(rename = "definitionRemoteId", default)]
+    pub definition_remote_id: Option<i64>,
+    #[serde(default)]
+    pub key: Option<String>,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub value: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]

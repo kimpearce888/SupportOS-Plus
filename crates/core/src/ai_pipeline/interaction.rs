@@ -28,10 +28,7 @@ pub(crate) fn build_interaction_strategy_block(
                 .and_then(|cid| engine::comparison_baseline(conn, cid, conversation_local_id).ok())
                 .flatten();
             let changes = engine::compute_changes(&current, baseline.as_ref());
-            let overrides = customer
-                .map(|cid| engine::get_active_overrides(conn, cid).unwrap_or_default())
-                .unwrap_or_default();
-            engine::heuristic_recommendation(&current, &changes, baseline.as_ref(), &overrides)?
+            engine::heuristic_recommendation(&current, &changes, baseline.as_ref())?
         }
     };
 

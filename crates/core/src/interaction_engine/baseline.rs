@@ -469,18 +469,12 @@ pub(crate) fn heuristic_recommendation(
     current: &CurrentInteraction,
     changes: &[InteractionChange],
     baseline: Option<&BehaviorBaseline>,
-    overrides: &[OverrideRow],
 ) -> Option<SupportApproach> {
     let sig: std::collections::HashMap<&str, &str> = current
         .signals
         .iter()
         .map(|s| (s.dimension.as_str(), s.value.as_str()))
         .collect();
-    let pref_override = overrides.iter().find(|o| {
-        o.field == "response_preference"
-            && crate::interaction_signals::dimension_vocabulary("response_preference")
-                .is_some_and(|vocab| vocab.contains(&o.human_value.as_str()))
-    });
     let explicit_pref = current.signals.iter().find(|s| {
         s.dimension == "response_preference" && s.source == "heuristic" && s.confidence == "high"
     });
@@ -516,16 +510,12 @@ pub(crate) fn heuristic_recommendation(
         strategy.push("Set expectations using only supported timeframes".into());
     }
 
-    let length = if pref_override.is_some_and(|o| o.human_value == "concise")
-        || explicit_pref.is_some_and(|s| s.value == "concise")
+    let length = if explicit_pref.is_some_and(|s| s.value == "concise")
         || detail == "low"
         || detail == "very_low"
     {
         "concise"
-    } else if detail == "very_high"
-        || explicit_pref.is_some_and(|s| s.value == "detailed")
-        || pref_override.is_some_and(|o| o.human_value == "detailed")
-    {
+    } else if detail == "very_high" || explicit_pref.is_some_and(|s| s.value == "detailed") {
         "detailed"
     } else {
         "moderate"
@@ -552,12 +542,6 @@ pub(crate) fn heuristic_recommendation(
     if explicit_pref.is_some() {
         why.push(
             "the customer explicitly requested this response style in the current message".into(),
-        );
-    }
-    if pref_override.is_some() {
-        why.push(
-            "a support rep manually set a preference that takes precedence over AI inference"
-                .into(),
         );
     }
     if why.is_empty() {
@@ -590,11 +574,7 @@ pub(crate) fn heuristic_recommendation(
             "The customer is asking for escalation — review the linked previous cases before replying.".to_string()
         }),
         why,
-        source: if pref_override.is_some() {
-            "ai+human-override".into()
-        } else {
-            "heuristic".into()
-        },
+        source: "heuristic".into(),
         confidence: baseline
             .filter(|b| {
                 b.observation_count
@@ -852,7 +832,6 @@ pub fn build_profile(
     let timeline = build_timeline(&conv_rows);
     let outcomes = outcome_summary(conn, customer_id)?;
     let playbook = build_playbook(baseline.as_ref(), outcomes.as_ref());
-    let overrides = get_active_overrides(conn, customer_id)?;
     Ok(Some(ClientInteractionProfile {
         customer_local_id: customer_id,
         client_kind: if conv_rows.is_empty() {
@@ -865,7 +844,6 @@ pub fn build_profile(
         timeline,
         outcomes,
         playbook,
-        overrides,
     }))
 }
 

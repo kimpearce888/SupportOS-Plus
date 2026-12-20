@@ -482,6 +482,19 @@ pub(crate) fn upsert_organization(
            deleted_at = NULL",
         params![o.remote_id, o.name, domains, o.created_at, o.updated_at],
     )?;
+    let org_local: Option<i64> = conn
+        .query_row(
+            "SELECT id FROM organizations WHERE remote_id = ?1",
+            params![o.remote_id],
+            |r| r.get(0),
+        )
+        .ok();
+    if let Some(org_local) = org_local {
+        crate::log_failure(
+            crate::mirror::write_organization_properties(conn, org_local, &o.properties),
+            "refresh the organization properties",
+        );
+    }
     Ok(())
 }
 

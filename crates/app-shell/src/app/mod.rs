@@ -253,6 +253,10 @@ impl ShellApp {
                 self.page = PageKey::Outreach;
                 self.outreach.open_campaign(&self.db, id);
             }
+            NavRequest::OpenIncident(id) => {
+                self.page = PageKey::Incidents;
+                self.incidents.open_incident(&self.db, id);
+            }
             NavRequest::OpenDiagnosticsJob(id) => {
                 self.page = PageKey::Diagnostics;
                 self.diagnostics.open_job(id);

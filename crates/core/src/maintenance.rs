@@ -72,6 +72,8 @@ pub(crate) fn enforce_retention(conn: &Connection, retention_days: i64) -> Resul
         ("audit_log", "timestamp"),
         ("ai_runs", "created_at"),
         ("translation_cache", "created_at"),
+        ("outbound_attempts", "at"),
+        ("outreach_attempts", "started_at"),
     ] {
         let sql = format!(
             "DELETE FROM {table} WHERE julianday({column}) < julianday('now', '-{retention_days} days')"

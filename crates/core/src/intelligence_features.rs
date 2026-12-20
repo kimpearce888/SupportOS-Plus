@@ -191,6 +191,10 @@ pub fn link_known_issue_conversation(
     )?;
     if changed > 0 {
         refresh_known_issue_counts(conn, known_issue_id)?;
+        crate::log_failure(
+            sync_known_issue_incident_edges(conn, known_issue_id),
+            "sync the incident related edges for the known issue",
+        );
     }
     Ok(changed > 0)
 }
@@ -207,8 +211,37 @@ pub fn unlink_known_issue_conversation(
     )?;
     if changed > 0 {
         refresh_known_issue_counts(conn, known_issue_id)?;
+        crate::log_failure(
+            sync_known_issue_incident_edges(conn, known_issue_id),
+            "sync the incident related edges for the known issue",
+        );
     }
     Ok(changed > 0)
+}
+
+pub(crate) fn sync_known_issue_incident_edges(
+    conn: &Connection,
+    known_issue_id: i64,
+) -> Result<()> {
+    conn.execute(
+        "INSERT OR IGNORE INTO incident_related (incident_id, target_kind, target_local_id, note)
+         SELECT ic.incident_id, 'known_issue', kil.known_issue_id, NULL
+           FROM incident_conversations ic
+           JOIN known_issue_links kil ON kil.conversation_id = ic.conversation_id
+          WHERE kil.known_issue_id = ?1",
+        params![known_issue_id],
+    )?;
+    conn.execute(
+        "DELETE FROM incident_related
+          WHERE target_kind = 'known_issue' AND target_local_id = ?1
+            AND NOT EXISTS (
+                SELECT 1 FROM incident_conversations ic
+                  JOIN known_issue_links kil ON kil.conversation_id = ic.conversation_id
+                 WHERE ic.incident_id = incident_related.incident_id
+                   AND kil.known_issue_id = incident_related.target_local_id)",
+        params![known_issue_id],
+    )?;
+    Ok(())
 }
 
 pub fn delete_known_issue(conn: &Connection, known_issue_id: i64) -> Result<bool> {
@@ -637,6 +670,19 @@ pub fn link_incident_conversation(
             "UPDATE incidents SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?1",
             params![incident_id],
         )?;
+        let issue_ids: Vec<i64> = {
+            let mut stmt = conn.prepare(
+                "SELECT known_issue_id FROM known_issue_links WHERE conversation_id = ?1",
+            )?;
+            stmt.query_map(params![conversation_id], |r| r.get::<_, i64>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        for issue_id in issue_ids {
+            crate::log_failure(
+                sync_known_issue_incident_edges(conn, issue_id),
+                "sync the incident related edges for the known issue",
+            );
+        }
         crate::log_failure(
             record_incident_event(
                 conn,
@@ -896,6 +942,16 @@ pub fn unlink_incident_conversation(
     if removed {
         conn.execute(
             "UPDATE incidents SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?1",
+            params![incident_id],
+        )?;
+        conn.execute(
+            "DELETE FROM incident_related
+              WHERE incident_id = ?1 AND target_kind = 'known_issue'
+                AND NOT EXISTS (
+                    SELECT 1 FROM incident_conversations ic
+                      JOIN known_issue_links kil ON kil.conversation_id = ic.conversation_id
+                     WHERE ic.incident_id = ?1
+                       AND kil.known_issue_id = incident_related.target_local_id)",
             params![incident_id],
         )?;
         crate::log_failure(
@@ -1368,7 +1424,6 @@ mod audp13_tests {
             "incident_notes",
             "incident_events",
             "incident_related",
-            "incident_refs",
             "incident_releases",
         ] {
             let n: i64 = conn
@@ -1388,5 +1443,60 @@ mod audp13_tests {
             )
             .expect("count");
         assert_eq!(n, 0);
+    }
+
+    #[test]
+    fn audp14_known_issue_links_surface_as_incident_related_edges() {
+        let conn = db();
+        conn.execute(
+            "INSERT INTO mailboxes (id, remote_id, name) VALUES (1, 1, 'M')",
+            [],
+        )
+        .expect("mailbox");
+        conn.execute(
+            "INSERT INTO customers (id, remote_id, first_name, last_name) VALUES (1, 1, 'T', 'C')",
+            [],
+        )
+        .expect("customer");
+        conn.execute(
+            "INSERT INTO conversations (id, remote_id, number, subject, preview, status,
+                                        mailbox_local_id, customer_local_id, created_at)
+             VALUES (10, 10, 10, 's', 'p', 'active', 1, 1, datetime('now'))",
+            [],
+        )
+        .expect("conversation");
+        let incident_id = incident(&conn);
+        let issue = create_known_issue(&conn, "Login outage", None).expect("issue");
+        let related = |conn: &Connection, incident_id: i64| -> i64 {
+            conn.query_row(
+                "SELECT COUNT(*) FROM incident_related WHERE incident_id = ?1",
+                params![incident_id],
+                |r| r.get(0),
+            )
+            .expect("related count")
+        };
+
+        assert!(link_known_issue_conversation(&conn, issue, 10).expect("link issue"));
+        assert_eq!(related(&conn, incident_id), 0, "no incident linked yet");
+
+        assert!(
+            link_incident_conversation(&conn, incident_id, 10, "tester").expect("link incident")
+        );
+        assert_eq!(related(&conn, incident_id), 1);
+        let (kind, target): (String, i64) = conn
+            .query_row(
+                "SELECT target_kind, target_local_id FROM incident_related WHERE incident_id = ?1",
+                params![incident_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .expect("edge");
+        assert_eq!((kind.as_str(), target), ("known_issue", issue));
+
+        assert!(unlink_incident_conversation(&conn, incident_id, 10).expect("unlink incident"));
+        assert_eq!(related(&conn, incident_id), 0);
+
+        assert!(link_incident_conversation(&conn, incident_id, 10, "tester").expect("relink"));
+        assert!(unlink_known_issue_conversation(&conn, issue, 10).expect("unlink issue"));
+        assert_eq!(related(&conn, incident_id), 0);
     }
 }

@@ -811,6 +811,55 @@ fn write_customer_properties(
     Ok(())
 }
 
+pub(crate) fn write_organization_properties(
+    conn: &Connection,
+    org_local: i64,
+    properties: &[crate::helpscout::HsOrgPropertyValue],
+) -> Result<()> {
+    for p in properties {
+        let value = p.value.as_deref().filter(|v| !v.trim().is_empty());
+        if value.is_none() || p.definition_remote_id.is_none() {
+            continue;
+        }
+        let def_remote = p.definition_remote_id.unwrap_or(0);
+        let def_local: Option<i64> = conn
+            .query_row(
+                "SELECT id FROM organization_property_definitions WHERE remote_id = ?1",
+                params![def_remote],
+                |r| r.get(0),
+            )
+            .ok();
+        let def_local = match def_local {
+            Some(id) => id,
+            None => {
+                let name = p
+                    .name
+                    .clone()
+                    .or_else(|| p.key.clone())
+                    .unwrap_or_else(|| format!("Property {def_remote}"));
+                conn.execute(
+                    "INSERT INTO organization_property_definitions (remote_id, name, slug, type, sort_order, last_synced_at)
+                     VALUES (?1, ?2, ?3, 'text', 0, datetime('now'))
+                     ON CONFLICT(remote_id) DO UPDATE SET name = excluded.name",
+                    params![def_remote, name, p.key],
+                )?;
+                conn.query_row(
+                    "SELECT id FROM organization_property_definitions WHERE remote_id = ?1",
+                    params![def_remote],
+                    |r| r.get(0),
+                )?
+            }
+        };
+        conn.execute(
+            "INSERT INTO organization_properties (organization_id, definition_id, value)
+             VALUES (?1, ?2, ?3)
+             ON CONFLICT(organization_id, definition_id) DO UPDATE SET value = excluded.value",
+            params![org_local, def_local, value],
+        )?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod batch21_audit29_tests {
     use super::*;

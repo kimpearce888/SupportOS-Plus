@@ -50,3 +50,25 @@ pub(crate) fn apply_m067_drop_orphan_tables(conn: &Connection) -> Result<()> {
     );
     Ok(())
 }
+
+pub(crate) fn apply_m068_drop_orphan_scaffolding(conn: &Connection) -> Result<()> {
+    const ORPHAN_TABLES: &[&str] = &[
+        "inbox_views",
+        "conversation_fields",
+        "client_human_overrides",
+        "interaction_overrides",
+        "incident_refs",
+        "metric_definitions",
+    ];
+    for table in ORPHAN_TABLES {
+        conn.execute(&format!("DROP TABLE IF EXISTS \"{table}\""), [])?;
+    }
+    conn.execute("DROP INDEX IF EXISTS idx_conversation_fields_conv", [])?;
+    conn.execute("DROP INDEX IF EXISTS idx_client_overrides_customer", [])?;
+    conn.execute("DROP INDEX IF EXISTS idx_incident_refs_incident", [])?;
+    crate::log_failure(
+        conn.execute("UPDATE app_state SET schema_version = 59 WHERE id = 1", []),
+        "record schema version 59",
+    );
+    Ok(())
+}
