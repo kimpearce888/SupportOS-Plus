@@ -437,101 +437,10 @@ impl CustomersPage {
         let Some(selected) = self.selected else {
             return;
         };
-        let ov_rows = self.ov_rows.clone();
-        let iov_rows = self.iov_rows.clone();
         design::card(ui, |ui| {
-            design::section_title(ui, "Human overrides");
-            design::hint_text(ui, "a human value replaces the AI value for this customer");
-            if ov_rows.is_empty() {
-                design::hint_text(ui, "(no client overrides)");
-            }
-            for row in &ov_rows {
-                ui.horizontal(|ui| {
-                    let ai = row.ai_value.as_deref().unwrap_or("—");
-                    ui.label(
-                        egui::RichText::new(format!("{}: {ai} → {}", row.field, row.human_value))
-                            .size(design::scale::text::CONTROL)
-                            .color(design::tokens(ui).foreground),
-                    );
-                    if !row.active {
-                        design::badge(ui, "inactive", BadgeTone::Neutral);
-                    } else if design::button(ui, "Deactivate", ButtonVariant::Ghost).clicked() {
-                        let id = row.id;
-                        match db.with_write(|conn| {
-                            spp_core::interaction_engine::deactivate_client_override(conn, id)
-                        }) {
-                            Ok(true) => self.load_profile(db, selected),
-                            Ok(false) => {}
-                            Err(e) => self.error = Some(e.to_string()),
-                        }
-                    }
-                });
-                if let Some(reason) = row.reason.as_deref() {
-                    design::hint_text(ui, reason);
-                }
-            }
+            self.client_overrides_list_ui(ui, db, selected);
             ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                design::field_label(ui, "field");
-                let mut field = self.ov_field.clone();
-                if ui
-                    .add_sized([110.0, 22.0], egui::TextEdit::singleline(&mut field))
-                    .changed()
-                {
-                    self.ov_field = field;
-                }
-                design::field_label(ui, "ai");
-                let mut ai = self.ov_ai.clone();
-                if ui
-                    .add_sized([110.0, 22.0], egui::TextEdit::singleline(&mut ai))
-                    .changed()
-                {
-                    self.ov_ai = ai;
-                }
-                design::field_label(ui, "human");
-                let mut human = self.ov_human.clone();
-                if ui
-                    .add_sized([110.0, 22.0], egui::TextEdit::singleline(&mut human))
-                    .changed()
-                {
-                    self.ov_human = human;
-                }
-                design::field_label(ui, "reason");
-                let mut reason = self.ov_reason.clone();
-                if ui
-                    .add_sized([110.0, 22.0], egui::TextEdit::singleline(&mut reason))
-                    .changed()
-                {
-                    self.ov_reason = reason;
-                }
-                let can_set = !self.ov_field.trim().is_empty() && !self.ov_human.trim().is_empty();
-                if can_set && design::button(ui, "Set override", ButtonVariant::Secondary).clicked()
-                {
-                    let field = self.ov_field.trim().to_string();
-                    let ai = self.ov_ai.trim().to_string();
-                    let human = self.ov_human.trim().to_string();
-                    let reason = self.ov_reason.trim().to_string();
-                    match db.with_write(|conn| {
-                        spp_core::interaction_engine::set_client_override(
-                            conn,
-                            selected,
-                            &field,
-                            (!ai.is_empty()).then_some(ai.as_str()),
-                            &human,
-                            (!reason.is_empty()).then_some(reason.as_str()),
-                        )
-                    }) {
-                        Ok(_) => {
-                            self.ov_field.clear();
-                            self.ov_ai.clear();
-                            self.ov_human.clear();
-                            self.ov_reason.clear();
-                            self.load_profile(db, selected);
-                        }
-                        Err(e) => self.error = Some(e.to_string()),
-                    }
-                }
-            });
+            self.client_overrides_form_ui(ui, db, selected);
             ui.add_space(6.0);
             design::divider(ui);
             design::section_title(ui, "Interaction overrides");
@@ -539,82 +448,189 @@ impl CustomersPage {
                 ui,
                 "pins a signal dimension (urgency, frustration, detail, response_preference) for every AI recommendation for this customer",
             );
-            if iov_rows.is_empty() {
-                design::hint_text(ui, "(no interaction overrides)");
-            }
-            for row in &iov_rows {
-                ui.horizontal(|ui| {
-                    ui.label(
-                        egui::RichText::new(format!("{} = {}", row.field, row.value))
-                            .size(design::scale::text::CONTROL)
-                            .color(design::tokens(ui).foreground),
-                    );
-                    if design::button(ui, "Clear", ButtonVariant::Ghost).clicked() {
-                        match db.with_write(|conn| {
-                            spp_core::interaction_engine::clear_interaction_override(
-                                conn, selected, &row.field,
-                            )
-                        }) {
-                            Ok(true) => self.load_profile(db, selected),
-                            Ok(false) => {}
-                            Err(e) => self.error = Some(e.to_string()),
-                        }
-                    }
-                });
-                if let Some(reason) = row.reason.as_deref() {
-                    design::hint_text(ui, reason);
-                }
-            }
+            self.interaction_overrides_list_ui(ui, db, selected);
+            ui.add_space(6.0);
+            self.interaction_overrides_form_ui(ui, db, selected);
+        });
+    }
+
+    fn client_overrides_list_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, selected: i64) {
+        let ov_rows = self.ov_rows.clone();
+        design::section_title(ui, "Human overrides");
+        design::hint_text(ui, "a human value replaces the AI value for this customer");
+        if ov_rows.is_empty() {
+            design::hint_text(ui, "(no client overrides)");
+        }
+        for row in &ov_rows {
             ui.horizontal(|ui| {
-                design::field_label(ui, "field");
-                let mut field = self.iov_field.clone();
-                if ui
-                    .add_sized([130.0, 22.0], egui::TextEdit::singleline(&mut field))
-                    .changed()
-                {
-                    self.iov_field = field;
-                }
-                design::field_label(ui, "value");
-                let mut value = self.iov_value.clone();
-                if ui
-                    .add_sized([130.0, 22.0], egui::TextEdit::singleline(&mut value))
-                    .changed()
-                {
-                    self.iov_value = value;
-                }
-                design::field_label(ui, "reason");
-                let mut reason = self.iov_reason.clone();
-                if ui
-                    .add_sized([130.0, 22.0], egui::TextEdit::singleline(&mut reason))
-                    .changed()
-                {
-                    self.iov_reason = reason;
-                }
-                let can_pin =
-                    !self.iov_field.trim().is_empty() && !self.iov_value.trim().is_empty();
-                if can_pin && design::button(ui, "Pin value", ButtonVariant::Secondary).clicked() {
-                    let field = self.iov_field.trim().to_string();
-                    let value = self.iov_value.trim().to_string();
-                    let reason = self.iov_reason.trim().to_string();
+                let ai = row.ai_value.as_deref().unwrap_or("—");
+                ui.label(
+                    egui::RichText::new(format!("{}: {ai} → {}", row.field, row.human_value))
+                        .size(design::scale::text::CONTROL)
+                        .color(design::tokens(ui).foreground),
+                );
+                if !row.active {
+                    design::badge(ui, "inactive", BadgeTone::Neutral);
+                } else if design::button(ui, "Deactivate", ButtonVariant::Ghost).clicked() {
+                    let id = row.id;
                     match db.with_write(|conn| {
-                        spp_core::interaction_engine::set_interaction_override(
-                            conn,
-                            selected,
-                            &field,
-                            &value,
-                            (!reason.is_empty()).then_some(reason.as_str()),
-                        )
+                        spp_core::interaction_engine::deactivate_client_override(conn, id)
                     }) {
-                        Ok(_) => {
-                            self.iov_field.clear();
-                            self.iov_value.clear();
-                            self.iov_reason.clear();
-                            self.load_profile(db, selected);
-                        }
+                        Ok(true) => self.load_profile(db, selected),
+                        Ok(false) => {}
                         Err(e) => self.error = Some(e.to_string()),
                     }
                 }
             });
+            if let Some(reason) = row.reason.as_deref() {
+                design::hint_text(ui, reason);
+            }
+        }
+        ui.add_space(6.0);
+    }
+
+    fn client_overrides_form_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, selected: i64) {
+        ui.horizontal(|ui| {
+            design::field_label(ui, "field");
+            let mut field = self.ov_field.clone();
+            if ui
+                .add_sized([110.0, 22.0], egui::TextEdit::singleline(&mut field))
+                .changed()
+            {
+                self.ov_field = field;
+            }
+            design::field_label(ui, "ai");
+            let mut ai = self.ov_ai.clone();
+            if ui
+                .add_sized([110.0, 22.0], egui::TextEdit::singleline(&mut ai))
+                .changed()
+            {
+                self.ov_ai = ai;
+            }
+            design::field_label(ui, "human");
+            let mut human = self.ov_human.clone();
+            if ui
+                .add_sized([110.0, 22.0], egui::TextEdit::singleline(&mut human))
+                .changed()
+            {
+                self.ov_human = human;
+            }
+            design::field_label(ui, "reason");
+            let mut reason = self.ov_reason.clone();
+            if ui
+                .add_sized([110.0, 22.0], egui::TextEdit::singleline(&mut reason))
+                .changed()
+            {
+                self.ov_reason = reason;
+            }
+            let can_set = !self.ov_field.trim().is_empty() && !self.ov_human.trim().is_empty();
+            if can_set && design::button(ui, "Set override", ButtonVariant::Secondary).clicked() {
+                let field = self.ov_field.trim().to_string();
+                let ai = self.ov_ai.trim().to_string();
+                let human = self.ov_human.trim().to_string();
+                let reason = self.ov_reason.trim().to_string();
+                match db.with_write(|conn| {
+                    spp_core::interaction_engine::set_client_override(
+                        conn,
+                        selected,
+                        &field,
+                        (!ai.is_empty()).then_some(ai.as_str()),
+                        &human,
+                        (!reason.is_empty()).then_some(reason.as_str()),
+                    )
+                }) {
+                    Ok(_) => {
+                        self.ov_field.clear();
+                        self.ov_ai.clear();
+                        self.ov_human.clear();
+                        self.ov_reason.clear();
+                        self.load_profile(db, selected);
+                    }
+                    Err(e) => self.error = Some(e.to_string()),
+                }
+            }
+        });
+    }
+
+    fn interaction_overrides_list_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, selected: i64) {
+        let iov_rows = self.iov_rows.clone();
+        if iov_rows.is_empty() {
+            design::hint_text(ui, "(no interaction overrides)");
+        }
+        for row in &iov_rows {
+            ui.horizontal(|ui| {
+                ui.label(
+                    egui::RichText::new(format!("{} = {}", row.field, row.value))
+                        .size(design::scale::text::CONTROL)
+                        .color(design::tokens(ui).foreground),
+                );
+                if design::button(ui, "Clear", ButtonVariant::Ghost).clicked() {
+                    match db.with_write(|conn| {
+                        spp_core::interaction_engine::clear_interaction_override(
+                            conn, selected, &row.field,
+                        )
+                    }) {
+                        Ok(true) => self.load_profile(db, selected),
+                        Ok(false) => {}
+                        Err(e) => self.error = Some(e.to_string()),
+                    }
+                }
+            });
+            if let Some(reason) = row.reason.as_deref() {
+                design::hint_text(ui, reason);
+            }
+        }
+    }
+
+    fn interaction_overrides_form_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, selected: i64) {
+        ui.horizontal(|ui| {
+            design::field_label(ui, "field");
+            let mut field = self.iov_field.clone();
+            if ui
+                .add_sized([130.0, 22.0], egui::TextEdit::singleline(&mut field))
+                .changed()
+            {
+                self.iov_field = field;
+            }
+            design::field_label(ui, "value");
+            let mut value = self.iov_value.clone();
+            if ui
+                .add_sized([130.0, 22.0], egui::TextEdit::singleline(&mut value))
+                .changed()
+            {
+                self.iov_value = value;
+            }
+            design::field_label(ui, "reason");
+            let mut reason = self.iov_reason.clone();
+            if ui
+                .add_sized([130.0, 22.0], egui::TextEdit::singleline(&mut reason))
+                .changed()
+            {
+                self.iov_reason = reason;
+            }
+            let can_pin = !self.iov_field.trim().is_empty() && !self.iov_value.trim().is_empty();
+            if can_pin && design::button(ui, "Pin value", ButtonVariant::Secondary).clicked() {
+                let field = self.iov_field.trim().to_string();
+                let value = self.iov_value.trim().to_string();
+                let reason = self.iov_reason.trim().to_string();
+                match db.with_write(|conn| {
+                    spp_core::interaction_engine::set_interaction_override(
+                        conn,
+                        selected,
+                        &field,
+                        &value,
+                        (!reason.is_empty()).then_some(reason.as_str()),
+                    )
+                }) {
+                    Ok(_) => {
+                        self.iov_field.clear();
+                        self.iov_value.clear();
+                        self.iov_reason.clear();
+                        self.load_profile(db, selected);
+                    }
+                    Err(e) => self.error = Some(e.to_string()),
+                }
+            }
         });
     }
 
