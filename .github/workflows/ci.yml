@@ -237,7 +237,6 @@ jobs:
       - name: Test (kittest suites, snapshots diff-locked)
         env:
           WGPU_BACKEND: vulkan
-          UPDATE_SNAPSHOTS: "1"
         run: |
           ICD="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)"
           test -n "$ICD" || { echo "no lavapipe ICD found"; ls /usr/share/vulkan/icd.d/; exit 1; }
