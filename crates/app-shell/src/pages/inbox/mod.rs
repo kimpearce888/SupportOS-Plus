@@ -303,6 +303,12 @@ pub struct InboxPage {
     field_edits: std::collections::HashMap<i64, String>,
     rating_pick: String,
     rating_comment: String,
+    views: Vec<spp_core::saved_views::SavedView>,
+    active_view: Option<i64>,
+    view_name: String,
+    pending_apply_view: Option<i64>,
+    pending_delete_view: Option<i64>,
+    pending_save_view: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -395,6 +401,12 @@ impl InboxPage {
             assistant_error: None,
             drafts: std::collections::HashMap::new(),
             field_edits: std::collections::HashMap::new(),
+            views: Vec::new(),
+            active_view: None,
+            view_name: String::new(),
+            pending_apply_view: None,
+            pending_delete_view: None,
+            pending_save_view: false,
             rating_pick: String::new(),
             rating_comment: String::new(),
         }
@@ -450,6 +462,62 @@ impl InboxPage {
         self.tags = tags;
         self.directory = directory;
         self.saved_replies = saved_replies;
+        self.reload_views(db);
+    }
+
+    fn reload_views(&mut self, db: &DbHandle) {
+        self.views = db
+            .with_read(|conn| spp_core::saved_views::list_views(conn))
+            .unwrap_or_default();
+    }
+
+    fn current_view_def(&self) -> serde_json::Value {
+        serde_json::json!({
+            "view": self.view_pick.label(),
+            "mailbox": self.mailbox_pick,
+            "channel": self.channel_pick,
+            "tag": self.tag_pick,
+            "query": self.search_edit,
+            "number": parse_number_entry(&self.number_edit),
+            "ops": self.bar.ops,
+        })
+    }
+
+    fn apply_saved_view(&mut self, db: &DbHandle, def: &serde_json::Value) {
+        let pick = |label: &str| ViewFilter::ALL.iter().copied().find(|v| v.label() == label);
+        let view_label = def
+            .get("view")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string);
+        self.view_pick = view_label
+            .as_deref()
+            .and_then(|l| pick(l))
+            .unwrap_or(ViewFilter::All);
+        self.bar.view = view_label.as_deref().and_then(pick);
+        self.mailbox_pick = def.get("mailbox").and_then(serde_json::Value::as_i64);
+        self.channel_pick = def
+            .get("channel")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string);
+        self.tag_pick = def
+            .get("tag")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string);
+        self.search_edit = def
+            .get("query")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        self.number_edit = def
+            .get("number")
+            .and_then(serde_json::Value::as_i64)
+            .map(|n| n.to_string())
+            .unwrap_or_default();
+        self.bar.ops = def
+            .get("ops")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string);
+        self.apply_filters(db);
     }
 
     fn reload_list(&mut self, db: &DbHandle) {

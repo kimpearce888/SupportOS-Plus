@@ -1,4 +1,4 @@
-use rusqlite::Connection;
+use rusqlite::{Connection, params};
 
 use crate::error::Result;
 
@@ -38,4 +38,60 @@ pub(crate) fn ensure_inbox_views_table(conn: &Connection) -> Result<()> {
         );",
     )?;
     Ok(())
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct SavedView {
+    pub id: i64,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub definition: String,
+    pub sort_order: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
+    pub updated_at: String,
+}
+
+pub fn list_views(conn: &Connection) -> Result<Vec<SavedView>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, name, description, definition, sort_order, folder, updated_at
+           FROM inbox_views
+          ORDER BY sort_order, id",
+    )?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(SavedView {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                description: r.get(2)?,
+                definition: r.get(3)?,
+                sort_order: r.get(4)?,
+                folder: r.get(5)?,
+                updated_at: r.get(6)?,
+            })
+        })?
+        .filter_map(|r| r.ok())
+        .collect();
+    Ok(rows)
+}
+
+pub fn save_view(
+    conn: &Connection,
+    name: &str,
+    description: Option<&str>,
+    definition: &str,
+    folder: Option<&str>,
+) -> Result<i64> {
+    conn.execute(
+        "INSERT INTO inbox_views (name, description, definition, folder)
+         VALUES (?1, ?2, ?3, ?4)",
+        params![name, description, definition, folder],
+    )?;
+    Ok(conn.last_insert_rowid())
+}
+
+pub fn delete_view(conn: &Connection, id: i64) -> Result<bool> {
+    let changed = conn.execute("DELETE FROM inbox_views WHERE id = ?1", params![id])?;
+    Ok(changed == 1)
 }

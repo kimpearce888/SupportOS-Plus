@@ -18,7 +18,7 @@ pub(crate) fn build_interaction_strategy_block(
                 conversation_local_id,
                 customer_local_id: customer,
                 is_returning_client: false,
-                signals: stored.signals.clone(),
+                signals: merge_interaction_overrides(conn, customer, stored.signals.clone()),
                 customer_goal: stored.customer_goal.clone(),
                 message_stats: stored.message_stats.unwrap_or_default(),
                 sources: stored.sources.clone(),
@@ -28,7 +28,10 @@ pub(crate) fn build_interaction_strategy_block(
                 .and_then(|cid| engine::comparison_baseline(conn, cid, conversation_local_id).ok())
                 .flatten();
             let changes = engine::compute_changes(&current, baseline.as_ref());
-            engine::heuristic_recommendation(&current, &changes, baseline.as_ref())?
+            let overrides = customer
+                .map(|cid| engine::get_active_overrides(conn, cid).unwrap_or_default())
+                .unwrap_or_default();
+            engine::heuristic_recommendation(&current, &changes, baseline.as_ref(), &overrides)?
         }
     };
 
@@ -713,4 +716,29 @@ pub(crate) async fn analyze_interaction(
             Ok(AnalyzeInteractionOutcome { ai_enriched: false })
         }
     }
+}
+
+fn merge_interaction_overrides(
+    conn: &Connection,
+    customer: Option<i64>,
+    mut signals: Vec<crate::interaction_signals::InteractionSignal>,
+) -> Vec<crate::interaction_signals::InteractionSignal> {
+    let Some(cid) = customer else {
+        return signals;
+    };
+    let Ok(overrides) = crate::interaction_engine::list_interaction_overrides(conn, cid) else {
+        return signals;
+    };
+    for ov in overrides {
+        if let Some(existing) = signals.iter_mut().find(|s| s.dimension == ov.field) {
+            existing.value = ov.value;
+            existing.confidence = "high".to_string();
+            existing.source = "override".to_string();
+        } else {
+            signals.push(crate::interaction_signals::override_signal(
+                &ov.field, &ov.value,
+            ));
+        }
+    }
+    signals
 }

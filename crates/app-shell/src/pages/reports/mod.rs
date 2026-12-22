@@ -23,10 +23,11 @@ pub(crate) enum Tab {
     HelpScout,
     Builder,
     Insights,
+    Metrics,
 }
 
 impl Tab {
-    const ALL: [Self; 11] = [
+    const ALL: [Self; 12] = [
         Self::Overview,
         Self::Sla,
         Self::WhyContacting,
@@ -38,6 +39,7 @@ impl Tab {
         Self::HelpScout,
         Self::Builder,
         Self::Insights,
+        Self::Metrics,
     ];
 
     fn label(self) -> &'static str {
@@ -53,6 +55,7 @@ impl Tab {
             Self::HelpScout => "Help Scout",
             Self::Builder => "Builder",
             Self::Insights => "Insights",
+            Self::Metrics => "Metrics",
         }
     }
 }
@@ -416,11 +419,59 @@ impl ReportsPage {
             Tab::HelpScout => self.help_scout_ui(ui, db),
             Tab::Builder => self.builder_ui(ui, db),
             Tab::Insights => self.insights_ui(ui, db),
+            Tab::Metrics => self.metrics_ui(ui, db),
         }
         if let Some(request) = self.pending_confirm.take() {
             return Some(NavRequest::Confirm(request));
         }
         nav
+    }
+
+    fn metrics_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        let defs = db.with_read(|conn| spp_core::reports::metric_definitions(conn));
+        if defs.is_empty() {
+            design::hint_text(ui, "(no metric definitions recorded)");
+            return;
+        }
+        for d in &defs {
+            design::card(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let name = d
+                        .get("name")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("");
+                    let key = d
+                        .get("key")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("");
+                    let source = d
+                        .get("source")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("");
+                    ui.label(
+                        egui::RichText::new(name.to_string())
+                            .strong()
+                            .size(design::scale::text::CONTROL),
+                    );
+                    ui.label(egui::RichText::new(key.to_string()).monospace().weak());
+                    design::badge(ui, source, BadgeTone::Neutral);
+                });
+                if let Some(desc) = d.get("description").and_then(serde_json::Value::as_str) {
+                    design::hint_text(ui, desc);
+                }
+                if let Some(formula) = d.get("formula").and_then(serde_json::Value::as_str) {
+                    ui.label(
+                        egui::RichText::new(format!("formula: {formula}"))
+                            .monospace()
+                            .small(),
+                    );
+                }
+                if let Some(lim) = d.get("limitations").and_then(serde_json::Value::as_str) {
+                    design::hint_text(ui, &format!("limitations: {lim}"));
+                }
+            });
+            ui.add_space(design::scale::space::SP2);
+        }
     }
 
     fn overview_ui(&mut self, ui: &mut egui::Ui) {

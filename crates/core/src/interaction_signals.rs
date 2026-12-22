@@ -407,6 +407,16 @@ pub(crate) struct InteractionSignal {
     pub source: String,
 }
 
+pub(crate) fn override_signal(dimension: &str, value: &str) -> InteractionSignal {
+    InteractionSignal {
+        dimension: dimension.to_string(),
+        value: value.to_string(),
+        confidence: "high".to_string(),
+        evidence: None,
+        source: "override".to_string(),
+    }
+}
+
 macro_rules! cached_regex {
     ($name:ident, $pattern:expr) => {
         fn $name() -> &'static regex::Regex {
