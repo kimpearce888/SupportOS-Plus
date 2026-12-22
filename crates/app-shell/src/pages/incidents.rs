@@ -655,93 +655,95 @@ impl IncidentsPage {
                 }
             }
             ui.add_space(6.0);
-            ui.horizontal_wrapped(|ui| {
-                design::field_label(ui, "system");
-                let mut system = self.ref_system.clone();
-                if ui
-                    .add_sized([90.0, 22.0], egui::TextEdit::singleline(&mut system))
-                    .changed()
-                {
-                    self.ref_system = system;
-                }
-                design::field_label(ui, "reference");
-                let mut reference = self.ref_reference.clone();
-                if ui
-                    .add_sized([110.0, 22.0], egui::TextEdit::singleline(&mut reference))
-                    .changed()
-                {
-                    self.ref_reference = reference;
-                }
-                design::field_label(ui, "url");
-                let mut url = self.ref_url.clone();
-                if ui
-                    .add_sized([140.0, 22.0], egui::TextEdit::singleline(&mut url))
-                    .changed()
-                {
-                    self.ref_url = url;
-                }
-            });
-            ui.horizontal_wrapped(|ui| {
-                design::field_label(ui, "title");
-                let mut title = self.ref_title.clone();
-                if ui
-                    .add_sized([120.0, 22.0], egui::TextEdit::singleline(&mut title))
-                    .changed()
-                {
-                    self.ref_title = title;
-                }
-                design::field_label(ui, "status");
-                let mut status = self.ref_status.clone();
-                if ui
-                    .add_sized([90.0, 22.0], egui::TextEdit::singleline(&mut status))
-                    .changed()
-                {
-                    self.ref_status = status;
-                }
-                design::field_label(ui, "notes");
-                let mut notes = self.ref_notes.clone();
-                if ui
-                    .add_sized([140.0, 22.0], egui::TextEdit::singleline(&mut notes))
-                    .changed()
-                {
-                    self.ref_notes = notes;
-                }
-                let can_add =
-                    !self.ref_system.trim().is_empty() && !self.ref_reference.trim().is_empty();
-                if can_add
-                    && design::button(ui, "Add reference", ButtonVariant::Secondary).clicked()
-                {
-                    let system = self.ref_system.trim().to_string();
-                    let reference = self.ref_reference.trim().to_string();
-                    let url = self.ref_url.trim().to_string();
-                    let title = self.ref_title.trim().to_string();
-                    let status = self.ref_status.trim().to_string();
-                    let notes = self.ref_notes.trim().to_string();
-                    match db.with_write(|conn| {
-                        spp_core::incident_workspace::add_incident_ref(
-                            conn,
-                            incident_id,
-                            &system,
-                            &reference,
-                            (!url.is_empty()).then_some(url.as_str()),
-                            (!title.is_empty()).then_some(title.as_str()),
-                            (!status.is_empty()).then_some(status.as_str()),
-                            (!notes.is_empty()).then_some(notes.as_str()),
-                        )
-                    }) {
-                        Ok(_) => {
-                            self.ref_system.clear();
-                            self.ref_reference.clear();
-                            self.ref_url.clear();
-                            self.ref_title.clear();
-                            self.ref_status.clear();
-                            self.ref_notes.clear();
-                            self.reload_detail(db, incident_id);
-                        }
-                        Err(e) => self.error = Some(e.to_string()),
+            self.ref_form_ui(ui, db, incident_id);
+        });
+    }
+
+    fn ref_form_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, incident_id: i64) {
+        ui.horizontal_wrapped(|ui| {
+            design::field_label(ui, "system");
+            let mut system = self.ref_system.clone();
+            if ui
+                .add_sized([90.0, 22.0], egui::TextEdit::singleline(&mut system))
+                .changed()
+            {
+                self.ref_system = system;
+            }
+            design::field_label(ui, "reference");
+            let mut reference = self.ref_reference.clone();
+            if ui
+                .add_sized([110.0, 22.0], egui::TextEdit::singleline(&mut reference))
+                .changed()
+            {
+                self.ref_reference = reference;
+            }
+            design::field_label(ui, "url");
+            let mut url = self.ref_url.clone();
+            if ui
+                .add_sized([140.0, 22.0], egui::TextEdit::singleline(&mut url))
+                .changed()
+            {
+                self.ref_url = url;
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            design::field_label(ui, "title");
+            let mut title = self.ref_title.clone();
+            if ui
+                .add_sized([120.0, 22.0], egui::TextEdit::singleline(&mut title))
+                .changed()
+            {
+                self.ref_title = title;
+            }
+            design::field_label(ui, "status");
+            let mut status = self.ref_status.clone();
+            if ui
+                .add_sized([90.0, 22.0], egui::TextEdit::singleline(&mut status))
+                .changed()
+            {
+                self.ref_status = status;
+            }
+            design::field_label(ui, "notes");
+            let mut notes = self.ref_notes.clone();
+            if ui
+                .add_sized([140.0, 22.0], egui::TextEdit::singleline(&mut notes))
+                .changed()
+            {
+                self.ref_notes = notes;
+            }
+            let can_add =
+                !self.ref_system.trim().is_empty() && !self.ref_reference.trim().is_empty();
+            if can_add && design::button(ui, "Add reference", ButtonVariant::Secondary).clicked() {
+                let system = self.ref_system.trim().to_string();
+                let reference = self.ref_reference.trim().to_string();
+                let url = self.ref_url.trim().to_string();
+                let title = self.ref_title.trim().to_string();
+                let status = self.ref_status.trim().to_string();
+                let notes = self.ref_notes.trim().to_string();
+                match db.with_write(|conn| {
+                    spp_core::incident_workspace::add_incident_ref(
+                        conn,
+                        incident_id,
+                        &system,
+                        &reference,
+                        (!url.is_empty()).then_some(url.as_str()),
+                        (!title.is_empty()).then_some(title.as_str()),
+                        (!status.is_empty()).then_some(status.as_str()),
+                        (!notes.is_empty()).then_some(notes.as_str()),
+                    )
+                }) {
+                    Ok(_) => {
+                        self.ref_system.clear();
+                        self.ref_reference.clear();
+                        self.ref_url.clear();
+                        self.ref_title.clear();
+                        self.ref_status.clear();
+                        self.ref_notes.clear();
+                        self.reload_detail(db, incident_id);
                     }
+                    Err(e) => self.error = Some(e.to_string()),
                 }
-            });
+            }
         });
     }
 
