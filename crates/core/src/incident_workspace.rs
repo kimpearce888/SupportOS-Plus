@@ -336,6 +336,7 @@ pub(crate) fn list_refs(conn: &Connection, incident_id: i64) -> Vec<Value> {
     .unwrap_or_default()
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn add_incident_ref(
     conn: &Connection,
     incident_id: i64,
