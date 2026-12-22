@@ -660,6 +660,11 @@ impl IncidentsPage {
     }
 
     fn ref_form_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, incident_id: i64) {
+        self.ref_identity_form_ui(ui);
+        self.ref_meta_form_ui(ui, db, incident_id);
+    }
+
+    fn ref_identity_form_ui(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
             design::field_label(ui, "system");
             let mut system = self.ref_system.clone();
@@ -695,6 +700,9 @@ impl IncidentsPage {
                 self.ref_url = url;
             }
         });
+    }
+
+    fn ref_meta_form_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, incident_id: i64) {
         ui.horizontal_wrapped(|ui| {
             design::field_label(ui, "title");
             let mut title = self.ref_title.clone();
