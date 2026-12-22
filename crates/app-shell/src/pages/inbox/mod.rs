@@ -488,16 +488,11 @@ impl InboxPage {
     }
 
     fn apply_saved_view(&mut self, db: &DbHandle, def: &serde_json::Value) {
-        let pick = |label: &str| ViewFilter::ALL.iter().copied().find(|v| v.label() == label);
-        let view_label = def
-            .get("view")
-            .and_then(serde_json::Value::as_str)
-            .map(str::to_string);
+        let view_label = def.get("view").and_then(serde_json::Value::as_str);
         self.view_pick = view_label
-            .as_deref()
-            .and_then(|l| pick(l))
+            .and_then(view_from_label)
             .unwrap_or(ViewFilter::All);
-        self.bar.view = view_label.as_deref().and_then(pick);
+        self.bar.view = view_label.and_then(view_from_label);
         self.mailbox_pick = def.get("mailbox").and_then(serde_json::Value::as_i64);
         self.channel_pick = def
             .get("channel")
