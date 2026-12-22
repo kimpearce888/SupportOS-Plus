@@ -338,6 +338,10 @@ struct TriageChip {
     editable: bool,
 }
 
+fn view_from_label(label: &str) -> Option<ViewFilter> {
+    ViewFilter::ALL.iter().copied().find(|v| v.label() == label)
+}
+
 impl InboxPage {
     #[must_use]
     pub fn new() -> Self {
@@ -467,7 +471,7 @@ impl InboxPage {
 
     fn reload_views(&mut self, db: &DbHandle) {
         self.views = db
-            .with_read(|conn| spp_core::saved_views::list_views(conn))
+            .with_read(spp_core::saved_views::list_views)
             .unwrap_or_default();
     }
 

@@ -428,7 +428,7 @@ impl ReportsPage {
     }
 
     fn metrics_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
-        let defs = db.with_read(|conn| spp_core::reports::metric_definitions(conn));
+        let defs = db.with_read(spp_core::reports::metric_definitions);
         if defs.is_empty() {
             design::hint_text(ui, "(no metric definitions recorded)");
             return;
