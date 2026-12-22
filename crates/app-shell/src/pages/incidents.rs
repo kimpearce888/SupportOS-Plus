@@ -664,7 +664,10 @@ impl IncidentsPage {
             design::field_label(ui, "system");
             let mut system = self.ref_system.clone();
             if ui
-                .add_sized([90.0, 22.0], egui::TextEdit::singleline(&mut system))
+                .add_sized(
+                    [90.0, 22.0],
+                    egui::TextEdit::singleline(&mut system).hint_text("system"),
+                )
                 .changed()
             {
                 self.ref_system = system;
@@ -672,7 +675,10 @@ impl IncidentsPage {
             design::field_label(ui, "reference");
             let mut reference = self.ref_reference.clone();
             if ui
-                .add_sized([110.0, 22.0], egui::TextEdit::singleline(&mut reference))
+                .add_sized(
+                    [110.0, 22.0],
+                    egui::TextEdit::singleline(&mut reference).hint_text("reference"),
+                )
                 .changed()
             {
                 self.ref_reference = reference;
@@ -680,7 +686,10 @@ impl IncidentsPage {
             design::field_label(ui, "url");
             let mut url = self.ref_url.clone();
             if ui
-                .add_sized([140.0, 22.0], egui::TextEdit::singleline(&mut url))
+                .add_sized(
+                    [140.0, 22.0],
+                    egui::TextEdit::singleline(&mut url).hint_text("https://…"),
+                )
                 .changed()
             {
                 self.ref_url = url;
@@ -690,7 +699,10 @@ impl IncidentsPage {
             design::field_label(ui, "title");
             let mut title = self.ref_title.clone();
             if ui
-                .add_sized([120.0, 22.0], egui::TextEdit::singleline(&mut title))
+                .add_sized(
+                    [120.0, 22.0],
+                    egui::TextEdit::singleline(&mut title).hint_text("title"),
+                )
                 .changed()
             {
                 self.ref_title = title;
@@ -698,7 +710,10 @@ impl IncidentsPage {
             design::field_label(ui, "status");
             let mut status = self.ref_status.clone();
             if ui
-                .add_sized([90.0, 22.0], egui::TextEdit::singleline(&mut status))
+                .add_sized(
+                    [90.0, 22.0],
+                    egui::TextEdit::singleline(&mut status).hint_text("status"),
+                )
                 .changed()
             {
                 self.ref_status = status;
@@ -706,7 +721,10 @@ impl IncidentsPage {
             design::field_label(ui, "notes");
             let mut notes = self.ref_notes.clone();
             if ui
-                .add_sized([140.0, 22.0], egui::TextEdit::singleline(&mut notes))
+                .add_sized(
+                    [140.0, 22.0],
+                    egui::TextEdit::singleline(&mut notes).hint_text("notes"),
+                )
                 .changed()
             {
                 self.ref_notes = notes;

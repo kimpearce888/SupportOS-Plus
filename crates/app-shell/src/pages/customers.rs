@@ -494,7 +494,10 @@ impl CustomersPage {
             design::field_label(ui, "field");
             let mut field = self.ov_field.clone();
             if ui
-                .add_sized([110.0, 22.0], egui::TextEdit::singleline(&mut field))
+                .add_sized(
+                    [110.0, 22.0],
+                    egui::TextEdit::singleline(&mut field).hint_text("field"),
+                )
                 .changed()
             {
                 self.ov_field = field;
@@ -502,7 +505,10 @@ impl CustomersPage {
             design::field_label(ui, "ai");
             let mut ai = self.ov_ai.clone();
             if ui
-                .add_sized([110.0, 22.0], egui::TextEdit::singleline(&mut ai))
+                .add_sized(
+                    [110.0, 22.0],
+                    egui::TextEdit::singleline(&mut ai).hint_text("ai value"),
+                )
                 .changed()
             {
                 self.ov_ai = ai;
@@ -510,7 +516,10 @@ impl CustomersPage {
             design::field_label(ui, "human");
             let mut human = self.ov_human.clone();
             if ui
-                .add_sized([110.0, 22.0], egui::TextEdit::singleline(&mut human))
+                .add_sized(
+                    [110.0, 22.0],
+                    egui::TextEdit::singleline(&mut human).hint_text("human value"),
+                )
                 .changed()
             {
                 self.ov_human = human;
@@ -518,7 +527,10 @@ impl CustomersPage {
             design::field_label(ui, "reason");
             let mut reason = self.ov_reason.clone();
             if ui
-                .add_sized([110.0, 22.0], egui::TextEdit::singleline(&mut reason))
+                .add_sized(
+                    [110.0, 22.0],
+                    egui::TextEdit::singleline(&mut reason).hint_text("reason"),
+                )
                 .changed()
             {
                 self.ov_reason = reason;
@@ -587,7 +599,10 @@ impl CustomersPage {
             design::field_label(ui, "field");
             let mut field = self.iov_field.clone();
             if ui
-                .add_sized([130.0, 22.0], egui::TextEdit::singleline(&mut field))
+                .add_sized(
+                    [130.0, 22.0],
+                    egui::TextEdit::singleline(&mut field).hint_text("dimension"),
+                )
                 .changed()
             {
                 self.iov_field = field;
@@ -595,7 +610,10 @@ impl CustomersPage {
             design::field_label(ui, "value");
             let mut value = self.iov_value.clone();
             if ui
-                .add_sized([130.0, 22.0], egui::TextEdit::singleline(&mut value))
+                .add_sized(
+                    [130.0, 22.0],
+                    egui::TextEdit::singleline(&mut value).hint_text("pinned value"),
+                )
                 .changed()
             {
                 self.iov_value = value;
@@ -603,7 +621,10 @@ impl CustomersPage {
             design::field_label(ui, "reason");
             let mut reason = self.iov_reason.clone();
             if ui
-                .add_sized([130.0, 22.0], egui::TextEdit::singleline(&mut reason))
+                .add_sized(
+                    [130.0, 22.0],
+                    egui::TextEdit::singleline(&mut reason).hint_text("reason"),
+                )
                 .changed()
             {
                 self.iov_reason = reason;
