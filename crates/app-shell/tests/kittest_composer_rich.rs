@@ -65,7 +65,7 @@ fn rich_toggle_reveals_the_toolbar_and_markers_land_in_the_draft() {
     assert!(
         h.state().state.draft.contains("- item"),
         "the list marker lands in the draft, got: {:?}",
-        h.state().draft
+        h.state().state.draft
     );
 
     h.snapshot("r3_composer_rich_light");
