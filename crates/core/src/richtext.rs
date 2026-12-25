@@ -52,6 +52,161 @@ pub(crate) fn strip_html(html: &str) -> String {
         .to_string()
 }
 
+#[must_use]
+pub fn sanitize_html(html: &str) -> String {
+    sanitize(html)
+}
+
+fn escape_md_html(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+#[must_use]
+pub fn markdown_to_html(md: &str) -> String {
+    let mut blocks: Vec<String> = Vec::new();
+    let mut para: Vec<String> = Vec::new();
+    let mut list: Vec<String> = Vec::new();
+    for line in md.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            if !list.is_empty() {
+                blocks.push(format!("<ul>{}</ul>", list.join("")));
+                list.clear();
+            }
+            if !para.is_empty() {
+                blocks.push(format!("<p>{}</p>", para.join("<br>")));
+                para.clear();
+            }
+        } else if let Some(item) = trimmed.strip_prefix("- ") {
+            if !para.is_empty() {
+                blocks.push(format!("<p>{}</p>", para.join("<br>")));
+                para.clear();
+            }
+            list.push(format!("<li>{}</li>", md_inline(item)));
+        } else {
+            para.push(md_inline(trimmed));
+        }
+    }
+    if !list.is_empty() {
+        blocks.push(format!("<ul>{}</ul>", list.join("")));
+    }
+    if !para.is_empty() {
+        blocks.push(format!("<p>{}</p>", para.join("<br>")));
+    }
+    sanitize(&blocks.join(""))
+}
+
+#[must_use]
+pub fn markdown_to_plain(md: &str) -> String {
+    strip_html(&markdown_to_html(md))
+}
+
+fn md_inline(line: &str) -> String {
+    let escaped = escape_md_html(line);
+    let mut out = String::new();
+    let mut rest = escaped.as_str();
+    while let Some(pos) = rest.find('`') {
+        let (before, after) = rest.split_at(pos);
+        out.push_str(&md_emphasis(before));
+        match after[1..].find('`') {
+            Some(end) if end > 0 => {
+                out.push_str("<code>");
+                out.push_str(&after[1..1 + end]);
+                out.push_str("</code>");
+                rest = &after[1 + end + 1..];
+            }
+            _ => {
+                out.push('`');
+                rest = &after[1..];
+            }
+        }
+    }
+    out.push_str(&md_emphasis(rest));
+    out
+}
+
+fn md_emphasis(escaped: &str) -> String {
+    let mut out = String::new();
+    let mut rest = escaped;
+    loop {
+        let open = rest.find('[');
+        let mid = rest.find("](");
+        match (open, mid) {
+            (Some(open), Some(mid)) if mid > open => {
+                let Some(close_off) = rest[mid..].find(')') else {
+                    out.push_str(&md_bold_italic(rest));
+                    break;
+                };
+                let close = mid + close_off;
+                let label = &rest[open + 1..mid];
+                let url = &rest[mid + 2..close];
+                out.push_str(&md_bold_italic(&rest[..open]));
+                out.push_str("<a href=\"");
+                out.push_str(url);
+                out.push_str("\">");
+                out.push_str(&md_bold_italic(label));
+                out.push_str("</a>");
+                rest = &rest[close + 1..];
+            }
+            _ => {
+                out.push_str(&md_bold_italic(rest));
+                break;
+            }
+        }
+    }
+    out
+}
+
+fn md_bold_italic(escaped: &str) -> String {
+    let mut bolded = String::new();
+    let mut rest = escaped;
+    while let Some(pos) = rest.find("**") {
+        match rest[pos + 2..].find("**") {
+            Some(end) if end > 0 => {
+                bolded.push_str(&rest[..pos]);
+                bolded.push_str("<strong>");
+                bolded.push_str(&rest[pos + 2..pos + 2 + end]);
+                bolded.push_str("</strong>");
+                rest = &rest[pos + 2 + end + 2..];
+            }
+            _ => {
+                bolded.push_str(&rest[..pos + 2]);
+                rest = &rest[pos + 2..];
+            }
+        }
+    }
+    bolded.push_str(rest);
+    let mut out = String::new();
+    let mut rest = bolded.as_str();
+    while let Some(pos) = rest.find('*') {
+        match rest[pos + 1..].find('*') {
+            Some(end) if end > 0 => {
+                out.push_str(&rest[..pos]);
+                out.push_str("<em>");
+                out.push_str(&rest[pos + 1..pos + 1 + end]);
+                out.push_str("</em>");
+                rest = &rest[pos + 1 + end + 1..];
+            }
+            _ => {
+                out.push_str(&rest[..pos + 1]);
+                rest = &rest[pos + 1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 pub fn break_long_tokens(s: &str, max: usize) -> String {
     if max == 0 {
         return s.to_string();
@@ -427,6 +582,52 @@ fn decode_entity(name: &str) -> Option<char> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn markdown_to_html_covers_the_composer_marker_set() {
+        let html = markdown_to_html("**bold** and *soft* and `x = 1`");
+        assert_eq!(
+            html,
+            "<p><strong>bold</strong> and <em>soft</em> and <code>x = 1</code></p>"
+        );
+    }
+
+    #[test]
+    fn markdown_links_become_anchors() {
+        let html = markdown_to_html("see [the guide](https://example.com/a) now");
+        assert!(
+            html.contains("<a href=\"https://example.com/a\">the guide</a>"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn markdown_lists_and_paragraphs() {
+        let html = markdown_to_html("first\n\n- one\n- two\n\nafter");
+        assert!(html.contains("<p>first</p>"), "{html}");
+        assert!(html.contains("<ul><li>one</li><li>two</li></ul>"), "{html}");
+        assert!(html.contains("<p>after</p>"), "{html}");
+    }
+
+    #[test]
+    fn markdown_output_is_sanitized() {
+        let html = markdown_to_html("hello <script>alert(1)</script> & *world*");
+        assert!(!html.contains("<script>"), "{html}");
+        assert!(html.contains("&lt;script&gt;"), "{html}");
+        assert!(html.contains("<em>world</em>"), "{html}");
+    }
+
+    #[test]
+    fn markdown_urls_outside_the_allowlist_are_stripped() {
+        let html = markdown_to_html("[click](javascript:alert(1))");
+        assert!(!html.contains("javascript"), "{html}");
+    }
+
+    #[test]
+    fn markdown_to_plain_strips_all_markers() {
+        let plain = markdown_to_plain("**b** *i* `c` [L](https://x.example)\n- item");
+        assert_eq!(plain, "b i c L\n\n• item");
+    }
 
     fn bold() -> SpanStyle {
         SpanStyle {

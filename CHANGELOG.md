@@ -4,6 +4,29 @@ All notable changes to **SupportOS+** (SupportOS-Plus) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.13.0] — 2026-12-25
+
+### Added
+
+- **Opt-in rich text in the Inbox composer.** A new **Rich text** toggle sits
+  next to the Reply/Note switch. With it on, a format toolbar (bold, italic,
+  code, link, list) inserts composer markdown into the draft, and the reply
+  or note is delivered to Help Scout as **sanitized HTML** — the same
+  ammonia allowlist that protects the reader also guards the writer, so a
+  `javascript:` URL or a stray `<script>` in the draft can never reach a
+  customer. The plain text stays what the AI coaching tools see (Review,
+  Shorten/Expand/Warmer and Translate all strip the markers first), the
+  duplicate-send protection keeps hashing the plain text, and messages sync
+  back through the normal mirror so the thread renders the formatting with
+  the existing rich-text renderer. Turn the toggle off and the composer
+  behaves exactly as before.
+
+### Changed
+
+- The outbound worker accepts an optional `html` field on `create_reply` and
+  `create_note` jobs and uses it as the Help Scout thread body when present;
+  plain-text jobs are untouched.
+
 ## [1.12.0] — 2026-12-25
 
 ### Added

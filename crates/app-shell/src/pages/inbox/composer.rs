@@ -193,6 +193,7 @@ impl InboxPage {
             draft_saved: self.draft_saved,
             caret: None,
             focused: false,
+            rich: self.composer_rich,
         };
         let reply_mode = self.composer_mode == ComposerMode::Reply;
         let to_who = match detail.customer_email.as_deref() {
@@ -227,6 +228,7 @@ impl InboxPage {
         self.composer_bcc = bcc;
         self.translate_lang = translate_lang;
         self.composer_focused = state.focused;
+        self.composer_rich = state.rich;
         self.composer_panel_h = Some(ui.min_rect().height() + 2.0 * design::scale::space::SP2);
         if let Some(caret) = state.caret {
             self.mention_caret = char_index_to_byte(&state.draft, caret);
@@ -311,6 +313,14 @@ impl InboxPage {
     }
 
     fn enqueue_composer_tool(&mut self, db: &DbHandle, conv_id: i64, tool: Option<ToolAction>) {
+        let plain = |body: &str, rich: bool| {
+            if rich {
+                spp_core::richtext::markdown_to_plain(body)
+            } else {
+                body.to_string()
+            }
+        };
+        let rich = self.composer_rich;
         match tool {
             Some(ToolAction::Review) => {
                 self.enqueue_composer_ai(
@@ -318,7 +328,7 @@ impl InboxPage {
                     "review_draft",
                     json!({
                         "conversationId": conv_id,
-                        "draft": self.composer_body,
+                        "draft": plain(&self.composer_body, rich),
                     }),
                     conv_id,
                 );
@@ -329,14 +339,14 @@ impl InboxPage {
                     "rewrite_composer",
                     json!({
                         "conversationId": conv_id,
-                        "text": self.composer_body,
+                        "text": plain(&self.composer_body, rich),
                         "instruction": instruction,
                     }),
                     conv_id,
                 );
             }
             Some(ToolAction::Translate) => {
-                let text: String = cap_chars(&self.composer_body, 8000);
+                let text: String = cap_chars(&plain(&self.composer_body, rich), 8000);
                 self.enqueue_composer_ai(
                     db,
                     "translate_composer",

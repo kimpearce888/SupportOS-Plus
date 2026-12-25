@@ -259,6 +259,7 @@ pub struct InboxPage {
     composer_body: String,
     composer_cc: String,
     composer_bcc: String,
+    composer_rich: bool,
     mention_active: usize,
     mention_caret: usize,
     composer_focused: bool,
@@ -363,6 +364,7 @@ impl InboxPage {
             composer_body: String::new(),
             composer_cc: String::new(),
             composer_bcc: String::new(),
+            composer_rich: false,
             composer_panel_h: None,
             #[cfg(feature = "kittest-ui")]
             panel_geometry: InboxPanelGeometry::default(),
@@ -864,16 +866,24 @@ impl InboxPage {
         let Some(detail) = self.detail.clone() else {
             return ActionOutcome::Rejected("No conversation selected.".into());
         };
+        let html = if self.composer_rich {
+            Some(spp_core::richtext::sanitize_html(
+                &spp_core::richtext::markdown_to_html(&body),
+            ))
+        } else {
+            None
+        };
         let outcome = match self.composer_mode {
             ComposerMode::Reply => submit_reply(
                 db,
                 bus,
                 &detail,
                 &body,
+                html.as_deref(),
                 &self.composer_cc,
                 &self.composer_bcc,
             ),
-            ComposerMode::Note => submit_note(db, bus, &detail, &body),
+            ComposerMode::Note => submit_note(db, bus, &detail, &body, html.as_deref()),
         };
         match &outcome {
             ActionOutcome::Success(msg) => {
@@ -2085,6 +2095,7 @@ pub(crate) fn submit_reply(
     bus: &EventBus,
     detail: &ConversationDetail,
     body: &str,
+    html: Option<&str>,
     cc: &str,
     bcc: &str,
 ) -> ActionOutcome {
@@ -2140,6 +2151,7 @@ pub(crate) fn submit_reply(
             &json!({
                 "conversationId": detail.id,
                 "text": body,
+                "html": html,
                 "draft": false,
                 "cc": cc,
                 "bcc": bcc,
@@ -2183,6 +2195,7 @@ pub(crate) fn submit_note(
     bus: &EventBus,
     detail: &ConversationDetail,
     body: &str,
+    html: Option<&str>,
 ) -> ActionOutcome {
     let result: Result<i64, String> = db.with_write(|conn| {
         guard_eval_mode(conn)?;
@@ -2224,6 +2237,7 @@ pub(crate) fn submit_note(
             &json!({
                 "conversationId": detail.id,
                 "text": body,
+                "html": html,
                 "aiGenerated": false,
             }),
             Some(detail.id),
