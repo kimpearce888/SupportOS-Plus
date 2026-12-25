@@ -135,7 +135,7 @@ impl InboxPage {
         design::hint_text(ui, &subtitle);
         ui.add_space(design::scale::space::SP2);
 
-        let apply_requested = self.search_filter_ui(ui);
+        let apply_requested = self.search_filter_ui(ui, db);
 
         self.list_toolbar_ui(ui, db, engine);
         if apply_requested {
@@ -157,7 +157,7 @@ impl InboxPage {
         }
     }
 
-    fn search_filter_ui(&mut self, ui: &mut egui::Ui) -> bool {
+    fn search_filter_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) -> bool {
         let mut apply_entered = false;
         let apply = design::filter_bar(
             ui,
@@ -236,11 +236,13 @@ impl InboxPage {
                                 ui.selectable_value(&mut self.tag_pick, Some(tag.clone()), tag);
                             }
                         });
+                        self.saved_views_row_ui(ui);
                     }
                 });
             },
             "Apply",
         );
+        self.pending_view_actions(db);
         apply.clicked() || apply_entered
     }
 
@@ -367,7 +369,7 @@ impl InboxPage {
         clicked
     }
 
-    fn apply_filters(&mut self, db: &DbHandle) {
+    pub(super) fn apply_filters(&mut self, db: &DbHandle) {
         let trimmed = self.search_edit.trim();
         self.bar.query = if trimmed.is_empty() {
             None
@@ -380,6 +382,27 @@ impl InboxPage {
         self.bar.tag = self.tag_pick.clone();
         self.page = 0;
         self.reload_list(db);
+    }
+
+    fn action_recipients_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        detail: &ConversationDetail,
+    ) {
+        let recips = db.with_read(|conn| spp_core::sync_engine::thread_recipients(conn, detail.id));
+        if recips.is_empty() {
+            return;
+        }
+        ui.horizontal(|ui| {
+            row_label(ui, "To/CC");
+            let joined = recips
+                .iter()
+                .map(|(email, kind)| format!("{email} ({kind})"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            design::hint_text(ui, &joined);
+        });
     }
 
     pub(super) fn refresh_view_counts(&mut self, db: &DbHandle) {
@@ -553,6 +576,8 @@ impl InboxPage {
             self.action_state_row(ui, db, bus, detail);
             ui.add_space(design::scale::space::SP2);
             self.action_tags_row(ui, db, bus, detail);
+            self.action_recipients_row(ui, db, detail);
+            ui.add_space(design::scale::space::SP2);
             self.action_fields_ui(ui, db, bus, detail);
             ui.add_space(design::scale::space::SP2);
             self.action_snooze_row(ui, db, bus, detail);
@@ -1000,5 +1025,72 @@ impl InboxPage {
                 }
             },
         );
+    }
+    fn saved_views_row_ui(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_wrapped(|ui| {
+            design::field_label(ui, "Views:");
+            for v in self.views.clone() {
+                ui.horizontal(|ui| {
+                    if design::chip(ui, self.active_view == Some(v.id), &v.name).clicked() {
+                        self.pending_apply_view = Some(v.id);
+                    }
+                    if design::button(ui, "×", ButtonVariant::Ghost)
+                        .on_hover_text("delete this saved view")
+                        .clicked()
+                    {
+                        self.pending_delete_view = Some(v.id);
+                    }
+                });
+            }
+            let mut name = self.view_name.clone();
+            let name_resp = ui.add_sized(
+                [130.0, 26.0],
+                egui::TextEdit::singleline(&mut name).hint_text("save current as…"),
+            );
+            if name_resp.changed() {
+                self.view_name = name;
+            }
+            if !self.view_name.trim().is_empty()
+                && design::button(ui, "Save view", ButtonVariant::Secondary)
+                    .on_hover_text("store the current filters as a reusable view")
+                    .clicked()
+            {
+                self.pending_save_view = true;
+            }
+        });
+    }
+
+    fn pending_view_actions(&mut self, db: &DbHandle) {
+        if self.pending_save_view {
+            self.pending_save_view = false;
+            let name = self.view_name.trim().to_string();
+            let definition = self.current_view_def().to_string();
+            match db.with_write(|conn| {
+                spp_core::saved_views::save_view(conn, &name, None, &definition, None)
+            }) {
+                Ok(_) => self.reload_views(db),
+                Err(e) => self.status = Some(e.to_string()),
+            }
+            self.view_name.clear();
+            self.active_view = None;
+        }
+        if let Some(id) = self.pending_delete_view.take() {
+            match db.with_write(|conn| spp_core::saved_views::delete_view(conn, id)) {
+                Ok(_) => self.reload_views(db),
+                Err(e) => self.status = Some(e.to_string()),
+            }
+            if self.active_view == Some(id) {
+                self.active_view = None;
+            }
+        }
+        if let Some(id) = self.pending_apply_view.take()
+            && let Some(v) = self.views.iter().find(|v| v.id == id).cloned()
+        {
+            self.active_view = Some(id);
+            match serde_json::from_str::<serde_json::Value>(&v.definition) {
+                Ok(def) => self.apply_saved_view(db, &def),
+                Err(e) => self.status = Some(e.to_string()),
+            }
+        }
     }
 }

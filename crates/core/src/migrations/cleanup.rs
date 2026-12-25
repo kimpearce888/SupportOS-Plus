@@ -72,3 +72,65 @@ pub(crate) fn apply_m068_drop_orphan_scaffolding(conn: &Connection) -> Result<()
     );
     Ok(())
 }
+
+pub(crate) fn apply_m069_restore_wired_tables(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS inbox_views (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            description TEXT,
+            definition TEXT NOT NULL,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            folder TEXT,
+            version INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE TABLE IF NOT EXISTS client_human_overrides (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_id INTEGER NOT NULL,
+            field TEXT NOT NULL,
+            ai_value TEXT,
+            human_value TEXT NOT NULL,
+            reason TEXT,
+            created_by TEXT NOT NULL DEFAULT 'user',
+            active INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_client_overrides_customer
+            ON client_human_overrides(customer_id, active);
+        CREATE TABLE IF NOT EXISTS interaction_overrides (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_id INTEGER NOT NULL,
+            field       TEXT NOT NULL,
+            value       TEXT NOT NULL,
+            reason      TEXT,
+            created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            UNIQUE (customer_id, field)
+        );
+        CREATE TABLE IF NOT EXISTS incident_refs (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            incident_id INTEGER NOT NULL REFERENCES incidents (id) ON DELETE CASCADE,
+            system      TEXT NOT NULL,
+            reference   TEXT NOT NULL,
+            url         TEXT,
+            title       TEXT,
+            status      TEXT,
+            notes       TEXT,
+            created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_incident_refs_incident
+            ON incident_refs(incident_id);
+        CREATE TABLE IF NOT EXISTS metric_definitions (
+            key          TEXT PRIMARY KEY,
+            name         TEXT NOT NULL,
+            description  TEXT,
+            formula      TEXT,
+            source       TEXT NOT NULL DEFAULT 'local',
+            limitations  TEXT
+        );",
+    )?;
+    conn.execute("UPDATE app_state SET schema_version = 60 WHERE id = 1", [])?;
+    Ok(())
+}

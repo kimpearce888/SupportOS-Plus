@@ -8,6 +8,28 @@ mod config;
 pub(crate) use config::config_to_json;
 pub use config::parse_report_config;
 
+#[must_use]
+pub fn metric_definitions(conn: &Connection) -> Vec<serde_json::Value> {
+    conn.prepare(
+        "SELECT key, name, description, formula, source, limitations
+           FROM metric_definitions ORDER BY key",
+    )
+    .and_then(|mut stmt| {
+        let rows = stmt.query_map([], |r| {
+            Ok(serde_json::json!({
+                "key": r.get::<_, String>(0)?,
+                "name": r.get::<_, String>(1)?,
+                "description": r.get::<_, Option<String>>(2)?,
+                "formula": r.get::<_, Option<String>>(3)?,
+                "source": r.get::<_, String>(4)?,
+                "limitations": r.get::<_, Option<String>>(5)?,
+            }))
+        })?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()
+    })
+    .unwrap_or_default()
+}
+
 pub(crate) const M020_TO_M022_SQL: &str = r#"
     -- M020: friction_scores
     CREATE TABLE IF NOT EXISTS friction_scores (

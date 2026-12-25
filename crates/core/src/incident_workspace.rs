@@ -113,6 +113,7 @@ pub fn incident_detail(conn: &Connection, id: i64) -> Option<Value> {
         "affected_customers": affected_customers(conn, id, 100),
         "affected_organizations": affected_organizations(conn, id, 50),
         "related": list_related(conn, id),
+        "refs": list_refs(conn, id),
         "releases": list_releases(conn, id),
         "notes": list_notes(conn, id, 100),
         "timeline": list_events(conn, id, 200),
@@ -308,6 +309,55 @@ fn label_for(conn: &Connection, kind: &str, id: i64) -> String {
         ("custom_object", None) => format!("object #{id}"),
         _ => format!("#{id}"),
     }
+}
+
+#[must_use]
+pub(crate) fn list_refs(conn: &Connection, incident_id: i64) -> Vec<Value> {
+    conn.prepare(
+        "SELECT id, incident_id, system, reference, url, title, status, notes, created_at
+         FROM incident_refs WHERE incident_id = ?1 ORDER BY id",
+    )
+    .and_then(|mut stmt| {
+        let rows = stmt.query_map(params![incident_id], |r| {
+            Ok(json!({
+                "id": r.get::<_, i64>(0)?,
+                "incident_id": r.get::<_, i64>(1)?,
+                "system": r.get::<_, String>(2)?,
+                "reference": r.get::<_, String>(3)?,
+                "url": r.get::<_, Option<String>>(4)?,
+                "title": r.get::<_, Option<String>>(5)?,
+                "status": r.get::<_, Option<String>>(6)?,
+                "notes": r.get::<_, Option<String>>(7)?,
+                "created_at": r.get::<_, String>(8)?,
+            }))
+        })?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()
+    })
+    .unwrap_or_default()
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn add_incident_ref(
+    conn: &Connection,
+    incident_id: i64,
+    system: &str,
+    reference: &str,
+    url: Option<&str>,
+    title: Option<&str>,
+    status: Option<&str>,
+    notes: Option<&str>,
+) -> crate::error::Result<i64> {
+    conn.execute(
+        "INSERT INTO incident_refs (incident_id, system, reference, url, title, status, notes)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![incident_id, system, reference, url, title, status, notes],
+    )?;
+    Ok(conn.last_insert_rowid())
+}
+
+pub fn delete_incident_ref(conn: &Connection, id: i64) -> crate::error::Result<bool> {
+    let changed = conn.execute("DELETE FROM incident_refs WHERE id = ?1", params![id])?;
+    Ok(changed == 1)
 }
 
 #[must_use]

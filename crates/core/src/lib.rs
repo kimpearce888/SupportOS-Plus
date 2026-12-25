@@ -79,7 +79,7 @@ pub mod richtext;
 pub(crate) mod rrf;
 #[cfg(all(target_os = "linux", feature = "sandbox"))]
 pub(crate) mod sandbox;
-pub(crate) mod saved_views;
+pub mod saved_views;
 pub mod search;
 pub(crate) mod security;
 pub mod segment;

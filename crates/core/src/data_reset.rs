@@ -25,6 +25,11 @@ const KEEP_TABLES: &[&str] = &[
     "organization_property_definitions",
     "connectors",
     "ai_settings",
+    "inbox_views",
+    "client_human_overrides",
+    "interaction_overrides",
+    "incident_refs",
+    "metric_definitions",
     "products",
 ];
 

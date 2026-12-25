@@ -48,6 +48,12 @@ pub struct IncidentsPage {
     edit_customer_safe: String,
     edit_workaround: String,
     edit_resolution: String,
+    ref_system: String,
+    ref_reference: String,
+    ref_url: String,
+    ref_title: String,
+    ref_status: String,
+    ref_notes: String,
     error: Option<String>,
     notice: Option<String>,
     panel_open: bool,
@@ -103,6 +109,12 @@ impl IncidentsPage {
             edit_customer_safe: String::new(),
             edit_workaround: String::new(),
             edit_resolution: String::new(),
+            ref_system: String::new(),
+            ref_reference: String::new(),
+            ref_url: String::new(),
+            ref_title: String::new(),
+            ref_status: String::new(),
+            ref_notes: String::new(),
             error: None,
             notice: None,
             panel_open: false,
@@ -556,6 +568,20 @@ impl IncidentsPage {
                 self.impact_card_ui(ui, t);
                 ui.add_space(design::scale::space::SP2);
 
+                let refs = detail
+                    .get("refs")
+                    .and_then(serde_json::Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                let incident_id = incident
+                    .get("id")
+                    .and_then(serde_json::Value::as_i64)
+                    .or_else(|| detail.get("id").and_then(serde_json::Value::as_i64));
+                if let Some(incident_id) = incident_id {
+                    self.refs_card_ui(ui, db, &refs, incident_id, t);
+                    ui.add_space(design::scale::space::SP2);
+                }
+
                 let nav = self.lifecycle_card_ui(ui, db, &incident);
                 if panel_nav.is_none() {
                     panel_nav = nav;
@@ -575,6 +601,176 @@ impl IncidentsPage {
         );
         self.panel_open = panel_open;
         panel_nav
+    }
+
+    fn refs_card_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        refs: &[serde_json::Value],
+        incident_id: i64,
+        t: &'static design::Tokens,
+    ) {
+        design::card_titled(ui, "External references", None, |ui| {
+            if refs.is_empty() {
+                design::hint_text(ui, "(no references yet)");
+            }
+            for r in refs {
+                ui.horizontal(|ui| {
+                    let system = str_field(r, "system");
+                    let reference = str_field(r, "reference");
+                    ui.label(
+                        egui::RichText::new(format!("{system}: {reference}"))
+                            .size(design::scale::text::CONTROL)
+                            .color(t.foreground),
+                    );
+                    let title = str_field(r, "title");
+                    if !title.is_empty() {
+                        design::hint_text(ui, &title);
+                    }
+                    let status = str_field(r, "status");
+                    if !status.is_empty() {
+                        design::badge(ui, &status, BadgeTone::Info);
+                    }
+                    if let Some(id) = r.get("id").and_then(serde_json::Value::as_i64)
+                        && design::button(ui, "Delete", ButtonVariant::Ghost)
+                            .on_hover_text("remove this reference")
+                            .clicked()
+                    {
+                        match db.with_write(|conn| {
+                            spp_core::incident_workspace::delete_incident_ref(conn, id)
+                        }) {
+                            Ok(true) => self.reload_detail(db, incident_id),
+                            Ok(false) => {}
+                            Err(e) => self.error = Some(e.to_string()),
+                        }
+                    }
+                });
+                let notes = str_field(r, "notes");
+                if !notes.is_empty() {
+                    design::hint_text(ui, &notes);
+                }
+                if let Some(url) = r.get("url").and_then(serde_json::Value::as_str) {
+                    design::hint_text(ui, url);
+                }
+            }
+            ui.add_space(6.0);
+            self.ref_form_ui(ui, db, incident_id);
+        });
+    }
+
+    fn ref_form_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, incident_id: i64) {
+        self.ref_identity_form_ui(ui);
+        self.ref_meta_form_ui(ui, db, incident_id);
+    }
+
+    fn ref_identity_form_ui(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_wrapped(|ui| {
+            design::field_label(ui, "system");
+            let mut system = self.ref_system.clone();
+            if ui
+                .add_sized(
+                    [90.0, 22.0],
+                    egui::TextEdit::singleline(&mut system).hint_text("system"),
+                )
+                .changed()
+            {
+                self.ref_system = system;
+            }
+            design::field_label(ui, "reference");
+            let mut reference = self.ref_reference.clone();
+            if ui
+                .add_sized(
+                    [110.0, 22.0],
+                    egui::TextEdit::singleline(&mut reference).hint_text("reference"),
+                )
+                .changed()
+            {
+                self.ref_reference = reference;
+            }
+            design::field_label(ui, "url");
+            let mut url = self.ref_url.clone();
+            if ui
+                .add_sized(
+                    [140.0, 22.0],
+                    egui::TextEdit::singleline(&mut url).hint_text("https://…"),
+                )
+                .changed()
+            {
+                self.ref_url = url;
+            }
+        });
+    }
+
+    fn ref_meta_form_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, incident_id: i64) {
+        ui.horizontal_wrapped(|ui| {
+            design::field_label(ui, "title");
+            let mut title = self.ref_title.clone();
+            if ui
+                .add_sized(
+                    [120.0, 22.0],
+                    egui::TextEdit::singleline(&mut title).hint_text("title"),
+                )
+                .changed()
+            {
+                self.ref_title = title;
+            }
+            design::field_label(ui, "status");
+            let mut status = self.ref_status.clone();
+            if ui
+                .add_sized(
+                    [90.0, 22.0],
+                    egui::TextEdit::singleline(&mut status).hint_text("status"),
+                )
+                .changed()
+            {
+                self.ref_status = status;
+            }
+            design::field_label(ui, "notes");
+            let mut notes = self.ref_notes.clone();
+            if ui
+                .add_sized(
+                    [140.0, 22.0],
+                    egui::TextEdit::singleline(&mut notes).hint_text("notes"),
+                )
+                .changed()
+            {
+                self.ref_notes = notes;
+            }
+            let can_add =
+                !self.ref_system.trim().is_empty() && !self.ref_reference.trim().is_empty();
+            if can_add && design::button(ui, "Add reference", ButtonVariant::Secondary).clicked() {
+                let system = self.ref_system.trim().to_string();
+                let reference = self.ref_reference.trim().to_string();
+                let url = self.ref_url.trim().to_string();
+                let title = self.ref_title.trim().to_string();
+                let status = self.ref_status.trim().to_string();
+                let notes = self.ref_notes.trim().to_string();
+                match db.with_write(|conn| {
+                    spp_core::incident_workspace::add_incident_ref(
+                        conn,
+                        incident_id,
+                        &system,
+                        &reference,
+                        (!url.is_empty()).then_some(url.as_str()),
+                        (!title.is_empty()).then_some(title.as_str()),
+                        (!status.is_empty()).then_some(status.as_str()),
+                        (!notes.is_empty()).then_some(notes.as_str()),
+                    )
+                }) {
+                    Ok(_) => {
+                        self.ref_system.clear();
+                        self.ref_reference.clear();
+                        self.ref_url.clear();
+                        self.ref_title.clear();
+                        self.ref_status.clear();
+                        self.ref_notes.clear();
+                        self.reload_detail(db, incident_id);
+                    }
+                    Err(e) => self.error = Some(e.to_string()),
+                }
+            }
+        });
     }
 
     fn impact_card_ui(&mut self, ui: &mut egui::Ui, t: &'static design::Tokens) {

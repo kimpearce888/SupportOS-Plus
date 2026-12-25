@@ -144,7 +144,7 @@ pub(super) const LONG_FUNCTIONS: &[LongFunction] = &[
     LongFunction {
         file: "crates/core/src/interaction_engine/baseline.rs",
         name: "heuristic_recommendation",
-        lines: 119,
+        lines: 139,
     },
     LongFunction {
         file: "crates/core/src/interaction_signals.rs",

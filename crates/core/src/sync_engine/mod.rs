@@ -806,6 +806,24 @@ fn upsert_thread(conn: &Connection, conversation_local: i64, t: &HsThread) -> Re
     Ok(())
 }
 
+#[must_use]
+pub fn thread_recipients(conn: &Connection, conversation_local_id: i64) -> Vec<(String, String)> {
+    conn.prepare(
+        "SELECT tr.email, tr.type
+           FROM thread_recipients tr
+           JOIN conversation_threads t ON t.id = tr.thread_id
+          WHERE t.conversation_id = ?1
+          ORDER BY tr.id",
+    )
+    .and_then(|mut stmt| {
+        let rows = stmt.query_map(params![conversation_local_id], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()
+    })
+    .unwrap_or_default()
+}
+
 fn persist_thread_details(conn: &Connection, t: &HsThread) -> Result<()> {
     let Some(thread_local) = local_id(conn, "conversation_threads", t.remote_id) else {
         return Ok(());

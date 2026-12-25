@@ -224,6 +224,19 @@ pub(crate) struct RepeatIssue {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct OverrideRow {
+    pub id: i64,
+    pub field: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ai_value: Option<String>,
+    pub human_value: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    pub created_at: String,
+    pub active: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct CommunicationPreference {
     pub preference: String,
     pub evidence_count: i64,
@@ -278,6 +291,7 @@ pub struct ClientInteractionProfile {
     pub outcomes: Option<SupportOutcomeSummary>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub playbook: Option<ClientPlaybook>,
+    pub overrides: Vec<OverrideRow>,
 }
 
 #[derive(Debug, Clone)]
@@ -776,6 +790,176 @@ pub(crate) fn get_preferences(
                         overridden_at: hoa.unwrap_or_default(),
                     }),
                 }
+            },
+        )
+        .collect())
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct InteractionOverrideRow {
+    pub id: i64,
+    pub customer_id: i64,
+    pub field: String,
+    pub value: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    pub updated_at: String,
+}
+
+pub fn list_client_overrides(conn: &Connection, customer_id: i64) -> Result<Vec<OverrideRow>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, field, ai_value, human_value, reason, created_at, active
+           FROM client_human_overrides
+          WHERE customer_id = ?1
+          ORDER BY id DESC",
+    )?;
+    let rows = stmt
+        .query_map(params![customer_id], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, Option<String>>(2)?,
+                r.get::<_, String>(3)?,
+                r.get::<_, Option<String>>(4)?,
+                r.get::<_, String>(5)?,
+                r.get::<_, i64>(6)?,
+            ))
+        })?
+        .filter_map(|r| r.ok())
+        .collect::<Vec<_>>();
+    Ok(rows
+        .into_iter()
+        .map(
+            |(id, field, ai_value, human_value, reason, created_at, active)| OverrideRow {
+                id,
+                field,
+                ai_value,
+                human_value,
+                reason,
+                created_at,
+                active: active == 1,
+            },
+        )
+        .collect())
+}
+
+pub fn set_client_override(
+    conn: &Connection,
+    customer_id: i64,
+    field: &str,
+    ai_value: Option<&str>,
+    human_value: &str,
+    reason: Option<&str>,
+) -> Result<i64> {
+    conn.execute(
+        "INSERT INTO client_human_overrides
+             (customer_id, field, ai_value, human_value, reason, created_by, active)
+         VALUES (?1, ?2, ?3, ?4, ?5, 'user', 1)",
+        params![customer_id, field, ai_value, human_value, reason],
+    )?;
+    Ok(conn.last_insert_rowid())
+}
+
+pub fn deactivate_client_override(conn: &Connection, id: i64) -> Result<bool> {
+    let changed = conn.execute(
+        "UPDATE client_human_overrides SET active = 0 WHERE id = ?1",
+        params![id],
+    )?;
+    Ok(changed == 1)
+}
+
+pub fn list_interaction_overrides(
+    conn: &Connection,
+    customer_id: i64,
+) -> Result<Vec<InteractionOverrideRow>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, customer_id, field, value, reason, updated_at
+           FROM interaction_overrides
+          WHERE customer_id = ?1
+          ORDER BY field",
+    )?;
+    let rows = stmt
+        .query_map(params![customer_id], |r| {
+            Ok(InteractionOverrideRow {
+                id: r.get(0)?,
+                customer_id: r.get(1)?,
+                field: r.get(2)?,
+                value: r.get(3)?,
+                reason: r.get(4)?,
+                updated_at: r.get(5)?,
+            })
+        })?
+        .filter_map(|r| r.ok())
+        .collect();
+    Ok(rows)
+}
+
+pub fn set_interaction_override(
+    conn: &Connection,
+    customer_id: i64,
+    field: &str,
+    value: &str,
+    reason: Option<&str>,
+) -> Result<i64> {
+    conn.execute(
+        "INSERT INTO interaction_overrides (customer_id, field, value, reason)
+         VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(customer_id, field) DO UPDATE SET
+             value = excluded.value,
+             reason = excluded.reason,
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')",
+        params![customer_id, field, value, reason],
+    )?;
+    Ok(conn.last_insert_rowid())
+}
+
+pub fn clear_interaction_override(
+    conn: &Connection,
+    customer_id: i64,
+    field: &str,
+) -> Result<bool> {
+    let changed = conn.execute(
+        "DELETE FROM interaction_overrides WHERE customer_id = ?1 AND field = ?2",
+        params![customer_id, field],
+    )?;
+    Ok(changed == 1)
+}
+
+pub(crate) fn get_active_overrides(
+    conn: &Connection,
+    customer_id: i64,
+) -> Result<Vec<OverrideRow>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, field, ai_value, human_value, reason, created_at, active
+           FROM client_human_overrides
+          WHERE customer_id = ?1 AND active = 1
+          ORDER BY created_at DESC",
+    )?;
+    let rows = stmt
+        .query_map(params![customer_id], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, Option<String>>(2)?,
+                r.get::<_, String>(3)?,
+                r.get::<_, Option<String>>(4)?,
+                r.get::<_, String>(5)?,
+                r.get::<_, i64>(6)?,
+            ))
+        })?
+        .filter_map(|r| r.ok())
+        .collect::<Vec<_>>();
+    Ok(rows
+        .into_iter()
+        .map(
+            |(id, field, ai_value, human_value, reason, created_at, active)| OverrideRow {
+                id,
+                field,
+                ai_value,
+                human_value,
+                reason,
+                created_at,
+                active: active == 1,
             },
         )
         .collect())

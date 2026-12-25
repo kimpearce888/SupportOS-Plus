@@ -237,13 +237,12 @@ jobs:
       - name: Test (kittest suites, snapshots diff-locked)
         env:
           WGPU_BACKEND: vulkan
-          UPDATE_SNAPSHOTS: "1"
         run: |
           ICD="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)"
           test -n "$ICD" || { echo "no lavapipe ICD found"; ls /usr/share/vulkan/icd.d/; exit 1; }
           echo "Using lavapipe ICD: $ICD"
           export VK_DRIVER_FILES="$ICD" VK_ICD_FILENAMES="$ICD"
-          cargo test --locked -p supportos-plus-app-shell --features kittest-ui
+          cargo test --locked --no-fail-fast -p supportos-plus-app-shell --features kittest-ui --
 
       - name: Upload regenerated snapshots (temp, snapshot refresh)
         if: always()
