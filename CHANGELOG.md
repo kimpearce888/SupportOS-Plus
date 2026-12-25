@@ -4,6 +4,49 @@ All notable changes to **SupportOS+** (SupportOS-Plus) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.12.0] — 2026-12-25
+
+### Added
+
+- **Client and interaction overrides are wired end to end.** The override
+  engine plumbing is restored on the core side and surfaced in the UI:
+  write APIs for client and interaction overrides and a Human overrides
+  card on the customer page, so overrides are set from the app instead of
+  being edited in the database.
+- **Incident external references.** Incident detail gains an External
+  references card, backed by a restored reader and add/delete APIs, so
+  third-party tracking links stay attached to the incident record.
+- **Saved inbox views.** The inbox filters row gains Views
+  (save / apply / delete) behind the `saved_views` APIs, so a triage
+  layout can be stored and reapplied in one click.
+- **Metric definitions and a Metrics tab in Reports.** The new
+  `reports::metric_definitions` reader feeds a Metrics tab that documents
+  each metric next to the charts that use it.
+- **Thread recipients.** The inbox conversation card shows a To/CC row,
+  filled by the `sync_engine` recipients reader.
+- **Migration `m069_restore_wired_tables` (boot v60).** Recreates the
+  five tables and two indexes the restored features rely on, on every
+  database path, and re-extends `KEEP_TABLES` so an upgrade drops
+  nothing.
+
+### Changed
+
+- **The kittest snapshot gate renders every suite per run again.**
+  `--no-fail-fast` had been placed after the test-harness separator, so
+  libtest rejected it and the gate never actually ran; it now sits before
+  the separator, so one drifting suite no longer hides drift in the
+  others.
+- **Budgets gate.** Three long UI functions were split into phase
+  sub-functions and the `heuristic_recommendation` baseline is restored
+  at 139.
+
+### Security
+
+- **ammonia 4.2.6 → 4.2.7** ([RUSTSEC-2026-0716](https://rustsec.org/advisories/RUSTSEC-2026-0716)):
+  upstream fix for the sanitization bug that could let a `javascript:` URL
+  through SVG `set`/`href` handling. The 4.2.6 release was also yanked
+  from crates.io and is no longer referenced.
+
 ## [1.11.2] — 2026-12-18
 
 ### Changed

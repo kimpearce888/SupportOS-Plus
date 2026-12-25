@@ -1,0 +1,38 @@
+# Dependabot pull requests merge themselves (squash) once every required
+# check has passed. The CI workflow still gates each bump — fmt, clippy,
+# the test suite, cargo-deny, the kittest snapshot lock, the Windows check
+# and both package builds — exactly like a manual merge would. This only
+# removes the manual merge click for dependency updates opened by
+# dependabot[bot]; semver-major bumps and every other pull request are
+# left for a human.
+name: Dependabot auto-merge
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  automerge:
+    name: enable auto-merge for dependency bumps
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    if: github.actor == 'dependabot[bot]'
+    steps:
+      - name: Fetch dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@21025c705c08248db411dc16f3619e6b5f9ea21a # v2.5.0
+
+      - name: Enable auto-merge (minor and patch bumps)
+        if: contains(steps.metadata.outputs.update-type, 'version-update:semver-major') == false
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Leave semver-major bumps for manual review
+        if: contains(steps.metadata.outputs.update-type, 'version-update:semver-major')
+        run: echo "Semver-major bump — not auto-merged; a human decides."
