@@ -242,7 +242,7 @@ jobs:
           test -n "$ICD" || { echo "no lavapipe ICD found"; ls /usr/share/vulkan/icd.d/; exit 1; }
           echo "Using lavapipe ICD: $ICD"
           export VK_DRIVER_FILES="$ICD" VK_ICD_FILENAMES="$ICD"
-          cargo test --locked -p supportos-plus-app-shell --features kittest-ui -- --no-fail-fast
+          cargo test --locked --no-fail-fast -p supportos-plus-app-shell --features kittest-ui --
 
       - name: Upload regenerated snapshots (temp, snapshot refresh)
         if: always()
