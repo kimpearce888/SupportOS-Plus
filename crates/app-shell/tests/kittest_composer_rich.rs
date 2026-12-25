@@ -24,7 +24,7 @@ fn rich_toggle_reveals_the_toolbar_and_markers_land_in_the_draft() {
                     ui,
                     "test",
                     &mut s.state,
-                    &["Hello template"],
+                    &["Hello template".to_string()],
                     |_| {},
                     |_| {},
                 );
@@ -55,15 +55,15 @@ fn rich_toggle_reveals_the_toolbar_and_markers_land_in_the_draft() {
     h.get_by_label("B").click();
     h.run_ok();
     assert!(
-        h.state().draft.contains("**bold**"),
+        h.state().state.draft.contains("**bold**"),
         "the bold marker lands in the draft, got: {:?}",
-        h.state().draft
+        h.state().state.draft
     );
 
     h.get_by_label("• List").click();
     h.run_ok();
     assert!(
-        h.state().draft.contains("- item"),
+        h.state().state.draft.contains("- item"),
         "the list marker lands in the draft, got: {:?}",
         h.state().draft
     );
