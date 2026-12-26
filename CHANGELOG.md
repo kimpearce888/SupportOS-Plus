@@ -4,6 +4,22 @@ All notable changes to **SupportOS+** (SupportOS-Plus) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.13.1] — 2026-12-26
+
+### Fixed
+
+- **AI Draft no longer bleeds across conversations.** The composer's AI Draft
+  button fell back to the in-memory Copilot report when no stored draft
+  existed, and that report kept whatever conversation it was computed for
+  after you switched tickets — so a draft written for conversation A could
+  land in conversation B's composer. The report is now stamped with its
+  conversation and dropped when you navigate away (or toggle the panel
+  closed); the fallback only fires when the report belongs to the ticket on
+  screen. With nothing to insert, the existing "No AI draft yet — open
+  Copilot to analyze the conversation first" status is what you see, instead
+  of a silent foreign draft. Covered by a regression test
+  (`copilot_report_never_leaks_across_conversations`).
+
 ## [1.13.0] — 2026-12-25
 
 ### Added
