@@ -561,3 +561,38 @@ fn ensure_loaded_latches_and_invalidate_refetches() {
     assert!(page.list_loaded);
     assert_eq!(page.mailboxes.len(), 1, "invalidate refetches the refs");
 }
+
+#[test]
+fn copilot_report_never_leaks_across_conversations() {
+    let db = crate::testsupport::fixture(vec![
+        ("conv", 1, "First", "active", "email", 1, 5, 9),
+        ("conv", 2, "Second", "active", "email", 1, 5, 9),
+    ]);
+    let mut page = InboxPage::new();
+
+    // simulate: copilot analyzed conversation 1 earlier (panel since closed,
+    // report left in memory — the pre-fix state that bled into other tickets)
+    page.copilot_open = false;
+    let stale = db
+        .with_read(|conn| spp_core::ai_local::copilot_report(conn, None, 1))
+        .expect("copilot report for conversation 1");
+    page.copilot = Some(stale);
+    page.copilot_conv = Some(1);
+
+    // switch to conversation 2 with the panel closed
+    page.reload_outbound_and_copilot(&db, 2);
+    assert!(
+        page.copilot.is_none() && page.copilot_conv.is_none(),
+        "a report from another conversation must not survive the switch"
+    );
+
+    // with the panel open the report refreshes — scoped to the current id
+    page.copilot_open = true;
+    page.reload_outbound_and_copilot(&db, 2);
+    assert!(page.copilot.is_some(), "open panel recomputes the report");
+    assert_eq!(
+        page.copilot_conv,
+        Some(2),
+        "the report is stamped with the conversation it was computed for"
+    );
+}

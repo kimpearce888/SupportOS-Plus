@@ -549,6 +549,7 @@ impl InboxPage {
                 {
                     self.copilot_open = !self.copilot_open;
                     self.copilot = None;
+                    self.copilot_conv = None;
                     self.copilot_error = None;
                     self.reload_detail(db);
                 }

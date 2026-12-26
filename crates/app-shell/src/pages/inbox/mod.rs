@@ -281,6 +281,7 @@ pub struct InboxPage {
     #[cfg(feature = "kittest-ui")]
     panel_geometry: InboxPanelGeometry,
     copilot: Option<spp_core::ai_local::CopilotReport>,
+    copilot_conv: Option<i64>,
     copilot_error: Option<String>,
     triage: Vec<TriageChip>,
     briefing: Vec<spp_core::ai_prompts::MemoryEntry>,
@@ -386,6 +387,7 @@ impl InboxPage {
             status_message_at: None,
             copilot_open: false,
             copilot: None,
+            copilot_conv: None,
             copilot_error: None,
             triage: Vec::new(),
             briefing: Vec::new(),
@@ -615,13 +617,21 @@ impl InboxPage {
         match report {
             Some(Ok(r)) => {
                 self.copilot = Some(r);
+                self.copilot_conv = Some(id);
                 self.copilot_error = None;
             }
             Some(Err(e)) => {
                 self.copilot = None;
+                self.copilot_conv = None;
                 self.copilot_error = Some(e.to_string());
             }
-            None => {}
+            // panel closed: drop any report left over from another conversation so
+            // the AI-Draft fallback can never insert a stale suggested reply into
+            // the conversation currently on screen
+            None => {
+                self.copilot = None;
+                self.copilot_conv = None;
+            }
         }
     }
 

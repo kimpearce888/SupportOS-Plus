@@ -454,7 +454,9 @@ impl InboxPage {
             self.mention_caret = 0;
             self.mention_active = 0;
             self.set_status_message("Latest AI draft inserted — review before sending.", false);
-        } else if let Some(text) = self.copilot.as_ref().map(|r| r.suggested_reply.clone()) {
+        } else if self.copilot_conv == Some(conversation_id)
+            && let Some(text) = self.copilot.as_ref().map(|r| r.suggested_reply.clone())
+        {
             if text.trim().is_empty() {
                 self.set_status_message("The copilot has no suggested reply yet.", false);
                 return;
