@@ -82,7 +82,7 @@ fn submit_reply_creates_durable_job_and_blocks_duplicates() {
         .expect("detail")
         .expect("conversation 1 exists");
 
-    let outcome = submit_reply(&db, &bus, &detail, "here is the fix", "", "");
+    let outcome = submit_reply(&db, &bus, &detail, "here is the fix", None, "", "");
     let message = match outcome {
         ActionOutcome::Success(m) => m,
         other => panic!("expected success, got {other:?}"),
@@ -106,11 +106,54 @@ fn submit_reply_creates_durable_job_and_blocks_duplicates() {
     assert_eq!(key, expected_key);
     assert!(payload.contains("here is the fix"));
 
-    let second = submit_reply(&db, &bus, &detail, "here is the fix", "", "");
+    let second = submit_reply(&db, &bus, &detail, "here is the fix", None, "", "");
     assert!(matches!(second, ActionOutcome::Rejected(m) if m.contains("duplicate")));
 
-    let third = submit_reply(&db, &bus, &detail, "different text", "", "");
+    let third = submit_reply(&db, &bus, &detail, "different text", None, "", "");
     assert!(matches!(third, ActionOutcome::Success(_)));
+}
+
+#[test]
+fn rich_reply_queues_the_sanitized_html_alongside_the_plain_text() {
+    let db = fixture(vec![seeded().0]);
+    let bus = EventBus::new(8);
+    let detail = db
+        .with_read(|conn| spp_core::inbox::get_conversation(conn, 1))
+        .expect("detail")
+        .expect("conversation 1 exists");
+
+    let html = spp_core::richtext::sanitize_html(&spp_core::richtext::markdown_to_html(
+        "**fixed** today\n- clear cache",
+    ));
+    let outcome = submit_reply(
+        &db,
+        &bus,
+        &detail,
+        "**fixed** today\n- clear cache",
+        Some(&html),
+        "",
+        "",
+    );
+    assert!(matches!(outcome, ActionOutcome::Success(_)));
+
+    let payload: String = db
+        .with_read(|conn| {
+            conn.query_row(
+                "SELECT payload FROM outbound_jobs WHERE kind = 'create_reply' LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+        })
+        .expect("job payload");
+    assert!(payload.contains("\"html\""), "html field queued: {payload}");
+    assert!(
+        payload.contains("<strong>fixed</strong>"),
+        "sanitized html queued: {payload}"
+    );
+    assert!(
+        payload.contains("\"text\":\"**fixed**"),
+        "plain text kept for idempotency: {payload}"
+    );
 }
 
 #[test]
@@ -123,7 +166,7 @@ fn submit_note_adds_thread_row_jobs_and_mention_notifications() {
         .expect("detail")
         .expect("conversation 1 exists");
 
-    let outcome = submit_note(&db, &bus, &detail, "fyi @ada please check");
+    let outcome = submit_note(&db, &bus, &detail, "fyi @ada please check", None);
     assert!(matches!(outcome, ActionOutcome::Success(_)));
 
     db.with_read(|conn| {
@@ -217,11 +260,11 @@ fn eval_mode_blocks_all_mutations() {
         .expect("conversation 1 exists");
 
     assert!(matches!(
-        submit_note(&db, &bus, &detail, "note"),
+        submit_note(&db, &bus, &detail, "note", None),
         ActionOutcome::Rejected(_)
     ));
     assert!(matches!(
-        submit_reply(&db, &bus, &detail, "reply", "", ""),
+        submit_reply(&db, &bus, &detail, "reply", None, "", ""),
         ActionOutcome::Rejected(_)
     ));
     let jobs: i64 = db.with_read(|conn| {
@@ -252,7 +295,7 @@ fn r4_d9_reply_carries_the_configured_status_after() {
         .expect("detail")
         .expect("conversation 1 exists");
 
-    let outcome = submit_reply(&db, &bus, &detail, "status after test", "", "");
+    let outcome = submit_reply(&db, &bus, &detail, "status after test", None, "", "");
     assert!(matches!(outcome, ActionOutcome::Success(_)));
     let payload: String = db.with_read(|conn| {
         conn.query_row(
@@ -270,7 +313,7 @@ fn r4_d9_reply_carries_the_configured_status_after() {
 
     db.with_write(|conn| spp_core::settings::set_string(conn, "reply_status_after", "keep"))
         .expect("set keep");
-    let outcome = submit_reply(&db, &bus, &detail, "keep setting text", "", "");
+    let outcome = submit_reply(&db, &bus, &detail, "keep setting text", None, "", "");
     assert!(matches!(outcome, ActionOutcome::Success(_)));
     let payload: String = db.with_read(|conn| {
         conn.query_row(
@@ -299,7 +342,7 @@ fn r4_d8_a_failed_enqueue_is_rejected_instead_of_faking_success() {
     db.with_write(|conn| conn.execute_batch("DROP TABLE outbound_jobs"))
         .expect("drop the queue");
 
-    let outcome = submit_reply(&db, &bus, &detail, "must be rejected", "", "");
+    let outcome = submit_reply(&db, &bus, &detail, "must be rejected", None, "", "");
     match outcome {
         ActionOutcome::Rejected(reason) => {
             assert!(
@@ -452,7 +495,7 @@ fn audit25_open_is_the_await_agent_status_and_legacy_waiting_maps_to_it() {
         .expect("conversation 1 exists");
 
     let status_after_for = |text: &str| -> serde_json::Value {
-        let outcome = submit_reply(&db, &bus, &detail, text, "", "");
+        let outcome = submit_reply(&db, &bus, &detail, text, None, "", "");
         assert!(matches!(outcome, ActionOutcome::Success(_)));
         let payload: String = db.with_read(|conn| {
             conn.query_row(

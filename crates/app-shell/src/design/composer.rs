@@ -33,6 +33,9 @@ pub fn composer(
         if header_act.is_some() {
             act = header_act;
         }
+        if state.rich {
+            composer_md_toolbar(ui, state, t);
+        }
         ui.add_space(scale::space::SP2);
         divider(ui);
 
@@ -90,6 +93,15 @@ fn composer_header_row(
             } else {
                 ComposerMode::Note
             };
+        }
+        if chip(ui, state.rich, "Rich text")
+            .on_hover_text(
+                "opt-in formatting: **bold**, *italic*, `code`, links and lists — \
+                 the reply is delivered as sanitized HTML",
+            )
+            .clicked()
+        {
+            state.rich = !state.rich;
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if state.draft_saved {
@@ -222,6 +234,59 @@ pub struct ComposerState {
     pub draft_saved: bool,
     pub caret: Option<usize>,
     pub focused: bool,
+    pub rich: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MdMarker {
+    Bold,
+    Italic,
+    Code,
+    Link,
+    List,
+}
+
+pub fn insert_md_marker(state: &mut ComposerState, marker: MdMarker) {
+    let caret_chars = state.caret.unwrap_or(0).min(state.draft.chars().count());
+    let caret_byte = state
+        .draft
+        .char_indices()
+        .nth(caret_chars)
+        .map(|(b, _)| b)
+        .unwrap_or(state.draft.len());
+    let (template, cursor_shift) = match marker {
+        MdMarker::Bold => ("**bold**", 2usize),
+        MdMarker::Italic => ("*italic*", 1),
+        MdMarker::Code => ("`code`", 1),
+        MdMarker::Link => ("[label](https://)", 7),
+        MdMarker::List => ("\n- item", 7),
+    };
+    state.draft.insert_str(caret_byte, template);
+    let new_caret = caret_chars + cursor_shift;
+    state.caret = Some(new_caret);
+}
+
+fn composer_md_toolbar(ui: &mut egui::Ui, state: &mut ComposerState, t: &'static Tokens) {
+    use egui::RichText as R;
+    ui.horizontal(|ui| {
+        ui.label(
+            R::new("format")
+                .size(scale::text::META)
+                .color(t.muted_foreground),
+        );
+        let actions: [(&str, MdMarker, &str); 5] = [
+            ("B", MdMarker::Bold, "wrap **bold** at the cursor"),
+            ("I", MdMarker::Italic, "wrap *italic* at the cursor"),
+            ("</>", MdMarker::Code, "wrap `code` at the cursor"),
+            ("link", MdMarker::Link, "insert a [label](url) link"),
+            ("• List", MdMarker::List, "insert a list item"),
+        ];
+        for (label, marker, hint) in actions {
+            if chip(ui, false, label).on_hover_text(hint).clicked() {
+                insert_md_marker(state, marker);
+            }
+        }
+    });
 }
 
 impl ComposerState {

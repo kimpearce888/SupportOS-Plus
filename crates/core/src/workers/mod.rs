@@ -807,90 +807,88 @@ impl WorkerManager {
     ) -> Result<String> {
         let text = outbound_str_or(payload, "text", "");
         if text.trim().is_empty() {
-            Err(Error::Other("reply text is empty".into()))
-        } else {
-            let cc: Vec<String> = payload["cc"]
-                .as_array()
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|v| v.as_str().map(str::to_string))
-                        .collect()
-                })
-                .unwrap_or_default();
-            let bcc: Vec<String> = payload["bcc"]
-                .as_array()
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|v| v.as_str().map(str::to_string))
-                        .collect()
-                })
-                .unwrap_or_default();
-            let status_after = payload["statusAfter"]
-                .as_str()
-                .filter(|s| !s.is_empty())
-                .map(str::to_string);
-            let assign_to = outbound_num(payload, "assignTo");
-            let customer_remote = if customer_remote.is_some() {
-                customer_remote
-            } else {
-                match self.provider.get_conversation(remote_id).await {
-                    Ok(Some(conv)) if conv.customer_id > 0 => {
-                        let cust_remote = conv.customer_id;
-                        {
-                            let conn = self.lock();
-                            if let Some(customer_local) =
-                                crate::sync_engine::local_id(&conn, "customers", cust_remote)
-                            {
-                                crate::log_failure(
-                                    conn.execute(
-                                        "UPDATE conversations SET customer_local_id = ?1
+            return Err(Error::Other("reply text is empty".into()));
+        }
+        let cc = outbound_str_list(payload, "cc");
+        let bcc = outbound_str_list(payload, "bcc");
+        let status_after = payload["statusAfter"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        let assign_to = outbound_num(payload, "assignTo");
+        let customer_id = self
+            .resolve_reply_customer(customer_remote, remote_id, conversation_local)
+            .await?;
+        let created = self
+            .provider
+            .create_reply_thread(CreateThreadInput {
+                conversation_id: remote_id,
+                text: reply_body(payload, &text),
+                draft: false,
+                cc,
+                bcc,
+                status_after,
+                assign_to,
+                customer_id: Some(customer_id),
+            })
+            .await?;
+        Ok(format!("reply delivered (thread {})", created.thread_id))
+    }
+
+    async fn resolve_reply_customer(
+        &self,
+        customer_remote: Option<i64>,
+        remote_id: i64,
+        conversation_local: i64,
+    ) -> Result<i64> {
+        if let Some(customer_id) = customer_remote {
+            return Ok(customer_id);
+        }
+        match self.provider.get_conversation(remote_id).await {
+            Ok(Some(conv)) if conv.customer_id > 0 => {
+                let cust_remote = conv.customer_id;
+                {
+                    let conn = self.lock();
+                    if let Some(customer_local) =
+                        crate::sync_engine::local_id(&conn, "customers", cust_remote)
+                    {
+                        crate::log_failure(
+                            conn.execute(
+                                "UPDATE conversations SET customer_local_id = ?1
                                     WHERE id = ?2 AND customer_local_id IS NULL",
-                                        rusqlite::params![customer_local, conversation_local],
-                                    ),
-                                    "update conversations",
-                                );
-                            }
-                        }
-                        tracing::info!(
-                            remote_id,
-                            customer_remote_id = cust_remote,
-                            "reply dispatch: customer resolved from the live conversation \
-                             (mirror row repaired)"
+                                rusqlite::params![customer_local, conversation_local],
+                            ),
+                            "update conversations",
                         );
-                        Some(cust_remote)
-                    }
-                    Ok(_) => None,
-                    Err(e) => {
-                        tracing::warn!(
-                            error = %e,
-                            "reply dispatch: could not resolve the customer from the API"
-                        );
-                        None
                     }
                 }
-            };
-            match customer_remote {
-                Some(customer_id) => self
-                    .provider
-                    .create_reply_thread(CreateThreadInput {
-                        conversation_id: remote_id,
-                        text,
-                        draft: false,
-                        cc,
-                        bcc,
-                        status_after,
-                        assign_to,
-                        customer_id: Some(customer_id),
-                    })
-                    .await
-                    .map(|created| format!("reply delivered (thread {})", created.thread_id)),
-                None => Err(Error::Other(
+                tracing::info!(
+                    remote_id,
+                    customer_remote_id = cust_remote,
+                    "reply dispatch: customer resolved from the live conversation \
+                     (mirror row repaired)"
+                );
+                Ok(cust_remote)
+            }
+            Ok(_) => Err(Error::Other(
+                "the reply cannot be delivered: Help Scout requires the customer \
+                     being replied to, and this conversation has no customer in the \
+                     local mirror or on the server (it may have been deleted or \
+                     merged). Refresh the conversation and retry."
+                    .into(),
+            )),
+            Err(e) => {
+                tracing::warn!(
+                    error = %e,
+                    "reply dispatch: could not resolve the customer from the API"
+                );
+                Err(Error::Other(
                     "the reply cannot be delivered: Help Scout requires the customer \
                      being replied to, and this conversation has no customer in the \
                      local mirror or on the server (it may have been deleted or \
                      merged). Refresh the conversation and retry."
                         .into(),
-                )),
+                ))
             }
         }
     }
@@ -901,13 +899,14 @@ impl WorkerManager {
         remote_id: i64,
     ) -> Result<String> {
         let text = outbound_str_or(payload, "text", "");
+        let body = reply_body(payload, &text);
         if text.trim().is_empty() {
             Err(Error::Other("note text is empty".into()))
         } else {
             self.provider
                 .create_note_thread(CreateThreadInput {
                     conversation_id: remote_id,
-                    text,
+                    text: body,
                     draft: false,
                     cc: vec![],
                     bcc: vec![],
@@ -1595,6 +1594,24 @@ fn outbound_str_or(payload: &serde_json::Value, key: &str, fallback: &str) -> St
         .and_then(|v| v.as_str())
         .unwrap_or(fallback)
         .to_string()
+}
+
+fn outbound_str_list(payload: &serde_json::Value, key: &str) -> Vec<String> {
+    payload[key]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn reply_body(payload: &serde_json::Value, plain: &str) -> String {
+    match payload.get("html").and_then(|v| v.as_str()) {
+        Some(html) if !html.trim().is_empty() => html.to_string(),
+        _ => plain.to_string(),
+    }
 }
 
 fn enqueue_activity_rebuild_repair_once(conn: &Connection) {
