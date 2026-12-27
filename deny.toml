@@ -14,6 +14,7 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained (merged into zbus 6); pulled via accesskit_unix (Linux accessibility bus). Review by 2027-03-15: check whether accesskit has moved to zbus 6" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained; pulled via accesskit_unix (Linux accessibility bus). Review by 2027-03-15: check whether accesskit has moved to zbus 6" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained; pulled via accesskit_unix (Linux accessibility bus). Review by 2027-03-15: check whether accesskit has moved to zbus 6" },
+    { id = "RUSTSEC-2026-0724", reason = "zbus 5.19.0 stops reading a D-Bus connection on unknown header field codes (the spec requires ignoring them), so a local peer can stall one connection. Pulled only via accesskit_unix (accessibility bus behind egui/eframe in the app-shell) on the session bus - the app hosts no service on the system bus. No patched 5.x is reachable: 5.19.0 is the latest 5.x and accesskit_unix requires ^5.19. Review by 2027-03-15: check whether accesskit has moved to the patched zbus 6 and bump the whole stack" },
 ]
 
 [licenses]

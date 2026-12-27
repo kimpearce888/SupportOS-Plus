@@ -462,7 +462,10 @@ impl RealHelpScoutProvider {
             } else {
                 v["createdByUser"]["id"].as_i64()
             },
-            created_by_system_user_id: if v["createdBy"]["type"].as_str() == Some("system-user") {
+            created_by_system_user_id: if matches!(
+                v["createdBy"]["type"].as_str(),
+                Some("system_user") | Some("system-user")
+            ) {
                 v["createdBy"]["id"].as_i64()
             } else {
                 None
@@ -916,7 +919,11 @@ impl HelpScoutProvider for RealHelpScoutProvider {
                                 .collect()
                         })
                         .unwrap_or_default(),
-                    status: w["status"].as_str().unwrap_or("enabled").to_string(),
+                    status: w["state"]
+                        .as_str()
+                        .or_else(|| w["status"].as_str())
+                        .unwrap_or("enabled")
+                        .to_string(),
                 });
             }
             let total_pages = v["page"]["totalPages"].as_u64().unwrap_or(1);
@@ -943,7 +950,13 @@ impl HelpScoutProvider for RealHelpScoutProvider {
             .request(
                 "/v2/webhooks",
                 "POST",
-                Some(json!({ "url": url, "events": events, "secret": secret, "label": label })),
+                Some(json!({
+                    "url": url,
+                    "events": events,
+                    "secret": secret,
+                    "label": label,
+                    "payloadVersion": "V3",
+                })),
             )
             .await?;
         Ok(v["resourceId"]
@@ -1014,8 +1027,9 @@ impl HelpScoutProvider for RealHelpScoutProvider {
                     None,
                 )
                 .await?;
-            let embedded = v["_embedded"]["customerProperties"]
+            let embedded = v["_embedded"]["customer-properties"]
                 .as_array()
+                .or_else(|| v["_embedded"]["customerProperties"].as_array())
                 .or_else(|| v["_embedded"]["properties"].as_array())
                 .cloned()
                 .unwrap_or_default();
@@ -1039,8 +1053,9 @@ impl HelpScoutProvider for RealHelpScoutProvider {
             .request("/v2/organization-properties", "GET", None)
             .await
         {
-            Ok(v) => Ok(v["_embedded"]["organizationProperties"]
+            Ok(v) => Ok(v["_embedded"]["organization-properties"]
                 .as_array()
+                .or_else(|| v["_embedded"]["organizationProperties"].as_array())
                 .or_else(|| v["_embedded"]["properties"].as_array())
                 .map(|a| a.iter().map(Self::map_property_def).collect())
                 .unwrap_or_default()),
@@ -1239,8 +1254,9 @@ impl HelpScoutProvider for RealHelpScoutProvider {
         loop {
             pages += 1;
             let v = self.request(&path, "GET", None).await?;
-            let embedded = v["_embedded"]["system-users"]
+            let embedded = v["_embedded"]["system_users"]
                 .as_array()
+                .or_else(|| v["_embedded"]["system-users"].as_array())
                 .or_else(|| v["_embedded"]["users"].as_array())
                 .cloned()
                 .unwrap_or_default();
@@ -1897,6 +1913,8 @@ mod credentials_tests;
 mod r6_honest_stub_tests;
 #[cfg(test)]
 mod r7_token_envelope_tests;
+#[cfg(test)]
+mod wire_conformance_tests;
 
 pub(crate) fn apply_m053_oauth_token_envelope(conn: &Connection) -> Result<()> {
     if !crate::sync_schema::table_exists(conn, "oauth_tokens")? {

@@ -91,7 +91,7 @@ fn fixture_handler(fix: &Fixture) -> crate::mockserver::Handler {
         {"id": 43, "firstName": "Ada", "lastName": "Byron", "type": "user"}
     ]}, "page": {"number": 1, "totalPages": 1}});
     let system_users = json!({
-        "_embedded": {"system-users": [{"id": 44, "firstName": "Sys", "type": "user"}]}
+        "_embedded": {"system_users": [{"id": 44, "firstName": "Sys", "type": "system_user"}]}
     });
     let teams = json!({"_embedded": {"teams": [
         {"id": 61, "name": "Tier 1", "_embedded": {"users": [{"id": 42}, {"id": 43}]}}
@@ -145,11 +145,11 @@ fn fixture_handler(fix: &Fixture) -> crate::mockserver::Handler {
             }
             ("GET", "/v2/customer-properties") => MockResponse::json(
                 200,
-                json!({"_embedded": {"properties": [{"id": 71, "name": "Plan", "slug": "plan", "type": "text"}]}}),
+                json!({"_embedded": {"customer-properties": [{"id": 71, "name": "Plan", "slug": "plan", "type": "text"}]}}),
             ),
             ("GET", "/v2/organization-properties") => MockResponse::json(
                 200,
-                json!({"_embedded": {"properties": [{"id": 81, "name": "Region", "slug": "region", "type": "text"}]}}),
+                json!({"_embedded": {"organization-properties": [{"id": 81, "name": "Region", "slug": "region", "type": "text"}]}}),
             ),
             ("GET", "/v2/organizations") => MockResponse::json(
                 200,
