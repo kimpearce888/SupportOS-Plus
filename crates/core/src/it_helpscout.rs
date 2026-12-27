@@ -602,7 +602,7 @@ fn system_users_follows_next_links() {
             return MockResponse::json(
                 200,
                 json!({
-                    "_embedded": {"system-users": [{"id": 7, "firstName": "Sys", "type": "user"}]},
+                    "_embedded": {"system_users": [{"id": 7, "firstName": "Sys", "type": "system_user"}]},
                     "_links": {"next": {"href": "/v3/system-users?page=2"}}
                 }),
             );
@@ -610,7 +610,7 @@ fn system_users_follows_next_links() {
         if req.path == "/v3/system-users" && req.query.contains("page=2") {
             return MockResponse::json(
                 200,
-                json!({"_embedded": {"system-users": [{"id": 8, "firstName": "Ops", "type": "user"}]}}),
+                json!({"_embedded": {"system_users": [{"id": 8, "firstName": "Ops", "type": "system_user"}]}}),
             );
         }
         MockResponse::json(404, r#"{"error":"unexpected"}"#)
@@ -1512,6 +1512,42 @@ fn create_webhook_reads_the_resource_id_header_on_the_201_answer() {
         body["events"],
         json!(["convo.created", "beacon.chat.created"])
     );
+    assert_eq!(
+        body["payloadVersion"], "V3",
+        "registration must opt into the V3 payload (V2 is the deprecated default)"
+    );
+}
+
+#[test]
+fn webhook_list_reads_the_documented_state_field() {
+    let _secrets = secrets_guard();
+    let mock = MockServer::start(Arc::new(|req: &crate::mockserver::MockRequest| {
+        match (req.method.as_str(), req.path.as_str()) {
+            ("GET", "/v2/webhooks") => MockResponse::json(
+                200,
+                json!({
+                    "_embedded": {"webhooks": [
+                        {"id": 55, "url": "https://relay/hook", "state": "disabled",
+                         "events": ["convo.created"]},
+                        {"id": 56, "url": "https://relay/hook", "state": "enabled",
+                         "events": ["convo.created"]}
+                    ]},
+                    "page": {"number": 1, "totalPages": 1}
+                }),
+            ),
+            _ => MockResponse::json(404, json!({"message": "no route"})),
+        }
+    }))
+    .expect("mock server");
+    let db = fixture_db();
+    let p = provider_with_token(&db, &creds(&mock));
+
+    let hooks = runtime()
+        .block_on(async { p.list_webhooks().await })
+        .expect("list webhooks");
+    assert_eq!(hooks.len(), 2);
+    assert_eq!(hooks[0].status, "disabled", "state must be honored");
+    assert_eq!(hooks[1].status, "enabled");
 }
 
 #[test]
