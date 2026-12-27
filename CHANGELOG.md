@@ -4,6 +4,35 @@ All notable changes to **SupportOS+** (SupportOS-Plus) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.13.2] — 2026-12-27
+
+### Fixed
+
+- **Help Scout property and system-user lists no longer come back empty
+  against the live API.** The client read the wrong envelope keys: the API
+  ships customer property definitions under `_embedded["customer-properties"]`,
+  organization property definitions under `_embedded["organization-properties"]`,
+  and system users under `_embedded["system_users"]`, while the client probed
+  other spellings and treated a miss as "none". Nothing errored — screens and
+  sync simply showed no custom properties and no system users, because local
+  fixtures served the same wrong keys and passed. The documented keys are read
+  first now (legacy spellings kept as fallbacks), and the test fixtures serve
+  the documented wire shapes end-to-end.
+- **Threads written by Help Scout automation are attributed correctly.** List
+  Threads (v3) and webhook V3 payloads spell the author type `system_user`
+  (underscore); the client compared against the hyphenated `system-user`, so
+  automation-authored replies and notes lost their author attribution. Both
+  spellings are accepted now, pinned by unit tests.
+- **Webhook registration and health checks follow the documented contract.**
+  Registration sends `payloadVersion: "V3"` — the API's default V2 is
+  deprecated (since 2026-05-20) and strips `system_user` author types from
+  delivered events, which would have quietly re-broken attribution on live
+  webhooks. The webhook list reads the documented `state` field
+  (`enabled`/`disabled`) with a `status` fallback: a hook disabled server-side
+  previously read as enabled, so the re-registration repair in webhook health
+  never fired on the live API. Covered by new regression tests (wire
+  conformance, the state field, and the V3 opt-in).
+
 ## [1.13.1] — 2026-12-26
 
 ### Fixed
