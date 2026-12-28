@@ -170,18 +170,15 @@ impl RealHelpScoutProvider {
         HsDocArticle {
             remote_id,
             collection_id: json_string(article, "collectionId"),
-            category_id: article["categories"]
-                .as_array()
-                .and_then(|a| a.first())
-                .and_then(|c| json_str(c, "id")),
+            category_id: doc_category_id(article),
             number: article["number"].as_i64(),
             slug: json_str(article, "slug"),
             name: json_string(article, "name"),
             status: json_str(article, "status"),
             text: json_str(article, "text"),
             views: article["viewCount"].as_i64(),
-            created_at: json_str(article, "createdDate"),
-            updated_at: json_str(article, "modifiedDate"),
+            created_at: doc_timestamp(article, "createdAt", "createdDate"),
+            updated_at: doc_timestamp(article, "updatedAt", "modifiedDate"),
         }
     }
 
@@ -357,8 +354,13 @@ impl RealHelpScoutProvider {
         let conn = self.conn_lock();
         ensure_account_row(&conn);
         crate::settings::set_secret(&conn, SECRET_OAUTH_ACCESS, access_token.as_bytes())?;
-        if let Some(refresh) = refresh_token.filter(|r| !r.is_empty()) {
-            crate::settings::set_secret(&conn, SECRET_OAUTH_REFRESH, refresh.as_bytes())?;
+        match refresh_token.filter(|r| !r.is_empty()) {
+            Some(refresh) => {
+                crate::settings::set_secret(&conn, SECRET_OAUTH_REFRESH, refresh.as_bytes())?;
+            }
+            None => {
+                crate::settings::delete_secret(&conn, SECRET_OAUTH_REFRESH)?;
+            }
         }
         conn.execute(
             "INSERT INTO oauth_tokens (id, account, access_token, refresh_token, token_type, expires_at, obtained_at, scope, revoked)
@@ -628,7 +630,14 @@ impl RealHelpScoutProvider {
             mention: json_str(v, "mention"),
             job_title: json_str(v, "jobTitle"),
             phone: json_str(v, "phone"),
-            alternate_emails: Vec::new(),
+            alternate_emails: v["alternateEmails"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|e| e.as_str().map(|s| s.to_string()))
+                        .collect()
+                })
+                .unwrap_or_default(),
             created_at: json_str(v, "createdAt"),
             updated_at: json_str(v, "updatedAt"),
         }
@@ -666,8 +675,9 @@ impl RealHelpScoutProvider {
             system_type: json_str(v, "systemType"),
             required: v["required"].as_bool().unwrap_or(false),
             sort_order: v["order"].as_i64().unwrap_or(0),
-            options: v["_embedded"]["fields"]
+            options: v["options"]
                 .as_array()
+                .or_else(|| v["_embedded"]["fieldOptions"].as_array())
                 .map(|opts| {
                     opts.iter()
                         .map(|o| HsFieldOption {
@@ -684,7 +694,14 @@ impl RealHelpScoutProvider {
     pub(super) fn map_tag(v: &Value) -> HsTag {
         HsTag {
             remote_id: v["id"].as_i64().unwrap_or(0),
-            name: json_string(v, "tag"),
+            name: {
+                let name = json_string(v, "name");
+                if name.is_empty() {
+                    json_string(v, "tag")
+                } else {
+                    name
+                }
+            },
             slug: json_str(v, "slug"),
             color: json_str(v, "color"),
             ticket_count: v["ticketCount"].as_i64(),

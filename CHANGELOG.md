@@ -4,6 +4,70 @@ All notable changes to **SupportOS+** (SupportOS-Plus) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.13.3] — 2026-12-28
+
+### Fixed
+
+- **Team members and saved replies are populated against the live API.** A
+  fresh audit of every Help Scout call site against the current developer
+  documentation found several responses the client read in a shape the API
+  never sends. Teams do not embed their members: `GET /v2/teams` returns id
+  and name only, so every team mirrored with an empty member list. Members
+  are now read from `GET /v2/teams/{id}/members`. The saved-reply list is a
+  bare JSON array of `id`, `name` and `preview` — no `_embedded` envelope and
+  no `text` — so the list came back empty; it is read as an array now and
+  each reply's `text` is fetched from `GET …/saved-replies/{id}`, which keeps
+  saved-reply search working.
+- **Custom field options, tag names and conversation custom fields follow the
+  documented shapes.** Inbox field options live in each field's `options`
+  array, not under `_embedded`, so dropdown fields had no options to show or
+  match against. Tag names live in `name` (the client read `tag`), which left
+  tag names blank. Conversation custom fields arrive as v3 `customFields[]`
+  entries carrying `id`, `value` and the label in `text`; the client read the
+  older v2 `fields[]`/`label` shape, so conversation field values were never
+  mirrored. The v2 shape remains as a fallback.
+- **Customers and threads read the documented embedded layout.** A customer's
+  emails, phones, chats, websites, social profiles, address and property
+  values all sit under `_embedded`; `organization` is a name string paired
+  with a numeric `organizationId`, and `age` is a string. The client expected
+  those channels at the top level and an organization object, so customer
+  contact details and addresses were missing from the mirror. Thread
+  attachments sit under `_embedded.attachments` and a scheduled send time
+  under `scheduled.scheduledFor`; both were read from flat keys and came
+  back empty.
+- **Property definitions and values now join on their slug.** Customer and
+  organization property definitions carry no numeric id — the `slug` is the
+  identity — while local rows join values to definitions by id. Both sides
+  now derive the same stable key from the slug, so a value finds its
+  definition and its display name; dropdown values are mirrored by their
+  label, the form segment rules compare against. Organization property
+  definitions are requested from the documented
+  `GET /v2/organizations/properties` (the previous path is kept as a
+  fallback, and a 404 on both still means "none"). Organization property
+  values are only returned when asked for, so each organization is fetched
+  with `includeProperties=true` — but only when the account defines
+  organization properties, so accounts that do not pay no extra requests.
+- **Conversation creation and replies follow the documented contract.**
+  Creating a conversation sent `status: "open"`, which the API does not
+  accept (`active`, `closed`, `pending`); it sends `active` now and reads the
+  created thread id from the response's `threadIds[]` array. A reply thread
+  requires a `customer` object: when no customer id was given, the client now
+  resolves the conversation's `primaryCustomer` before sending, instead of
+  posting a reply the API would reject.
+- **List pagination no longer stops after the first page.** The v3 threads
+  list paginates through a `page` object rather than a `next` link; the
+  walker now follows the page numbers the API reports, so long threads are
+  no longer cut off after the first page and pages are not skipped whether
+  the API counts from zero or one. Inbox fields, folders and teams paginate
+  through the same `page` object. Docs articles read `createdAt`/`updatedAt`
+  and string category ids, and an article whose `updatedAt` matches the
+  mirror is skipped instead of refetched.
+- **OAuth and user details read the documented fields.** A token grant that
+  returns no refresh token now clears the stored one instead of leaving a
+  stale token to fail the next refresh, and user `alternateEmails` are read
+  as the plain strings the API sends. Every fix is pinned by a regression
+  test that serves the documented wire shape.
+
 ## [1.13.2] — 2026-12-27
 
 ### Fixed
