@@ -300,112 +300,62 @@ impl RealHelpScoutProvider {
                 .as_array()
                 .map(|a| a.iter().filter_map(|t| json_str(t, "tag")).collect())
                 .unwrap_or_default(),
-            custom_fields: v["fields"]
-                .as_array()
-                .map(|a| {
-                    a.iter()
-                        .map(|f| crate::helpscout::HsCustomFieldValue {
-                            field_id: f["id"].as_i64().unwrap_or(0),
-                            value: json_str(f, "value"),
-                            text: json_str(f, "label"),
-                            system_type: json_str(f, "systemType"),
-                        })
-                        .collect()
-                })
-                .unwrap_or_default(),
+            custom_fields: map_custom_fields(v),
         }
     }
 
     fn map_customer(v: &Value) -> HsCustomer {
-        let emails: Vec<crate::helpscout::HsCustomerEmail> = v["emails"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .map(|e| crate::helpscout::HsCustomerEmail {
-                        value: json_str(e, "value"),
-                        kind: json_str(e, "type"),
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        let phones: Vec<crate::helpscout::HsCustomerPhone> = v["phones"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .map(|p| crate::helpscout::HsCustomerPhone {
-                        value: json_str(p, "value"),
-                        kind: json_str(p, "type"),
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
+        let emails = map_channel(v, &["emails"], |e| crate::helpscout::HsCustomerEmail {
+            value: json_str(e, "value"),
+            kind: json_str(e, "type"),
+        });
+        let phones = map_channel(v, &["phones"], |p| crate::helpscout::HsCustomerPhone {
+            value: json_str(p, "value"),
+            kind: json_str(p, "type"),
+        });
         HsCustomer {
             remote_id: v["id"].as_i64().unwrap_or(0),
             first_name: json_str(v, "firstName"),
             last_name: json_str(v, "lastName"),
             email: emails.first().and_then(|e| e.value.clone()),
-            organization: v["organization"]["name"].as_str().map(|s| s.to_string()),
+            organization: v["organization"]
+                .as_str()
+                .map(|s| s.to_string())
+                .or_else(|| v["organization"]["name"].as_str().map(|s| s.to_string())),
             job_title: json_str(v, "jobTitle"),
             phone: phones.first().and_then(|p| p.value.clone()),
             created_at: json_str(v, "createdAt"),
             updated_at: json_str(v, "updatedAt"),
             photo_url: json_str(v, "photoUrl"),
-            organization_id: v["organization"]["id"].as_i64(),
+            organization_id: v["organizationId"]
+                .as_i64()
+                .or_else(|| v["organization"]["id"].as_i64()),
             background: json_str(v, "background"),
-            age: v["age"].as_i64().map(|a| a.to_string()),
+            age: v["age"]
+                .as_str()
+                .map(|s| s.to_string())
+                .or_else(|| v["age"].as_i64().map(|a| a.to_string())),
             gender: json_str(v, "gender"),
             location: json_str(v, "location"),
             emails,
             phones,
-            chats: v["chatHandles"]
-                .as_array()
-                .or_else(|| v["chats"].as_array())
-                .map(|a| {
-                    a.iter()
-                        .map(|ch| crate::helpscout::HsCustomerChat {
-                            value: json_str(ch, "value"),
-                            kind: json_str(ch, "type"),
-                        })
-                        .collect()
-                })
-                .unwrap_or_default(),
-            websites: v["websites"]
-                .as_array()
-                .map(|a| {
-                    a.iter()
-                        .map(|w| crate::helpscout::HsCustomerWebsite {
-                            value: json_str(w, "value"),
-                        })
-                        .collect()
-                })
-                .unwrap_or_default(),
-            social_profiles: v["socialProfiles"]
-                .as_array()
-                .map(|a| {
-                    a.iter()
-                        .map(|s| crate::helpscout::HsCustomerSocialProfile {
-                            value: json_str(s, "value"),
-                            kind: json_str(s, "type"),
-                        })
-                        .collect()
-                })
-                .unwrap_or_default(),
-            address: v.get("address").filter(|a| a.is_object()).and_then(|a| {
-                serde_json::from_value::<crate::helpscout::HsCustomerAddress>(a.clone()).ok()
+            chats: map_channel(v, &["chats", "chatHandles"], |ch| {
+                crate::helpscout::HsCustomerChat {
+                    value: json_str(ch, "value"),
+                    kind: json_str(ch, "type"),
+                }
             }),
-            properties: v["properties"]
-                .as_array()
-                .map(|a| {
-                    a.iter()
-                        .map(|p| crate::helpscout::HsCustomerPropertyValue {
-                            definition_remote_id: p["definitionRemoteId"].as_i64(),
-                            key: json_str(p, "key"),
-                            name: json_str(p, "name"),
-                            value: json_str(p, "value"),
-                        })
-                        .collect()
-                })
-                .unwrap_or_default(),
+            websites: map_channel(v, &["websites"], |w| crate::helpscout::HsCustomerWebsite {
+                value: json_str(w, "value"),
+            }),
+            social_profiles: map_channel(v, &["social_profiles", "socialProfiles"], |s| {
+                crate::helpscout::HsCustomerSocialProfile {
+                    value: json_str(s, "value"),
+                    kind: json_str(s, "type"),
+                }
+            }),
+            address: map_customer_address(v),
+            properties: map_customer_properties(v),
         }
     }
 
@@ -432,8 +382,9 @@ impl RealHelpScoutProvider {
                 })
                 .unwrap_or_default()
         };
-        let attachments = v["attachments"]
+        let attachments = v["_embedded"]["attachments"]
             .as_array()
+            .or_else(|| v["attachments"].as_array())
             .map(|a| {
                 a.iter()
                     .map(|at| crate::helpscout::HsThreadAttachment {
@@ -475,7 +426,10 @@ impl RealHelpScoutProvider {
             to: recipients("to"),
             cc: recipients("cc"),
             attachments,
-            scheduled_for: json_str(v, "scheduledFor"),
+            scheduled_for: v["scheduled"]["scheduledFor"]
+                .as_str()
+                .map(|s| s.to_string())
+                .or_else(|| json_str(v, "scheduledFor")),
         }
     }
 
@@ -497,11 +451,18 @@ impl RealHelpScoutProvider {
                 .as_array()
                 .map(|a| {
                     a.iter()
-                        .map(|p| crate::helpscout::HsOrgPropertyValue {
-                            definition_remote_id: p["definitionRemoteId"].as_i64(),
-                            key: json_str(p, "key"),
-                            name: json_str(p, "name"),
-                            value: json_str(p, "value"),
+                        .map(|p| {
+                            let slug = json_str(p, "slug");
+                            crate::helpscout::HsOrgPropertyValue {
+                                definition_remote_id: slug
+                                    .as_deref()
+                                    .map(property_slug_key)
+                                    .or_else(|| p["definitionId"].as_i64())
+                                    .or_else(|| p["definitionRemoteId"].as_i64()),
+                                key: slug.clone().or_else(|| json_str(p, "key")),
+                                name: json_str(p, "name"),
+                                value: json_str(p, "value"),
+                            }
                         })
                         .collect()
                 })
@@ -537,27 +498,23 @@ impl HelpScoutProvider for RealHelpScoutProvider {
     }
 
     async fn list_teams(&self) -> Result<Vec<HsTeam>> {
-        let v = self.request("/v2/teams", "GET", None).await?;
-        Ok(v["_embedded"]["teams"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .map(|t| HsTeam {
-                        remote_id: t["id"].as_i64().unwrap_or(0),
-                        name: json_string(t, "name"),
-                        member_user_ids: t["_embedded"]["users"]
-                            .as_array()
-                            .map(|users| {
-                                users
-                                    .iter()
-                                    .filter_map(|u| u["id"].as_i64())
-                                    .collect::<Vec<i64>>()
-                            })
-                            .unwrap_or_default(),
-                    })
-                    .collect()
+        let mut teams = self
+            .list_all_v2("/v2/teams", "teams", |t| HsTeam {
+                remote_id: t["id"].as_i64().unwrap_or(0),
+                name: json_string(t, "name"),
+                member_user_ids: Vec::new(),
             })
-            .unwrap_or_default())
+            .await?;
+        for team in &mut teams {
+            team.member_user_ids = self
+                .list_all_v2(
+                    &format!("/v2/teams/{}/members", team.remote_id),
+                    "users",
+                    |u| u["id"].as_i64().unwrap_or(0),
+                )
+                .await?;
+        }
+        Ok(teams)
     }
 
     async fn list_tags(&self) -> Result<Vec<HsTag>> {
@@ -807,37 +764,50 @@ impl HelpScoutProvider for RealHelpScoutProvider {
     }
 
     async fn list_folders(&self, mailbox_id: i64) -> Result<Vec<HsFolder>> {
-        let v = self
-            .request(&format!("/v2/mailboxes/{mailbox_id}/folders"), "GET", None)
-            .await?;
-        Ok(v["_embedded"]["folders"]
-            .as_array()
-            .map(|a| a.iter().map(|f| Self::map_folder(f, mailbox_id)).collect())
-            .unwrap_or_default())
+        self.list_all_v2(
+            &format!("/v2/mailboxes/{mailbox_id}/folders"),
+            "folders",
+            |f| Self::map_folder(f, mailbox_id),
+        )
+        .await
     }
 
     async fn list_inbox_fields(&self, mailbox_id: i64) -> Result<Vec<HsField>> {
-        let v = self
-            .request(&format!("/v2/mailboxes/{mailbox_id}/fields"), "GET", None)
-            .await?;
-        Ok(v["_embedded"]["fields"]
-            .as_array()
-            .map(|a| a.iter().map(|f| Self::map_field(f, mailbox_id)).collect())
-            .unwrap_or_default())
+        self.list_all_v2(
+            &format!("/v2/mailboxes/{mailbox_id}/fields"),
+            "fields",
+            |f| Self::map_field(f, mailbox_id),
+        )
+        .await
     }
 
     async fn list_saved_replies(&self, mailbox_id: i64) -> Result<Vec<HsSavedReply>> {
-        self.list_all_v2(
-            &format!("/v2/mailboxes/{mailbox_id}/saved-replies"),
-            "savedReplies",
-            |r| HsSavedReply {
+        let base = format!("/v2/mailboxes/{mailbox_id}/saved-replies");
+        let mut replies = self
+            .list_all_v2(&base, "savedReplies", |r| HsSavedReply {
                 remote_id: r["id"].as_i64().unwrap_or(0),
                 name: json_string(r, "name"),
                 preview: json_str(r, "preview"),
                 text: json_str(r, "text"),
-            },
-        )
-        .await
+            })
+            .await?;
+        for reply in &mut replies {
+            if reply.text.is_some() {
+                continue;
+            }
+            match self
+                .request(&format!("{base}/{}", reply.remote_id), "GET", None)
+                .await
+            {
+                Ok(v) => reply.text = json_str(&v, "text"),
+                Err(e) => tracing::debug!(
+                    remote_id = reply.remote_id,
+                    error = %e,
+                    "saved reply text unavailable"
+                ),
+            }
+        }
+        Ok(replies)
     }
 
     async fn create_saved_reply(&self, mailbox_id: i64, name: &str, text: &str) -> Result<i64> {
@@ -1049,24 +1019,60 @@ impl HelpScoutProvider for RealHelpScoutProvider {
     }
 
     async fn list_organization_property_definitions(&self) -> Result<Vec<HsPropertyDef>> {
-        match self
-            .request("/v2/organization-properties", "GET", None)
+        let v = match self
+            .request("/v2/organizations/properties", "GET", None)
             .await
         {
-            Ok(v) => Ok(v["_embedded"]["organization-properties"]
-                .as_array()
-                .or_else(|| v["_embedded"]["organizationProperties"].as_array())
-                .or_else(|| v["_embedded"]["properties"].as_array())
-                .map(|a| a.iter().map(Self::map_property_def).collect())
-                .unwrap_or_default()),
-            Err(e) if is_not_found(&e) => Ok(Vec::new()),
-            Err(e) => Err(e),
-        }
+            Ok(v) => Some(v),
+            Err(e) if is_not_found(&e) => {
+                match self
+                    .request("/v2/organization-properties", "GET", None)
+                    .await
+                {
+                    Ok(v) => Some(v),
+                    Err(e) if is_not_found(&e) => None,
+                    Err(e) => return Err(e),
+                }
+            }
+            Err(e) => return Err(e),
+        };
+        let Some(v) = v else {
+            return Ok(Vec::new());
+        };
+        Ok(v["_embedded"]["organization-properties"]
+            .as_array()
+            .or_else(|| v["_embedded"]["organizationProperties"].as_array())
+            .or_else(|| v["_embedded"]["properties"].as_array())
+            .map(|a| a.iter().map(Self::map_property_def).collect())
+            .unwrap_or_default())
     }
 
     async fn list_organizations(&self) -> Result<Vec<HsOrganization>> {
-        self.list_all_v2("/v2/organizations", "organizations", Self::map_organization)
-            .await
+        let mut orgs = self
+            .list_all_v2("/v2/organizations", "organizations", Self::map_organization)
+            .await?;
+        if orgs.is_empty() {
+            return Ok(orgs);
+        }
+        let has_definitions = !self
+            .list_organization_property_definitions()
+            .await?
+            .is_empty();
+        if !has_definitions {
+            return Ok(orgs);
+        }
+        for org in &mut orgs {
+            let path = format!("/v2/organizations/{}?includeProperties=true", org.remote_id);
+            match self.request(&path, "GET", None).await {
+                Ok(v) => org.properties = Self::map_organization(&v).properties,
+                Err(e) => tracing::debug!(
+                    remote_id = org.remote_id,
+                    error = %e,
+                    "organization property values unavailable"
+                ),
+            }
+        }
+        Ok(orgs)
     }
 
     async fn get_conversation(&self, conversation_id: i64) -> Result<Option<HsConversation>> {
@@ -1091,8 +1097,10 @@ impl HelpScoutProvider for RealHelpScoutProvider {
 
     async fn list_threads(&self, conversation_id: i64) -> Result<Vec<HsThread>> {
         let mut out: Vec<HsThread> = Vec::new();
-        let mut path = format!("/v3/conversations/{conversation_id}/threads");
+        let base = format!("/v3/conversations/{conversation_id}/threads");
+        let mut path = base.clone();
         let mut pages = 0u32;
+        let mut zero_based = false;
         loop {
             pages += 1;
             let v = self.request(&path, "GET", None).await?;
@@ -1118,7 +1126,18 @@ impl HelpScoutProvider for RealHelpScoutProvider {
                     }
                     path = next;
                 }
-                _ => break,
+                _ => {
+                    if pages == 1 {
+                        zero_based = v["page"]["number"].as_u64() == Some(0);
+                    }
+                    match page_object_next(&v, zero_based) {
+                        Some(next_page) if n > 0 && next_page <= 200 => {
+                            let sep = if base.contains('?') { '&' } else { '?' };
+                            path = format!("{base}{sep}page={next_page}");
+                        }
+                        _ => break,
+                    }
+                }
             }
         }
         Ok(out)
@@ -1376,7 +1395,9 @@ impl HelpScoutProvider for RealHelpScoutProvider {
         {
             let conn = self.conn_lock();
             for (id, r) in refs {
-                let remote_mod = r["modifiedDate"].as_str();
+                let remote_mod = r["updatedAt"]
+                    .as_str()
+                    .or_else(|| r["modifiedDate"].as_str());
                 let stored: Option<String> = conn
                     .query_row(
                         "SELECT remote_updated_at FROM docs_articles WHERE remote_id = ?1",
@@ -1423,10 +1444,7 @@ impl HelpScoutProvider for RealHelpScoutProvider {
             out.push(HsDocArticle {
                 remote_id: id.clone(),
                 collection_id: collection_id.clone(),
-                category_id: full["categories"]
-                    .as_array()
-                    .and_then(|a| a.first())
-                    .and_then(|c| json_str(c, "id")),
+                category_id: doc_category_id(&full),
                 number: full["number"].as_i64().or_else(|| r["number"].as_i64()),
                 slug: json_str(&full, "slug"),
                 name: full["name"]
@@ -1439,16 +1457,30 @@ impl HelpScoutProvider for RealHelpScoutProvider {
                 views: full["viewCount"]
                     .as_i64()
                     .or_else(|| r["viewCount"].as_i64()),
-                created_at: json_str(&full, "createdDate"),
-                updated_at: json_str(&full, "modifiedDate"),
+                created_at: doc_timestamp(&full, "createdAt", "createdDate"),
+                updated_at: doc_timestamp(&full, "updatedAt", "modifiedDate"),
             });
         }
         Ok(out)
     }
 
     async fn create_reply_thread(&self, input: CreateThreadInput) -> Result<ThreadCreated> {
+        let customer_id = match input.customer_id {
+            Some(id) => Some(id),
+            None => {
+                let conversation = self
+                    .request_pri(
+                        &format!("/v3/conversations/{}", input.conversation_id),
+                        "GET",
+                        None,
+                        PRIORITY_INTERACTIVE,
+                    )
+                    .await?;
+                conversation["primaryCustomer"]["id"].as_i64()
+            }
+        };
         let mut body = json!({ "text": input.text, "draft": input.draft });
-        if let Some(customer_id) = input.customer_id {
+        if let Some(customer_id) = customer_id {
             body["customer"] = json!({ "id": customer_id });
         }
         if !input.cc.is_empty() {
@@ -1564,7 +1596,10 @@ impl HelpScoutProvider for RealHelpScoutProvider {
         }
         let mut body = json!({
             "type": input.channel.as_deref().unwrap_or("email"),
-            "status": input.status.as_deref().unwrap_or("open"),
+            "status": match input.status.as_deref() {
+                Some("open") | None => "active",
+                Some(status) => status,
+            },
             "subject": input.subject,
             "mailboxId": input.mailbox_id,
             "customer": { "id": input.customer_id },
@@ -1581,10 +1616,16 @@ impl HelpScoutProvider for RealHelpScoutProvider {
             .or_else(|| res["id"].as_i64())
             .unwrap_or(0);
         let number = res["number"].as_i64().unwrap_or(0);
-        let thread_id = res["threads"]
+        let thread_id = res["threadIds"]
             .as_array()
             .and_then(|a| a.first())
-            .and_then(|t| t["id"].as_i64())
+            .and_then(|t| t.as_i64())
+            .or_else(|| {
+                res["threads"]
+                    .as_array()
+                    .and_then(|a| a.first())
+                    .and_then(|t| t["id"].as_i64())
+            })
             .unwrap_or(0);
         if conversation_id == 0 {
             return Err(HsApiError {
@@ -1785,10 +1826,12 @@ impl HelpScoutProvider for RealHelpScoutProvider {
 
 impl RealHelpScoutProvider {
     fn map_property_def(v: &Value) -> HsPropertyDef {
+        let slug = json_str(v, "slug");
+        let name = json_string(v, "name");
         HsPropertyDef {
-            remote_id: v["id"].as_i64().unwrap_or(0),
-            name: json_string(v, "name"),
-            slug: json_str(v, "slug"),
+            remote_id: property_slug_key(slug.as_deref().unwrap_or(&name)),
+            name,
+            slug,
             kind: v["type"].as_str().unwrap_or("text").to_string(),
             sort_order: v["order"].as_i64().unwrap_or(0),
         }
@@ -1807,8 +1850,9 @@ impl RealHelpScoutProvider {
             let v = self
                 .request(&format!("{base}{sep}page={page_no}"), "GET", None)
                 .await?;
-            let embedded = v["_embedded"][embedded_key]
+            let embedded = v
                 .as_array()
+                .or_else(|| v["_embedded"][embedded_key].as_array())
                 .cloned()
                 .unwrap_or_default();
             let n = embedded.len();
@@ -1832,6 +1876,101 @@ fn docs_list(v: &Value, key: &str) -> (Vec<Value>, u64) {
     let items = scope["items"].as_array().cloned().unwrap_or_default();
     let pages = scope["pages"].as_u64().unwrap_or(1);
     (items, pages)
+}
+
+fn page_object_next(v: &Value, zero_based: bool) -> Option<u64> {
+    let number = v["page"]["number"].as_u64().unwrap_or(1);
+    let total_pages = v["page"]["totalPages"].as_u64().unwrap_or(1);
+    let next = number.saturating_add(1);
+    let more = if zero_based {
+        next < total_pages
+    } else {
+        next <= total_pages
+    };
+    more.then_some(next)
+}
+
+fn property_slug_key(slug: &str) -> i64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in slug.bytes() {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x1000_0000_01b3);
+    }
+    let key = i64::try_from(hash & 0x7fff_ffff_ffff_ffff).unwrap_or(i64::MAX);
+    if key == 0 { 1 } else { key }
+}
+
+fn map_custom_fields(v: &Value) -> Vec<crate::helpscout::HsCustomFieldValue> {
+    v["customFields"]
+        .as_array()
+        .or_else(|| v["fields"].as_array())
+        .map(|a| {
+            a.iter()
+                .map(|f| crate::helpscout::HsCustomFieldValue {
+                    field_id: f["id"].as_i64().unwrap_or(0),
+                    value: json_str(f, "value"),
+                    text: json_str(f, "text").or_else(|| json_str(f, "label")),
+                    system_type: json_str(f, "systemType"),
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn customer_channel<'a>(v: &'a Value, keys: &[&str]) -> Option<&'a Vec<Value>> {
+    keys.iter()
+        .find_map(|&key| v["_embedded"][key].as_array().or_else(|| v[key].as_array()))
+}
+
+fn map_channel<T>(v: &Value, keys: &[&str], convert: impl Fn(&Value) -> T) -> Vec<T> {
+    customer_channel(v, keys)
+        .map(|items| items.iter().map(convert).collect())
+        .unwrap_or_default()
+}
+
+fn map_customer_address(v: &Value) -> Option<crate::helpscout::HsCustomerAddress> {
+    v["_embedded"]["address"]
+        .as_object()
+        .or_else(|| v.get("address").and_then(|a| a.as_object()))
+        .and_then(|a| {
+            serde_json::from_value::<crate::helpscout::HsCustomerAddress>(Value::Object(a.clone()))
+                .ok()
+        })
+}
+
+fn map_customer_properties(v: &Value) -> Vec<crate::helpscout::HsCustomerPropertyValue> {
+    v["_embedded"]["properties"]
+        .as_array()
+        .or_else(|| v["properties"].as_array())
+        .map(|a| a.iter().map(map_customer_property).collect())
+        .unwrap_or_default()
+}
+
+fn map_customer_property(p: &Value) -> crate::helpscout::HsCustomerPropertyValue {
+    let slug = json_str(p, "slug");
+    crate::helpscout::HsCustomerPropertyValue {
+        definition_remote_id: slug
+            .as_deref()
+            .map(property_slug_key)
+            .or_else(|| p["definitionRemoteId"].as_i64()),
+        key: slug.clone().or_else(|| json_str(p, "key")),
+        name: json_str(p, "name"),
+        value: json_str(p, "text").or_else(|| json_str(p, "value")),
+    }
+}
+
+fn doc_category_id(article: &Value) -> Option<String> {
+    article["categories"]
+        .as_array()
+        .and_then(|a| a.first())
+        .and_then(|c| match c {
+            Value::String(s) => Some(s.clone()),
+            _ => json_str(c, "id"),
+        })
+}
+
+fn doc_timestamp(article: &Value, current: &str, legacy: &str) -> Option<String> {
+    json_str(article, current).or_else(|| json_str(article, legacy))
 }
 
 fn hal_next_path(v: &Value) -> Option<String> {

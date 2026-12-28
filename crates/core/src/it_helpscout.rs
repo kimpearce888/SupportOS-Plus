@@ -138,21 +138,37 @@ fn list_mailboxes_and_dependent_resources_roundtrip() {
             ("GET", "/v2/mailboxes/1/fields") => MockResponse::json(
                 200,
                 json!({"_embedded": {"fields": [
-                    {"id": 21, "name": "Severity", "type": "single-line-list", "required": true, "order": 0,
-                     "_embedded": {"fields": [{"id": 31, "label": "High", "order": 1}]}}
-                ]}}),
+                    {"id": 21, "name": "Severity", "type": "dropdown", "required": true, "order": 0,
+                     "options": [{"id": 31, "label": "High", "order": 1}]}
+                ]},
+                 "page": {"number": 1, "size": 50, "totalElements": 1, "totalPages": 1}}),
             ),
             ("GET", "/v2/mailboxes/1/saved-replies") => MockResponse::json(
                 200,
-                json!({"_embedded": {"savedReplies": [
-                    {"id": 51, "name": "Hello", "preview": "Hi there", "text": "Hi there!"}
-                ]}}),
+                json!([
+                    {"id": 51, "name": "Hello", "preview": "Hi there"},
+                    {"id": 52, "name": "Chat only", "preview": "Hi from chat", "chatPreview": "Hi from chat"}
+                ]),
+            ),
+            ("GET", "/v2/mailboxes/1/saved-replies/51") => MockResponse::json(
+                200,
+                json!({"id": 51, "name": "Hello", "text": "Hi there!", "chatText": "Hi there!"}),
+            ),
+            ("GET", "/v2/mailboxes/1/saved-replies/52") => MockResponse::json(
+                200,
+                json!({"id": 52, "name": "Chat only", "text": "Hi from chat", "chatText": "Hi from chat"}),
             ),
             ("GET", "/v2/teams") => MockResponse::json(
                 200,
                 json!({"_embedded": {"teams": [
-                    {"id": 61, "name": "Tier 1", "_embedded": {"users": [{"id": 42}, {"id": 43}]}}
-                ]}}),
+                    {"id": 61, "name": "Tier 1", "initials": "T1", "mention": "tier1"}
+                ]},
+                 "page": {"number": 1, "size": 50, "totalElements": 1, "totalPages": 1}}),
+            ),
+            ("GET", "/v2/teams/61/members") => MockResponse::json(
+                200,
+                json!({"_embedded": {"users": [{"id": 42}, {"id": 43}]},
+                 "page": {"number": 1, "size": 50, "totalElements": 2, "totalPages": 1}}),
             ),
             _ => MockResponse::json(404, r#"{"error":"unexpected path"}"#),
         }
@@ -185,12 +201,25 @@ fn list_mailboxes_and_dependent_resources_roundtrip() {
     let replies = rt
         .block_on(async { p.list_saved_replies(1).await })
         .expect("saved replies");
-    assert_eq!(replies.len(), 1);
-    assert_eq!(replies[0].text, Some("Hi there!".into()));
+    assert_eq!(replies.len(), 2, "the list is a bare JSON array");
+    assert_eq!(
+        replies[0].text.as_deref(),
+        Some("Hi there!"),
+        "the list carries no text, so each reply is fetched on its own"
+    );
+    assert_eq!(replies[1].text.as_deref(), Some("Hi from chat"));
+    assert_eq!(mock.hit_count("GET", "/v2/mailboxes/1/saved-replies/51"), 1);
+    assert_eq!(mock.hit_count("GET", "/v2/mailboxes/1/saved-replies/52"), 1);
 
     let teams = rt.block_on(async { p.list_teams().await }).expect("teams");
     assert_eq!(teams.len(), 1);
-    assert_eq!(teams[0].member_user_ids, vec![42, 43]);
+    assert_eq!(teams[0].name, "Tier 1");
+    assert_eq!(
+        teams[0].member_user_ids,
+        vec![42, 43],
+        "members come from the team members endpoint"
+    );
+    assert_eq!(mock.hit_count("GET", "/v2/teams/61/members"), 1);
 
     assert!(mock.hit_count("GET", "/v2/mailboxes") >= 1);
 }
@@ -206,8 +235,8 @@ fn conversations_threads_and_customers_roundtrip() {
         "assignee": {"id": 42, "type": "user"},
         "primaryCustomer": {"id": 900},
         "createdAt": "2026-10-01T10:00:00Z", "userUpdatedAt": "2026-10-02T10:00:00Z",
-        "threads": 2, "tags": [{"tag": "login"}, {"tag": "urgent"}],
-        "fields": [{"id": 21, "value": "high", "label": "High", "systemType": "severity"}]
+        "threads": 2, "tags": [{"id": 7, "tag": "login"}, {"id": 8, "tag": "urgent"}],
+        "customFields": [{"id": 21, "name": "Severity", "value": "31", "text": "High"}]
     });
     let mock = MockServer::start(Arc::new(move |req: &crate::mockserver::MockRequest| {
         match (req.method.as_str(), req.path.as_str()) {
@@ -219,18 +248,30 @@ fn conversations_threads_and_customers_roundtrip() {
                      "body": "<p>I cannot log in</p>", "createdByCustomer": {"id": 900},
                      "createdAt": "2026-10-01T10:00:00Z",
                      "to": [{"id": 900, "email": "cust@example.com"}],
-                     "attachments": [{"id": 601, "filename": "log.txt", "mimeType": "text/plain", "size": 512}]}
-                ]}}),
+                     "_embedded": {"attachments": [
+                         {"id": 601, "filename": "log.txt", "mimeType": "text/plain", "size": 512}
+                     ]}}
+                ]},
+                 "page": {"number": 1, "size": 25, "totalElements": 1, "totalPages": 1}}),
             ),
             ("GET", "/v2/customers/900") => MockResponse::json(
                 200,
                 json!({
                     "id": 900, "firstName": "Ada", "lastName": "Lovelace",
-                    "email": "cust@example.com", "createdAt": "2026-09-01T00:00:00Z",
-                    "emails": [{"value": "cust@example.com", "type": "home"}],
-                    "phones": [{"value": "+15550100", "type": "mobile"}],
-                    "organization": {"id": 5, "name": "Analytical Engines"},
-                    "address": {"city": "London", "country": "GB"}
+                    "organization": "Analytical Engines", "organizationId": 5,
+                    "age": "30-35", "createdAt": "2026-09-01T00:00:00Z",
+                    "_embedded": {
+                        "emails": [{"id": 1, "value": "cust@example.com", "type": "home"}],
+                        "phones": [{"id": 2, "value": "+15550100", "type": "mobile"}],
+                        "websites": [{"id": 3, "value": "https://analytical.example"}],
+                        "social_profiles": [{"id": 4, "value": "@ada", "type": "twitter"}],
+                        "chats": [{"id": 5, "value": "ada.chat", "type": "googlechat"}],
+                        "address": {"id": 9, "city": "London", "lines": ["12 St James's Square"], "country": "GB"},
+                        "properties": [
+                            {"type": "text", "slug": "car", "name": "Car", "value": "Analytical Engine", "text": "Analytical Engine",
+                             "source": {"name": "api"}}
+                        ]
+                    }
                 }),
             ),
             _ => MockResponse::json(404, r#"{"error":"unexpected path"}"#),
@@ -254,6 +295,13 @@ fn conversations_threads_and_customers_roundtrip() {
     assert_eq!(conv.assignee_id, Some(42));
     assert_eq!(conv.tags, vec!["login".to_string(), "urgent".to_string()]);
     assert_eq!(conv.thread_count, 2);
+    assert_eq!(conv.custom_fields.len(), 1);
+    assert_eq!(conv.custom_fields[0].field_id, 21);
+    assert_eq!(
+        conv.custom_fields[0].text.as_deref(),
+        Some("High"),
+        "v3 custom fields carry the label in text"
+    );
 
     let threads = rt
         .block_on(async { p.list_threads(101).await })
@@ -274,7 +322,25 @@ fn conversations_threads_and_customers_roundtrip() {
     assert_eq!(customer.remote_id, 900);
     assert_eq!(customer.first_name.as_deref(), Some("Ada"));
     assert_eq!(customer.emails.len(), 1);
+    assert_eq!(customer.email.as_deref(), Some("cust@example.com"));
     assert_eq!(customer.organization.as_deref(), Some("Analytical Engines"));
+    assert_eq!(customer.organization_id, Some(5));
+    assert_eq!(customer.age.as_deref(), Some("30-35"));
+    assert_eq!(customer.phones[0].value.as_deref(), Some("+15550100"));
+    assert_eq!(customer.phone.as_deref(), Some("+15550100"));
+    assert_eq!(customer.websites.len(), 1);
+    assert_eq!(customer.social_profiles[0].value.as_deref(), Some("@ada"));
+    assert_eq!(customer.chats.len(), 1);
+    assert_eq!(customer.properties.len(), 1);
+    assert_eq!(customer.properties[0].key.as_deref(), Some("car"));
+    assert_eq!(
+        customer.properties[0].value.as_deref(),
+        Some("Analytical Engine")
+    );
+    assert!(
+        customer.properties[0].definition_remote_id.is_some(),
+        "a slug identifies the definition when the wire carries no numeric id"
+    );
     assert_eq!(
         customer.address.as_ref().and_then(|a| a.city.as_deref()),
         Some("London")
@@ -292,8 +358,12 @@ fn create_conversation_and_thread_roundtrips() {
     let mock = MockServer::start(Arc::new(|req: &crate::mockserver::MockRequest| {
         match (req.method.as_str(), req.path.as_str()) {
             ("POST", "/v2/conversations") => {
-                MockResponse::empty(201).with_header("Resource-Id", "101")
+                MockResponse::json(201, json!({"threadIds": [503]})).with_header("Resource-Id", "101")
             }
+            ("GET", "/v3/conversations/101") => MockResponse::json(
+                200,
+                json!({"id": 101, "status": "active", "mailboxId": 1, "primaryCustomer": {"id": 900}}),
+            ),
             ("POST", "/v2/conversations/101/reply") => MockResponse::json(201, json!({"id": 503})),
             ("POST", "/v2/conversations/101/notes") => MockResponse::json(201, json!({"id": 504})),
             ("PATCH", "/v2/conversations/101") => MockResponse::empty(204),
@@ -324,13 +394,19 @@ fn create_conversation_and_thread_roundtrips() {
         .expect("create_conversation");
     assert_eq!(created.conversation_id, 101);
     assert_eq!(created.number, 0);
-    assert_eq!(created.thread_id, 0);
+    assert_eq!(
+        created.thread_id, 503,
+        "the created thread id comes back in the threadIds array"
+    );
     let body: Value = serde_json::from_str(&mock.hits()[0].body).expect("request body json");
     assert_eq!(body["subject"], "New issue");
     assert_eq!(body["mailboxId"], 1);
     assert_eq!(body["threads"][0]["customer"]["id"], 900);
     assert_eq!(body["type"], "email");
-    assert_eq!(body["status"], "open");
+    assert_eq!(
+        body["status"], "active",
+        "a new conversation is created active, never with the unsupported open status"
+    );
 
     let reply = rt
         .block_on(async {
@@ -351,6 +427,40 @@ fn create_conversation_and_thread_roundtrips() {
     let body: Value = serde_json::from_str(&mock.hits()[1].body).expect("reply body json");
     assert_eq!(body["cc"][0], "boss@example.com");
     assert_eq!(body["status"], "active");
+    assert_eq!(
+        mock.hit_count("GET", "/v3/conversations/101"),
+        0,
+        "an explicit customer id needs no lookup"
+    );
+
+    let resolved = rt
+        .block_on(async {
+            p.create_reply_thread(CreateThreadInput {
+                conversation_id: 101,
+                text: "Replying to whoever wrote in".into(),
+                cc: Vec::new(),
+                bcc: Vec::new(),
+                draft: false,
+                status_after: None,
+                assign_to: None,
+                customer_id: None,
+            })
+            .await
+        })
+        .expect("create_reply_thread without a customer id");
+    assert_eq!(resolved.thread_id, 503);
+    assert_eq!(mock.hit_count("GET", "/v3/conversations/101"), 1);
+    let replies: Vec<crate::mockserver::MockRequest> = mock
+        .hits()
+        .into_iter()
+        .filter(|h| h.method == "POST" && h.path == "/v2/conversations/101/reply")
+        .collect();
+    assert_eq!(replies.len(), 2);
+    let body: Value = serde_json::from_str(&replies[1].body).expect("resolved reply body");
+    assert_eq!(
+        body["customer"]["id"], 900,
+        "the reply customer is resolved from the conversation's primaryCustomer"
+    );
 
     let note = rt
         .block_on(async {
@@ -414,7 +524,7 @@ fn v2_pagination_follows_page_numbers_until_total_pages() {
             .query_param("page")
             .and_then(|p| p.parse().ok())
             .unwrap_or(0);
-        let tag = |id: i64, slug: &str| json!({"id": id, "tag": slug, "slug": slug});
+        let tag = |id: i64, slug: &str| json!({"id": id, "slug": slug, "name": slug});
         match page {
             1 => MockResponse::json(
                 200,
@@ -1994,5 +2104,483 @@ fn list_docs_flattens_every_collection() {
     assert!(
         docs.iter()
             .all(|a| a.collection_id == a.remote_id.trim_start_matches("art-"))
+    );
+}
+
+#[test]
+fn customer_property_values_join_their_slug_identified_definitions() {
+    let _secrets = secrets_guard();
+    let customer = json!({
+        "id": 900, "firstName": "Ada", "lastName": "Lovelace",
+        "_embedded": {
+            "emails": [{"id": 1, "value": "ada@example.com", "type": "home"}],
+            "properties": [
+                {"type": "text", "slug": "car", "name": "Car", "value": "Analytical Engine",
+                 "text": "Analytical Engine", "source": {"name": "api"}},
+                {"type": "dropdown", "slug": "plan", "name": "Plan", "value": "opt-1",
+                 "text": "Standard", "source": {"name": "api"}}
+            ]
+        }
+    });
+    let mock = MockServer::start(Arc::new(
+        move |req: &crate::mockserver::MockRequest| match (req.method.as_str(), req.path.as_str()) {
+            ("GET", "/v2/customer-properties") => MockResponse::json(
+                200,
+                json!({"_embedded": {"customer-properties": [
+                    {"type": "text", "slug": "car", "name": "Car"},
+                    {"type": "dropdown", "slug": "plan", "name": "Plan",
+                     "options": [{"id": "opt-1", "label": "Standard"}]}
+                ]}}),
+            ),
+            ("GET", "/v2/customers/900") => MockResponse::json(200, customer.to_string()),
+            _ => crate::mockserver::not_found()(req),
+        },
+    ))
+    .expect("mock server");
+    let db = fixture_db();
+    let p = provider_with_token(&db, &creds(&mock));
+    let rt = runtime();
+
+    let defs = rt
+        .block_on(async { p.list_customer_property_definitions().await })
+        .expect("definitions");
+    assert_eq!(defs.len(), 2);
+    assert_eq!(defs[0].slug.as_deref(), Some("car"));
+    assert_eq!(defs[1].slug.as_deref(), Some("plan"));
+    assert_ne!(
+        defs[0].remote_id, defs[1].remote_id,
+        "property definitions carry no numeric id, so the slug keys them"
+    );
+
+    let customer = rt
+        .block_on(async { p.get_customer(900).await })
+        .expect("get_customer")
+        .expect("some customer");
+    assert_eq!(customer.properties.len(), 2);
+    for value in &customer.properties {
+        let definition = defs
+            .iter()
+            .find(|d| d.slug == value.key)
+            .expect("every value has a definition");
+        assert_eq!(
+            value.definition_remote_id,
+            Some(definition.remote_id),
+            "a value joins its definition through the slug"
+        );
+    }
+    let plan = customer
+        .properties
+        .iter()
+        .find(|v| v.key.as_deref() == Some("plan"))
+        .expect("plan value");
+    assert_eq!(
+        plan.value.as_deref(),
+        Some("Standard"),
+        "a dropdown value is mirrored by its label, the form segment rules compare against"
+    );
+}
+
+#[test]
+fn organization_property_definitions_prefer_the_documented_path() {
+    let _secrets = secrets_guard();
+    let mock = MockServer::start(Arc::new(|req: &crate::mockserver::MockRequest| {
+        match (req.method.as_str(), req.path.as_str()) {
+            ("GET", "/v2/organizations/properties") => MockResponse::json(
+                200,
+                json!({"_embedded": {"organization-properties": [
+                    {"type": "text", "slug": "customer-tier", "name": "Customer Tier"}
+                ]}}),
+            ),
+            _ => crate::mockserver::not_found()(req),
+        }
+    }))
+    .expect("mock server");
+    let db = fixture_db();
+    let p = provider_with_token(&db, &creds(&mock));
+
+    let defs = runtime()
+        .block_on(async { p.list_organization_property_definitions().await })
+        .expect("definitions");
+    assert_eq!(defs.len(), 1);
+    assert_eq!(defs[0].slug.as_deref(), Some("customer-tier"));
+    assert_eq!(mock.hit_count("GET", "/v2/organizations/properties"), 1);
+    assert_eq!(mock.hit_count("GET", "/v2/organization-properties"), 0);
+}
+
+#[test]
+fn organization_property_definitions_fall_back_to_the_legacy_path() {
+    let _secrets = secrets_guard();
+    let mock = MockServer::start(Arc::new(|req: &crate::mockserver::MockRequest| {
+        match (req.method.as_str(), req.path.as_str()) {
+            ("GET", "/v2/organization-properties") => MockResponse::json(
+                200,
+                json!({"_embedded": {"organization-properties": [
+                    {"type": "number", "slug": "seats", "name": "Seats"}
+                ]}}),
+            ),
+            _ => crate::mockserver::not_found()(req),
+        }
+    }))
+    .expect("mock server");
+    let db = fixture_db();
+    let p = provider_with_token(&db, &creds(&mock));
+
+    let defs = runtime()
+        .block_on(async { p.list_organization_property_definitions().await })
+        .expect("definitions");
+    assert_eq!(defs.len(), 1);
+    assert_eq!(defs[0].slug.as_deref(), Some("seats"));
+    assert_eq!(mock.hit_count("GET", "/v2/organization-properties"), 1);
+}
+
+#[test]
+fn missing_organization_property_definitions_are_an_empty_list_not_an_error() {
+    let _secrets = secrets_guard();
+    let mock = MockServer::start(Arc::new(|req: &crate::mockserver::MockRequest| {
+        match (req.method.as_str(), req.path.as_str()) {
+            ("GET", "/v2/organizations/properties") | ("GET", "/v2/organization-properties") => {
+                MockResponse::json(404, r#"{"error":"not found"}"#)
+            }
+            _ => crate::mockserver::not_found()(req),
+        }
+    }))
+    .expect("mock server");
+    let db = fixture_db();
+    let p = provider_with_token(&db, &creds(&mock));
+
+    let defs = runtime()
+        .block_on(async { p.list_organization_property_definitions().await })
+        .expect("a 404 on both paths means the account has no definitions");
+    assert!(defs.is_empty());
+}
+
+#[test]
+fn organizations_without_property_definitions_are_not_fetched_one_by_one() {
+    let _secrets = secrets_guard();
+    let mock = MockServer::start(Arc::new(|req: &crate::mockserver::MockRequest| {
+        match (req.method.as_str(), req.path.as_str()) {
+            ("GET", "/v2/organizations") => MockResponse::json(
+                200,
+                json!({"_embedded": {"organizations": [
+                    {"id": 5, "name": "Analytical Engines", "domains": ["example.com"]},
+                    {"id": 6, "name": "Another Company", "domains": ["another.com"]}
+                ]}, "page": {"number": 1, "totalPages": 1}}),
+            ),
+            ("GET", "/v2/organizations/properties") | ("GET", "/v2/organization-properties") => {
+                MockResponse::json(404, r#"{"error":"not found"}"#)
+            }
+            _ => crate::mockserver::not_found()(req),
+        }
+    }))
+    .expect("mock server");
+    let db = fixture_db();
+    let p = provider_with_token(&db, &creds(&mock));
+
+    let orgs = runtime()
+        .block_on(async { p.list_organizations().await })
+        .expect("organizations");
+    assert_eq!(orgs.len(), 2);
+    assert!(orgs.iter().all(|o| o.properties.is_empty()));
+    assert_eq!(
+        mock.hit_count("GET", "/v2/organizations/5"),
+        0,
+        "without definitions there is nothing to fetch per organization"
+    );
+}
+
+#[test]
+fn organizations_carry_property_values_from_the_include_properties_request() {
+    let _secrets = secrets_guard();
+    let mock = MockServer::start(Arc::new(|req: &crate::mockserver::MockRequest| {
+        match (req.method.as_str(), req.path.as_str()) {
+            ("GET", "/v2/organizations") => MockResponse::json(
+                200,
+                json!({"_embedded": {"organizations": [
+                    {"id": 5, "name": "Analytical Engines", "domains": ["example.com"]},
+                    {"id": 6, "name": "Another Company", "domains": ["another.com"]}
+                ]}, "page": {"number": 1, "totalPages": 1}}),
+            ),
+            ("GET", "/v2/organizations/properties") => MockResponse::json(
+                200,
+                json!({"_embedded": {"organization-properties": [
+                    {"type": "text", "slug": "region", "name": "Region"}
+                ]}}),
+            ),
+            ("GET", "/v2/organizations/5") => MockResponse::json(
+                200,
+                json!({"id": 5, "name": "Analytical Engines", "domains": ["example.com"],
+                "properties": [
+                 {"definitionId": 81, "slug": "region", "name": "Region",
+                  "type": "text", "value": "EU"}
+                ]}),
+            ),
+            ("GET", "/v2/organizations/6") => MockResponse::json(
+                200,
+                json!({"id": 6, "name": "Another Company", "domains": ["another.com"],
+                       "properties": []}),
+            ),
+            _ => crate::mockserver::not_found()(req),
+        }
+    }))
+    .expect("mock server");
+    let db = fixture_db();
+    let p = provider_with_token(&db, &creds(&mock));
+    let rt = runtime();
+
+    let defs = rt
+        .block_on(async { p.list_organization_property_definitions().await })
+        .expect("definitions");
+    let orgs = rt
+        .block_on(async { p.list_organizations().await })
+        .expect("organizations");
+    assert_eq!(orgs.len(), 2);
+    let region = &orgs[0].properties;
+    assert_eq!(region.len(), 1);
+    assert_eq!(region[0].key.as_deref(), Some("region"));
+    assert_eq!(region[0].value.as_deref(), Some("EU"));
+    assert_eq!(
+        region[0].definition_remote_id,
+        Some(defs[0].remote_id),
+        "the value joins its slug-keyed definition"
+    );
+    assert!(orgs[1].properties.is_empty());
+    for org in &orgs {
+        let hit = mock
+            .hits()
+            .into_iter()
+            .find(|h| h.path == format!("/v2/organizations/{}", org.remote_id))
+            .expect("each organization is fetched on its own");
+        assert_eq!(hit.query, "includeProperties=true");
+    }
+}
+
+#[test]
+fn list_threads_follows_the_page_object_when_no_next_link_is_present() {
+    let _secrets = secrets_guard();
+    let mock = MockServer::start(Arc::new(|req: &crate::mockserver::MockRequest| {
+        let thread = |id: i64| {
+            json!({"id": id, "type": "customer", "status": "active", "state": "published",
+                   "body": format!("body {id}"), "createdAt": "2026-10-01T10:00:00Z"})
+        };
+        match req.query_param("page").unwrap_or_default().as_str() {
+            "" => MockResponse::json(
+                200,
+                json!({"_embedded": {"threads": [thread(501)]},
+                       "page": {"number": 1, "size": 1, "totalElements": 2, "totalPages": 2}}),
+            ),
+            "2" => MockResponse::json(
+                200,
+                json!({"_embedded": {"threads": [thread(502)]},
+                       "page": {"number": 2, "size": 1, "totalElements": 2, "totalPages": 2}}),
+            ),
+            _ => crate::mockserver::not_found()(req),
+        }
+    }))
+    .expect("mock server");
+    let db = fixture_db();
+    let p = provider_with_token(&db, &creds(&mock));
+
+    let threads = runtime()
+        .block_on(async { p.list_threads(101).await })
+        .expect("list_threads");
+    let ids: Vec<i64> = threads.iter().map(|t| t.remote_id).collect();
+    assert_eq!(ids, vec![501, 502]);
+    let pages: Vec<String> = mock.hits().into_iter().map(|h| h.query).collect();
+    assert_eq!(pages, vec!["", "page=2"]);
+}
+
+#[test]
+fn list_threads_follows_a_zero_based_page_object_without_skipping_a_page() {
+    let _secrets = secrets_guard();
+    let mock = MockServer::start(Arc::new(|req: &crate::mockserver::MockRequest| {
+        let thread = |id: i64| {
+            json!({"id": id, "type": "customer", "status": "active", "state": "published",
+                   "body": format!("body {id}"), "createdAt": "2026-10-01T10:00:00Z"})
+        };
+        match req.query_param("page").unwrap_or_default().as_str() {
+            "" => MockResponse::json(
+                200,
+                json!({"_embedded": {"threads": [thread(501)]},
+                       "page": {"number": 0, "size": 1, "totalElements": 2, "totalPages": 2}}),
+            ),
+            "1" => MockResponse::json(
+                200,
+                json!({"_embedded": {"threads": [thread(502)]},
+                       "page": {"number": 1, "size": 1, "totalElements": 2, "totalPages": 2}}),
+            ),
+            _ => crate::mockserver::not_found()(req),
+        }
+    }))
+    .expect("mock server");
+    let db = fixture_db();
+    let p = provider_with_token(&db, &creds(&mock));
+
+    let threads = runtime()
+        .block_on(async { p.list_threads(101).await })
+        .expect("list_threads");
+    let ids: Vec<i64> = threads.iter().map(|t| t.remote_id).collect();
+    assert_eq!(ids, vec![501, 502]);
+    let pages: Vec<String> = mock.hits().into_iter().map(|h| h.query).collect();
+    assert_eq!(pages, vec!["", "page=1"]);
+}
+
+#[test]
+fn scheduled_threads_read_scheduled_for_from_the_scheduled_object() {
+    let _secrets = secrets_guard();
+    let mock = MockServer::start(Arc::new(|req: &crate::mockserver::MockRequest| {
+        match (req.method.as_str(), req.path.as_str()) {
+            ("GET", "/v3/conversations/101/threads") => MockResponse::json(
+                200,
+                json!({"_embedded": {"threads": [
+                    {"id": 501, "type": "reply", "status": "active", "state": "draft",
+                     "body": "<p>Later</p>", "createdAt": "2026-10-01T10:00:00Z",
+                     "scheduled": {"scheduledBy": 7, "createdAt": "2026-10-01T10:00:00Z",
+                                   "scheduledFor": "2034-06-10T10:20:30Z",
+                                   "unscheduleOnCustomerReply": false}}
+                ]}}),
+            ),
+            _ => crate::mockserver::not_found()(req),
+        }
+    }))
+    .expect("mock server");
+    let db = fixture_db();
+    let p = provider_with_token(&db, &creds(&mock));
+
+    let threads = runtime()
+        .block_on(async { p.list_threads(101).await })
+        .expect("list_threads");
+    assert_eq!(threads.len(), 1);
+    assert_eq!(
+        threads[0].scheduled_for.as_deref(),
+        Some("2034-06-10T10:20:30Z")
+    );
+}
+
+#[test]
+fn users_read_alternate_emails_as_plain_strings() {
+    let _secrets = secrets_guard();
+    let mock = MockServer::start(Arc::new(|req: &crate::mockserver::MockRequest| {
+        match (req.method.as_str(), req.path.as_str()) {
+            ("GET", "/v2/users") => MockResponse::json(
+                200,
+                json!({"_embedded": {"users": [
+                    {"id": 4, "firstName": "Vernon", "lastName": "Bear", "email": "bear@acme.com",
+                     "role": "owner", "type": "user", "mention": "vernon", "initials": "VB",
+                     "alternateEmails": ["bear@forest.com", "vernon@acme.com"]}
+                ]}}),
+            ),
+            _ => crate::mockserver::not_found()(req),
+        }
+    }))
+    .expect("mock server");
+    let db = fixture_db();
+    let p = provider_with_token(&db, &creds(&mock));
+
+    let users = runtime()
+        .block_on(async { p.list_users().await })
+        .expect("users");
+    assert_eq!(users.len(), 1);
+    assert_eq!(
+        users[0].alternate_emails,
+        vec!["bear@forest.com".to_string(), "vernon@acme.com".to_string()]
+    );
+}
+
+#[test]
+fn a_refresh_grant_without_a_refresh_token_clears_the_stored_one() {
+    let _secrets = secrets_guard();
+    let mock = MockServer::start(crate::mockserver::fixed(MockResponse::json(
+        200,
+        me_json().to_string(),
+    )))
+    .expect("mock server");
+    let db = fixture_db();
+    let p = provider(&db, &creds(&mock));
+
+    p.save_tokens(
+        "access-1",
+        Some("refresh-1"),
+        Some(3_600),
+        Some("read write"),
+    )
+    .expect("seed tokens");
+    assert_eq!(envelope_tokens(&db).1.as_deref(), Some("refresh-1"));
+
+    p.save_tokens("access-2", None, Some(3_600), Some("read write"))
+        .expect("refresh without a rotating token");
+    assert_eq!(envelope_tokens(&db).0.as_deref(), Some("access-2"));
+    assert_eq!(
+        envelope_tokens(&db).1,
+        None,
+        "the previous refresh token must not survive a grant that returns none"
+    );
+}
+
+#[test]
+fn docs_articles_read_current_timestamps_and_string_categories() {
+    let _secrets = secrets_guard();
+    let mock = MockServer::start(Arc::new(|req: &crate::mockserver::MockRequest| {
+        match (req.method.as_str(), req.path.as_str()) {
+            ("GET", "/v1/collections/c1/articles") => MockResponse::json(
+                200,
+                json!({"articles": {"page": 1, "pages": 1, "count": 1, "items": [
+                    {"id": "a1", "number": 3, "name": "Guide", "slug": "guide", "status": "published",
+                     "collectionId": "c1", "updatedAt": "2024-01-10T14:20:00Z"}
+                ]}}),
+            ),
+            ("GET", "/v1/articles/a1") => MockResponse::json(
+                200,
+                json!({"article": {
+                    "id": "a1", "number": 3, "slug": "guide", "status": "published", "hasDraft": false,
+                    "name": "Guide", "text": "<p>Body</p>", "collectionId": "c1",
+                    "categories": ["cat-1"], "viewCount": 12,
+                    "createdAt": "2023-01-15T10:30:00Z", "updatedAt": "2024-01-10T14:20:00Z"
+                }}),
+            ),
+            _ => crate::mockserver::not_found()(req),
+        }
+    }))
+    .expect("mock server");
+    let db = fixture_db();
+    let mut c = creds(&mock);
+    c.docs_api_key = "docs-key".into();
+    let p = provider_with_token(&db, &c);
+    let rt = runtime();
+
+    let articles = rt
+        .block_on(async { p.list_doc_articles("c1".into()).await })
+        .expect("articles");
+    assert_eq!(articles.len(), 1);
+    assert_eq!(articles[0].category_id.as_deref(), Some("cat-1"));
+    assert_eq!(articles[0].views, Some(12));
+    assert_eq!(
+        articles[0].created_at.as_deref(),
+        Some("2023-01-15T10:30:00Z")
+    );
+    assert_eq!(
+        articles[0].updated_at.as_deref(),
+        Some("2024-01-10T14:20:00Z")
+    );
+    assert_eq!(mock.hit_count("GET", "/v1/articles/a1"), 1);
+
+    db.with_write(|conn| {
+        conn.execute(
+            "INSERT INTO docs_articles (remote_id, name, status, remote_updated_at)
+             VALUES ('a1', 'Guide', 'published', '2024-01-10T14:20:00Z')",
+            [],
+        )
+        .expect("seed the mirrored article");
+    });
+    let unchanged = rt
+        .block_on(async { p.list_doc_articles("c1".into()).await })
+        .expect("articles");
+    assert!(
+        unchanged.is_empty(),
+        "an article whose updatedAt matches the mirror is not fetched again"
+    );
+    assert_eq!(
+        mock.hit_count("GET", "/v1/articles/a1"),
+        1,
+        "the unchanged article was skipped"
     );
 }

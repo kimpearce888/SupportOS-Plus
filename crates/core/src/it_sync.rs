@@ -94,17 +94,17 @@ fn fixture_handler(fix: &Fixture) -> crate::mockserver::Handler {
         "_embedded": {"system_users": [{"id": 44, "firstName": "Sys", "type": "system_user"}]}
     });
     let teams = json!({"_embedded": {"teams": [
-        {"id": 61, "name": "Tier 1", "_embedded": {"users": [{"id": 42}, {"id": 43}]}}
+        {"id": 61, "name": "Tier 1", "initials": "T1", "mention": "tier1"}
     ]}});
     let mailboxes = json!({"_embedded": {"mailboxes": [
         {"id": 1, "name": "Support", "slug": "support", "email": "support@example.com"},
         {"id": 2, "name": "Billing", "slug": "billing", "email": "billing@example.com"}
     ]}});
-    let tag = |id: i64, t: &str| json!({"id": id, "tag": t, "slug": t});
+    let tag = |id: i64, t: &str| json!({"id": id, "slug": t, "name": t});
     let customer = |id: i64, first: &str| {
         json!({"id": id, "firstName": first, "lastName": "Doe",
                "emails": [{"value": format!("{first}@example.com")}],
-               "organization": {"id": 5, "name": "Analytical Engines"}})
+               "organization": "Analytical Engines", "organizationId": 5})
     };
     Arc::new(move |req: &MockRequest| {
         let query_page = req.query_param("page").unwrap_or_default();
@@ -113,6 +113,11 @@ fn fixture_handler(fix: &Fixture) -> crate::mockserver::Handler {
             ("GET", "/v2/users") => MockResponse::json(200, users_json.to_string()),
             ("GET", "/v3/system-users") => MockResponse::json(200, system_users.to_string()),
             ("GET", "/v2/teams") => MockResponse::json(200, teams.to_string()),
+            ("GET", "/v2/teams/61/members") => MockResponse::json(
+                200,
+                json!({"_embedded": {"users": [{"id": 42}, {"id": 43}]},
+                       "page": {"number": 1, "totalPages": 1}}),
+            ),
             ("GET", "/v2/mailboxes") => MockResponse::json(200, mailboxes.to_string()),
             ("GET", "/v2/mailboxes/1/folders") => MockResponse::json(
                 200,
@@ -136,8 +141,8 @@ fn fixture_handler(fix: &Fixture) -> crate::mockserver::Handler {
             ("GET", "/v2/mailboxes/1/fields") => MockResponse::json(
                 200,
                 json!({"_embedded": {"fields": [
-                    {"id": 21, "name": "Severity", "type": "single-line-list", "order": 0,
-                     "_embedded": {"fields": [{"id": 31, "label": "High", "order": 1}]}}
+                    {"id": 21, "name": "Severity", "type": "dropdown", "order": 0,
+                     "options": [{"id": 31, "label": "High", "order": 1}]}
                 ]}}),
             ),
             ("GET", "/v2/mailboxes/2/fields") => {
@@ -147,18 +152,22 @@ fn fixture_handler(fix: &Fixture) -> crate::mockserver::Handler {
                 200,
                 json!({"_embedded": {"customer-properties": [{"id": 71, "name": "Plan", "slug": "plan", "type": "text"}]}}),
             ),
-            ("GET", "/v2/organization-properties") => MockResponse::json(
+            ("GET", "/v2/organizations/properties") => MockResponse::json(
                 200,
-                json!({"_embedded": {"organization-properties": [{"id": 81, "name": "Region", "slug": "region", "type": "text"}]}}),
+                json!({"_embedded": {"organization-properties": [{"name": "Region", "slug": "region", "type": "text"}]}}),
             ),
             ("GET", "/v2/organizations") => MockResponse::json(
                 200,
                 json!({"_embedded": {"organizations": [
-                    {"id": 5, "name": "Analytical Engines", "domains": ["example.com"],
-                     "properties": [
-                        {"definitionRemoteId": 81, "key": "region", "name": "Region", "value": "EU"}
-                     ]}
+                    {"id": 5, "name": "Analytical Engines", "domains": ["example.com"]}
                 ]}, "page": {"number": 1, "totalPages": 1}}),
+            ),
+            ("GET", "/v2/organizations/5") => MockResponse::json(
+                200,
+                json!({"id": 5, "name": "Analytical Engines", "domains": ["example.com"],
+                "properties": [
+                 {"definitionId": 81, "slug": "region", "name": "Region", "type": "text", "value": "EU"}
+                ]}),
             ),
             ("GET", "/v3/customers") if req.query_param("cursor").is_none() => MockResponse::json(
                 200,
@@ -171,15 +180,14 @@ fn fixture_handler(fix: &Fixture) -> crate::mockserver::Handler {
                 200,
                 json!({"_embedded": {"customers": [customer(903, "Cid")]}}),
             ),
-            ("GET", "/v2/mailboxes/1/saved-replies") => MockResponse::json(
-                200,
-                json!({"_embedded": {"savedReplies": [
-                    {"id": 51, "name": "Hello", "preview": "Hi", "text": "Hi there!"}
-                ]}}),
-            ),
-            ("GET", "/v2/mailboxes/2/saved-replies") => {
-                MockResponse::json(200, json!({"_embedded": {"savedReplies": []}}))
+            ("GET", "/v2/mailboxes/1/saved-replies") => {
+                MockResponse::json(200, json!([{"id": 51, "name": "Hello", "preview": "Hi"}]))
             }
+            ("GET", "/v2/mailboxes/1/saved-replies/51") => MockResponse::json(
+                200,
+                json!({"id": 51, "name": "Hello", "text": "Hi there!", "chatText": "Hi there!"}),
+            ),
+            ("GET", "/v2/mailboxes/2/saved-replies") => MockResponse::json(200, json!([])),
             ("GET", "/v2/workflows") => MockResponse::json(
                 200,
                 json!({"_embedded": {"workflows": [
