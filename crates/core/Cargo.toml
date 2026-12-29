@@ -36,7 +36,7 @@ supportos-plus-catalog = { workspace = true }
 ammonia = "4.2"
 pdf-extract = "0.12"
 zip = { version = "9", default-features = false, features = ["deflate"] }
-quick-xml = "0.42"
+quick-xml = "0.43"
 
 [dependencies.sqlite-vec]
 version = "=0.1.9"
