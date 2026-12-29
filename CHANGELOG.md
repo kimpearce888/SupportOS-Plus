@@ -4,6 +4,21 @@ All notable changes to **SupportOS+** (SupportOS-Plus) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.13.4] — 2026-12-29
+
+### Changed
+
+- **Dependency updates from Dependabot, released together.** `quick-xml`
+  moves from 0.42.0 to 0.43.0; its release notes list breaking changes (the
+  `Hash`, `PartialOrd` and `Ord` implementations were removed from its event
+  types), and the workspace builds and the full test suite passes against
+  it, so nothing in SupportOS+ relied on the removed traits. The cargo
+  minor-and-patch group moves `thiserror` 2.0.21 → 2.0.24, `tokio` 1.54.2 →
+  1.55.0, `libc` 0.2.191 → 0.2.192 and `zip` 9.10.0 → 9.10.1, and the CI
+  workflow's `dependabot/fetch-metadata` action moves from 2.5.0 to 3.1.0.
+  Each update passed the complete CI gate on its own pull request and again
+  on `main` after the merges.
+
 ## [1.13.3] — 2026-12-28
 
 ### Fixed
