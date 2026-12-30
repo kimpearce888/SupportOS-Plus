@@ -1,0 +1,234 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "SupportOS+"
+            TextRun  = "SupportOS+"
+          GenericContainer
+        Button search (command palette)
+        Pane
+          GenericContainer
+            Button switch to dark theme
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = "Workspace"
+                Button Dashboard
+                Button Inbox
+                Button Live chats
+                Button Operations
+                Label  = "Customers & knowledge"
+                Button Customers
+                Button Organizations
+                Button Knowledge
+                Label  = "Insights"
+                  TextRun  = "Insights"
+                Button Reports
+                Button Issue Radar
+                Button Incidents
+                Label  = "Automation & AI"
+                  TextRun  = "Automation & AI"
+                Button Custom Objects
+                Button Automation
+                Button AI Center
+                Button Outreach
+                Label  = "System"
+                  TextRun  = "System"
+                Button Notifications
+                Button Search
+                Button Support Graph
+                Button Connectors
+                Button Diagnostics
+                Button Sync Health
+                Button Settings
+                Button Onboarding
+                Button Shell
+            ScrollBar
+    Splitter Resize panel
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "AI Center"
+            TextRun  = "AI Center"
+          GenericContainer
+            Button Dark
+            Button Search  ⌘K
+            Button Help Scout · syncing…
+    Pane
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "AI Center"
+                      TextRun  = "AI Center"
+                  GenericContainer
+                GenericContainer
+                  Tab Health
+                  Tab Analytics
+                  Tab Attributes
+                  Tab Copilot
+                  Tab Usage
+                  Tab Jobs
+                GenericContainer
+                  GenericContainer
+                    Label  = "LM Studio settings"
+                      TextRun  = "LM Studio settings"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "AI enabled:"
+                          TextRun  = "AI enabled:"
+                        Label  = "Provider"
+                          TextRun  = "Provider"
+                        Label  = "lmstudio"
+                          TextRun  = "lmstudio"
+                        Label  = "Base URL"
+                          TextRun  = "Base URL"
+                        Label  = "http://127.0.0.1:1234"
+                          TextRun  = "http://127.0.0.1:1234"
+                        Label  = "Chat model"
+                          TextRun  = "Chat model"
+                        Label  = "(unset)"
+                          TextRun  = "(unset)"
+                        Label  = "Embedding model"
+                          TextRun  = "Embedding model"
+                        Label  = "(unset)"
+                          TextRun  = "(unset)"
+                        Label  = "Timeout"
+                          TextRun  = "Timeout"
+                        Label  = "120000 ms"
+                          TextRun  = "120000 ms"
+                        Label  = "Concurrency"
+                          TextRun  = "Concurrency"
+                        Label  = "2"
+                          TextRun  = "2"
+                    Label  = "Start LM Studio locally (default http://127.0.0.1:1234) and configure the models in Settings → LM Studio. Attributes stay local and never sync back."
+                      TextRun  = "Start LM Studio locally (default http://127.0.0.1:1234) and configure the models in Settings → LM Studio. Attributes stay local and never sync back."
+                    Button Test Connection
+                GenericContainer
+                  GenericContainer
+                    Label  = "AI provider record (ai_settings)"
+                      TextRun  = "AI provider record (ai_settings)"
+                    Label  = "the pre-hub fallback record the chat pipeline and embedding \nresolution consult when the Settings → LM Studio keys are unset"
+                      TextRun  = "the pre-hub fallback record the chat pipeline and embedding \n"
+                      TextRun  = "resolution consult when the Settings → LM Studio keys are unset"
+                    GenericContainer
+                      Label  = "Provider"
+                        TextRun  = "Provider"
+                      Button None (no AI provider)
+                      Button LM Studio
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Chat model"
+                          TextRun  = "Chat model"
+                        TextInput
+                          TextRun
+                        Label  = "Embedding model"
+                          TextRun  = "Embedding model"
+                        TextInput
+                          TextRun
+                        Label  = "Embedding dim"
+                          TextRun  = "Embedding dim"
+                        TextInput
+                          TextRun
+                        Label  = "Base URL"
+                          TextRun  = "Base URL"
+                        TextInput
+                          TextRun
+                    GenericContainer
+                      Button Save provider record
+                GenericContainer
+                  GenericContainer
+                    Label  = "Provider hub — endpoints"
+                    Label  = "OpenAI-compatible endpoints: local LM Studio, optional Ollama, cloud BYOK"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "LM Studio (local)"
+                        Label  = "http://127.0.0.1:1234/v1"
+                        GenericContainer
+                          Button Set Key
+                          Button Probe
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Ollama (local, optional)"
+                        Label  = "http://127.0.0.1:11434/v1"
+                        GenericContainer
+                          Button Set Key
+                          Button Probe
+                    GenericContainer
+                      DisclosureTriangle add endpoint (cloud BYOK — off by default per-feature)
+                GenericContainer
+                  GenericContainer
+                    Label  = "Model-role routing"
+                    Label  = "every inference goes through one of five roles (blueprint Table 6)"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "role"
+                        Label  = "endpoint"
+                        Label  = "model"
+                        Label
+                        Label  = "embed"
+                        Button endpoint for embed: (unset) = "(unset)"
+                        GenericContainer
+                          TextInput model for embed
+                            TextRun
+                        Label  = "embeddings — local by default; cloud is an explicit opt-in"
+                        Label  = "classify"
+                        Button endpoint for classify: (unset) = "(unset)"
+                        GenericContainer
+                          TextInput model for classify
+                            TextRun
+                        Label  = "triage, sentiment, topic, urgency — high volume, low stakes"
+                        Label  = "summarize"
+                        Button endpoint for summarize: (unset) = "(unset)"
+                        GenericContainer
+                          TextInput model for summarize
+                            TextRun
+                        Label  = "thread summaries, memory extraction, notes, digest"
+                        Label  = "draft"
+                        Button endpoint for draft: (unset) = "(unset)"
+                        GenericContainer
+                          TextInput model for draft
+                            TextRun
+                        Label  = "customer-facing drafts — the only role where cloud is recommended"
+                        Label  = "agent"
+                        Button endpoint for agent: (unset) = "(unset)"
+                        GenericContainer
+                          TextInput model for agent
+                            TextRun
+                        Label  = "the tool-calling copilot chat"
+                GenericContainer
+                  GenericContainer
+                    Label  = "Features & kill switches"
+                    Label  = "one click each; the global switch dominates every feature"
+                    GenericContainer
+                      GenericContainer
+                        CheckBox ticket_analysis
+                        CheckBox ai_note
+                        CheckBox draft
+                        CheckBox attributes
+                        CheckBox memory_extraction
+                        CheckBox issue_clustering
+                        CheckBox copilot
+                        CheckBox draft_coaching
+                        CheckBox translation
+                        CheckBox post_resolution_qa
+                        CheckBox interaction_intelligence
+                        CheckBox retrieval
+                        CheckBox golden_eval
+                        CheckBox gap_detection
+                        CheckBox article_drafting
+                        CheckBox weekly_digest
+                    Button Global Kill Switch: AI Is On — Click to Disable All AI
+                GenericContainer
+                  GenericContainer
+                    Label  = "Cost ledger — last 7 days"
+                    Label  = "tokens, latency and estimated spend per feature per day, from ai_runs"
+                    GenericContainer
+                      Label  = "No completed AI runs yet"
+                      Label  = "The ledger fills as AI runs complete."
+        ScrollBar

@@ -1,0 +1,311 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "SupportOS+"
+            TextRun  = "SupportOS+"
+          GenericContainer
+        Button search (command palette)
+        Pane
+          GenericContainer
+            Button switch to dark theme
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = "Workspace"
+                Button Dashboard
+                Button Inbox
+                Button Live chats
+                Button Operations
+                Label  = "Customers & knowledge"
+                Button Customers
+                Button Organizations
+                Button Knowledge
+                Label  = "Insights"
+                  TextRun  = "Insights"
+                Button Reports
+                Button Issue Radar
+                Button Incidents
+                Label  = "Automation & AI"
+                  TextRun  = "Automation & AI"
+                Button Custom Objects
+                Button Automation
+                Button AI Center
+                Button Outreach
+                Label  = "System"
+                  TextRun  = "System"
+                Button Notifications
+                Button Search
+                Button Support Graph
+                Button Connectors
+                Button Diagnostics
+                Button Sync Health
+                Button Settings
+                Button Onboarding
+                Button Shell
+            ScrollBar
+    Splitter Resize panel
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "Diagnostics"
+            TextRun  = "Diagnostics"
+          GenericContainer
+            Button Dark
+            Button Search  ⌘K
+            Button Help Scout · syncing…
+    Pane
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "Diagnostics"
+                    Label  = "Every error and report the app records: sync failures, connection problems, webhook rejections and background job failures — with the outcome of every sync run."
+                  GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "Event log"
+                      TextRun  = "Event log"
+                    Label  = "12 events shown · newest first"
+                      TextRun  = "12 events shown · newest first"
+                    GenericContainer
+                      Button All 12
+                      Button Errors 3
+                      Button Warnings 2
+                      Button Info 7
+                      GenericContainer
+                        Button Clear Log
+                        Button Refresh
+                    GenericContainer
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = "2026-12-30 22:58:01"
+                              TextRun  = "2026-12-30 22:58:01"
+                            Label  = "Initial sync finished: 28 records processed, 0 resource(s) failed"
+                              TextRun  = "Initial sync finished: 28 records processed, 0 resource(s) failed"
+                          GenericContainer
+                            Label  = "2026-12-30 22:57:49"
+                              TextRun  = "2026-12-30 22:57:49"
+                            Label  = "Incremental sync finished: 25 records processed, 0 resource(s) failed"
+                              TextRun  = "Incremental sync finished: 25 records processed, 0 resource(s) failed"
+                          GenericContainer
+                            Label  = "2026-12-30 22:57:43"
+                              TextRun  = "2026-12-30 22:57:43"
+                            Label  = "Job cluster_issues failed: config error: LM Studio chat failed: error sending request for url (http://127.0.0.1:1234/v1/chat/completions)"
+                              TextRun  = "Job cluster_issues failed: config error: LM Studio chat failed: error sending request for url (http://127.0.0.1:1234/v1/chat/completions)"
+                          GenericContainer
+                            Label  = "2026-12-30 22:57:35"
+                              TextRun  = "2026-12-30 22:57:35"
+                            Label  = "Incremental sync finished: 25 records processed, 0 resource(s) failed"
+                              TextRun  = "Incremental sync finished: 25 records processed, 0 resource(s) failed"
+                          GenericContainer
+                            Label  = "2026-12-30 22:57:33"
+                              TextRun  = "2026-12-30 22:57:33"
+                            Label  = "Job cluster_issues failed: config error: LM Studio chat failed: error sending request for url (http://127.0.0.1:1234/v1/chat/completions)"
+                              TextRun  = "Job cluster_issues failed: config error: LM Studio chat failed: error sending request for url (http://127.0.0.1:1234/v1/chat/completions)"
+                          GenericContainer
+                            Label  = "2026-12-30 22:57:29"
+                              TextRun  = "2026-12-30 22:57:29"
+                            Label  = "unsnooze failed: Help Scout reports this record no longer exists (it may have been deleted or merged into another conversation). Local data was preserved."
+                              TextRun  = "unsnooze failed: Help Scout reports this record no longer exists (it may have been deleted or merged into another conversation). Local data was preserved."
+                          GenericContainer
+                            Label  = "{\"conversation_id\":1}"
+                              TextRun  = "{\"conversation_id\":1}"
+                          GenericContainer
+                            Label  = "2026-12-30 22:56:49"
+                              TextRun  = "2026-12-30 22:56:49"
+                            Label  = "Incremental sync finished: 25 records processed, 0 resource(s) failed"
+                              TextRun  = "Incremental sync finished: 25 records processed, 0 resource(s) failed"
+                          GenericContainer
+                            Label  = "2026-12-30 22:56:35"
+                              TextRun  = "2026-12-30 22:56:35"
+                            Label  = "Incremental sync finished: 25 records processed, 0 resource(s) failed"
+                              TextRun  = "Incremental sync finished: 25 records processed, 0 resource(s) failed"
+                          GenericContainer
+                            Label  = "2026-12-30 22:56:29"
+                            Label  = "Initial sync finished: 28 records processed, 0 resource(s) failed"
+                          GenericContainer
+                            Label  = "2026-12-30 22:56:29"
+                            Label  = "Help Center sync is idle: no Docs API key configured. Add one in Settings (Help Scout Profile -> Security & Access -> Docs API)."
+                          GenericContainer
+                            Label  = "2026-12-30 22:56:29"
+                            Label  = "Signed in to Help Scout with the stored client credentials"
+                          GenericContainer
+                            Label  = "2026-12-30 22:55:59"
+                            Label  = "Help Scout credentials activated: sync state reset (NEW → NEW) so the full account history is pulled from scratch — an earlier session with no credentials may have stamped empty watermarks"
+                    ScrollBar
+                GenericContainer
+                  GenericContainer
+                    Label  = "Audit trail"
+                      TextRun  = "Audit trail"
+                    Label  = "12 audited changes shown — newest first"
+                      TextRun  = "12 audited changes shown — newest first"
+                    GenericContainer
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = "WHEN"
+                              TextRun  = "WHEN"
+                            Label  = "ACTOR"
+                              TextRun  = "ACTOR"
+                            Label  = "ACTION"
+                              TextRun  = "ACTION"
+                            Label  = "CONVERSATION"
+                              TextRun  = "CONVERSATION"
+                            Label  = "AI"
+                              TextRun  = "AI"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            GenericContainer
+                              GenericContainer
+                                GenericContainer
+                                  Label  = "2026-12-30 22:57:29"
+                                    TextRun  = "2026-12-30 22:57:29"
+                                  Label  = "rating_recorded"
+                                    TextRun  = "rating_recorded"
+                                  Label  = "1"
+                                    TextRun  = "1"
+                                  Label  = "2026-12-30 22:57:29"
+                                    TextRun  = "2026-12-30 22:57:29"
+                                  Label  = "snoozed"
+                                    TextRun  = "snoozed"
+                                  Label  = "1"
+                                    TextRun  = "1"
+                                  Label  = "2026-12-30 22:57:29"
+                                    TextRun  = "2026-12-30 22:57:29"
+                                  Label  = "conversation_assigned"
+                                    TextRun  = "conversation_assigned"
+                                  Label  = "1"
+                                    TextRun  = "1"
+                                  Label  = "2026-12-30 22:57:29"
+                                    TextRun  = "2026-12-30 22:57:29"
+                                  Label  = "tags_updated"
+                                    TextRun  = "tags_updated"
+                                  Label  = "1"
+                                    TextRun  = "1"
+                                  Label  = "2026-12-30 22:57:29"
+                                    TextRun  = "2026-12-30 22:57:29"
+                                  Label  = "status_changed"
+                                    TextRun  = "status_changed"
+                                  Label  = "1"
+                                    TextRun  = "1"
+                                  Label  = "2026-12-30 22:57:29"
+                                    TextRun  = "2026-12-30 22:57:29"
+                                  Label  = "status_changed"
+                                    TextRun  = "status_changed"
+                                  Label  = "1"
+                                    TextRun  = "1"
+                        ScrollBar
+                    GenericContainer
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = "#12"
+                              TextRun  = "#12"
+                            Label  = "remote: \"kept in the local mirror; Help Scout documents no rating-creation endpoint\""
+                              TextRun  = "remote: \"kept in the local mirror; Help Scout documents no rating-creation endpoint\""
+                          GenericContainer
+                            Label  = "#11"
+                              TextRun  = "#11"
+                            Label  = "remote: \"snoozed until 2026-12-31T00:57:04Z\""
+                              TextRun  = "remote: \"snoozed until 2026-12-31T00:57:04Z\""
+                          GenericContainer
+                            Label  = "#10"
+                            Label  = "remote: \"unassigned\""
+                          GenericContainer
+                            Label  = "#9"
+                            Label  = "remote: \"tags updated on conversation 778\""
+                    ScrollBar
+                GenericContainer
+                  GenericContainer
+                    Label  = "Sync reports"
+                      TextRun  = "Sync reports"
+                    Label  = "The outcome of every recent sync run (newest first)."
+                    GenericContainer
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = "RUN"
+                            Label  = "KIND"
+                            Label  = "STATE"
+                            Label  = "RECORDS"
+                            Label  = "ERRORS"
+                            Label  = "STARTED"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            GenericContainer
+                              GenericContainer
+                                GenericContainer
+                                  Label  = "7"
+                                  Label  = "incremental"
+                                  GenericContainer
+                                    Label  = "0"
+                                  GenericContainer
+                                    Label  = "0"
+                                  Label  = "2026-12-30T22:58:01Z"
+                                  Label  = "6"
+                                  Label  = "initial"
+                                  GenericContainer
+                                    Label  = "28"
+                                  GenericContainer
+                                    Label  = "0"
+                                  Label  = "2026-12-30 22:58:01"
+                                  Label  = "5"
+                                  Label  = "incremental"
+                                  GenericContainer
+                                    Label  = "25"
+                                  GenericContainer
+                                    Label  = "0"
+                                  Label  = "2026-12-30 22:57:49"
+                        ScrollBar
+                GenericContainer
+                  GenericContainer
+                    Label  = "Outbound deliveries"
+                    Label  = "7 delivered · 0 queued · 0 sending · 1 failed"
+                    GenericContainer
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = "JOB"
+                            Label  = "KIND"
+                            Label  = "AT"
+                            Label  = "ERROR"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            GenericContainer
+                              GenericContainer
+                                GenericContainer
+                                  Label  = "8"
+                                  Label  = "unsnooze"
+                                  Label  = "2026-12-30 22:57:29"
+                                  Label  = "Help Scout reports this record no longer exists (it may have been deleted or merged into another conversation). Local data was preserved."
+        ScrollBar
+  Window toasts
+    GenericContainer
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "warning Help Center sync is idle: no Docs API key configured. Add one in Settings → Help Scout credentials."
+                      TextRun  = "warning Help Center sync is idle: no Docs API key "
+                      TextRun  = "configured. Add one in Settings → Help Scout "
+                      TextRun  = "credentials."
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "success Sync finished: 28 record(s) updated"
+                      TextRun  = "success Sync finished: 28 record(s) updated"
+                    Label  = "Your Help Scout history is in the local mirror now."
+                      TextRun  = "Your Help Scout history is in the local mirror now."

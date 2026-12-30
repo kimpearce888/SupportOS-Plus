@@ -1,0 +1,332 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "SupportOS+"
+            TextRun  = "SupportOS+"
+          GenericContainer
+        Button search (command palette)
+        Pane
+          GenericContainer
+            Button switch to dark theme
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = "Workspace"
+                  TextRun  = "Workspace"
+                Button Dashboard
+                Button Inbox
+                Button Live chats
+                Button Operations
+                Label  = "Customers & knowledge"
+                  TextRun  = "Customers & knowledge"
+                Button Customers
+                Button Organizations
+                Button Knowledge
+                Label  = "Insights"
+                  TextRun  = "Insights"
+                Button Reports
+                Button Issue Radar
+                Button Incidents
+                Label  = "Automation & AI"
+                  TextRun  = "Automation & AI"
+                Button Custom Objects
+                Button Automation
+                Button AI Center
+                Button Outreach
+                Label  = "System"
+                  TextRun  = "System"
+                Button Notifications
+                Button Search
+                Button Support Graph
+                Button Connectors
+                Button Diagnostics
+                Button Sync Health
+                Button Settings
+                Button Onboarding
+                Button Shell
+            ScrollBar
+    Splitter Resize panel
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "Inbox"
+            TextRun  = "Inbox"
+          GenericContainer
+            Button Dark
+            Button Search  ⌘K
+            Button Help Scout · synced 7s ago
+    Pane
+      GenericContainer
+        Pane
+          GenericContainer
+            Label  = "Views"
+              TextRun  = "Views"
+            ListItem All (5)
+            ListItem Active (3)
+            ListItem Pending (1)
+            ListItem Closed (1)
+        Pane
+          GenericContainer
+            Label  = "All"
+              TextRun  = "All"
+            Label  = "5 of 5 conversations"
+              TextRun  = "5 of 5 conversations"
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  TextInput
+                    TextRun
+                GenericContainer
+                  TextInput
+                    TextRun
+              GenericContainer
+                Button Apply
+            GenericContainer
+              Button Filters
+              Button Reset
+              GenericContainer
+                Button Sync now
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "Ada Lovelace"
+                      TextRun  = "Ada Lovelace"
+                    GenericContainer
+                      Label  = "2026-12-29 10:00"
+                        TextRun  = "2026-12-29 10:00"
+                  Label  = "#778  Login broken — cannot access account"
+                    TextRun  = "#778  Login broken — cannot access account"
+                  GenericContainer
+                    Label  = "Kim Pearce"
+                      TextRun  = "Kim Pearce"
+                    GenericContainer
+                ListItem #778  Login broken — cannot access account
+                GenericContainer
+                  GenericContainer
+                    Label  = "Grace Hopper"
+                      TextRun  = "Grace Hopper"
+                    GenericContainer
+                      Label  = "2026-12-29 10:00"
+                        TextRun  = "2026-12-29 10:00"
+                  Label  = "#779  Invoice wrong — charged twice"
+                    TextRun  = "#779  Invoice wrong — charged twice"
+                  GenericContainer
+                    Label  = "Unassigned"
+                      TextRun  = "Unassigned"
+                    GenericContainer
+                ListItem #779  Invoice wrong — charged twice
+                GenericContainer
+                  GenericContainer
+                    Label  = "Ada Lovelace"
+                      TextRun  = "Ada Lovelace"
+                    GenericContainer
+                      Label  = "2026-12-29 10:00"
+                        TextRun  = "2026-12-29 10:00"
+                  Label  = "#780  Export feature fails silently"
+                    TextRun  = "#780  Export feature fails silently"
+                  GenericContainer
+                    Label  = "Kim Pearce"
+                      TextRun  = "Kim Pearce"
+                    GenericContainer
+                ListItem #780  Export feature fails silently
+                GenericContainer
+                  GenericContainer
+                    Label  = "Grace Hopper"
+                      TextRun  = "Grace Hopper"
+                    GenericContainer
+                      Label  = "2026-12-29 10:00"
+                        TextRun  = "2026-12-29 10:00"
+                  Label  = "#781  Password reset loop"
+                    TextRun  = "#781  Password reset loop"
+                  GenericContainer
+                    Label  = "Kim Pearce"
+                      TextRun  = "Kim Pearce"
+                    GenericContainer
+                ListItem #781  Password reset loop
+                GenericContainer
+                  GenericContainer
+                    Label  = "Ada Lovelace"
+                      TextRun  = "Ada Lovelace"
+                    GenericContainer
+                      Label  = "2026-12-29 10:00"
+                        TextRun  = "2026-12-29 10:00"
+                  Label  = "#782  API 500 on /reports"
+                    TextRun  = "#782  API 500 on /reports"
+                  GenericContainer
+                    Label  = "Ada Lovelace"
+                      TextRun  = "Ada Lovelace"
+                    GenericContainer
+                ListItem #782  API 500 on /reports
+            ScrollBar
+        Splitter Resize panel
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    GenericContainer
+                      GenericContainer
+                        GenericContainer
+                          RadioButton Reply
+                          RadioButton Note
+                      Button Rich text
+                      GenericContainer
+                        Button AI Draft
+                        Button Saved Replies
+                    GenericContainer
+                      GenericContainer
+                        Label  = "To"
+                          TextRun  = "To"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = "Ada Lovelace"
+                              TextRun  = "Ada Lovelace"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Cc"
+                          TextRun  = "Cc"
+                      GenericContainer
+                        TextInput
+                          TextRun
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Bcc"
+                          TextRun  = "Bcc"
+                      GenericContainer
+                        TextInput
+                          TextRun
+                    MultilineTextInput
+                      TextRun
+                    GenericContainer
+                      Label  = "reply — sent to the customer · Ctrl+Enter sends"
+                        TextRun  = "reply — sent to the customer · Ctrl+Enter sends"
+                      GenericContainer
+                        Button Send
+                  GenericContainer
+                    Label  = "Send later"
+                    Button in 2h
+                    Button tomorrow
+                    Button in 3d
+            ScrollBar
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Button refresh this conversation from Help Scout
+                Button Copilot
+              GenericContainer
+                GenericContainer
+                  Label  = "#778  Login broken — cannot access account"
+                    TextRun  = "#778  Login broken — cannot access account"
+                  Label  = "Ada Lovelace · Support · Priority: none"
+                    TextRun  = "Ada Lovelace · Support · Priority: none"
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    GenericContainer
+                      Label  = "Conversation"
+                        TextRun  = "Conversation"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = "Status"
+                              TextRun  = "Status"
+                        GenericContainer
+                          GenericContainer
+                            RadioButton active
+                            RadioButton pending
+                            RadioButton closed
+                            RadioButton spam
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = "Assignee"
+                              TextRun  = "Assignee"
+                        ComboBox Kim Pearce = "Kim Pearce"
+                        Button Assign
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = "Priority"
+                              TextRun  = "Priority"
+                        GenericContainer
+                          GenericContainer
+                            RadioButton low
+                            RadioButton normal
+                            RadioButton high
+                            RadioButton urgent
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = "State"
+                              TextRun  = "State"
+                        GenericContainer
+                          GenericContainer
+                            RadioButton new
+                            RadioButton investigating
+                            RadioButton waiting-customer
+                            RadioButton waiting-engineering
+                            RadioButton ready-verify
+                            RadioButton resolved
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = "Tags"
+                              TextRun  = "Tags"
+                        Button login
+                        Button urgent
+                        GenericContainer
+                          TextInput
+                            TextRun
+                        Button Add
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = "To/CC"
+                              TextRun  = "To/CC"
+                        Label  = "ada@example.com (to), ada@example.com (to)"
+                          TextRun  = "ada@example.com (to), ada@example.com (to)"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = "Snooze"
+                              TextRun  = "Snooze"
+                        Button 2h
+                        Button tomorrow
+                        Button 3d
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = "Rating"
+                              TextRun  = "Rating"
+                        Button Great
+                        Button Okay
+                        Button Not Good
+                        GenericContainer
+                          TextInput
+                            TextRun
+                        Button Record
+                  GenericContainer
+                    GenericContainer
+                      Label  = "2026-12-26"
+                  GenericContainer
+                    GenericContainer
+                      Label  = "Ada Lovelace"
+                      Label  = "Customer"
+                      GenericContainer
+                        Label  = "2026-12-26 09:00"
+                    Label  = "I cannot log in to my account since this morning."
+                  GenericContainer
+                    GenericContainer
+                      Label  = "Kim Pearce"
+                      Label  = "Agent"
+                      GenericContainer
+                        Label  = "2026-12-26 09:00"
+                    Label  = "Thanks for the report — we are looking into the auth service now."
+              ScrollBar

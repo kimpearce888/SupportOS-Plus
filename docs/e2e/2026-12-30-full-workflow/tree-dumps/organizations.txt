@@ -1,0 +1,139 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "SupportOS+"
+            TextRun  = "SupportOS+"
+          GenericContainer
+        Button search (command palette)
+        Pane
+          GenericContainer
+            Button switch to dark theme
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = "Workspace"
+                  TextRun  = "Workspace"
+                Button Dashboard
+                Button Inbox
+                Button Live chats
+                Button Operations
+                Label  = "Customers & knowledge"
+                  TextRun  = "Customers & knowledge"
+                Button Customers
+                Button Organizations
+                Button Knowledge
+                Label  = "Insights"
+                  TextRun  = "Insights"
+                Button Reports
+                Button Issue Radar
+                Button Incidents
+                Label  = "Automation & AI"
+                  TextRun  = "Automation & AI"
+                Button Custom Objects
+                Button Automation
+                Button AI Center
+                Button Outreach
+                Label  = "System"
+                  TextRun  = "System"
+                Button Notifications
+                Button Search
+                Button Support Graph
+                Button Connectors
+                Button Diagnostics
+                Button Sync Health
+                Button Settings
+                Button Onboarding
+                Button Shell
+            ScrollBar
+    Splitter Resize panel
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "Organizations"
+            TextRun  = "Organizations"
+          GenericContainer
+            Button Dark
+            Button Search  ⌘K
+            Button Help Scout · syncing…
+    Pane
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "Organizations"
+                      TextRun  = "Organizations"
+                    Label  = "customer organizations, their domains, and their members"
+                      TextRun  = "customer organizations, their domains, and their members"
+                  GenericContainer
+                    Button Sync now
+                GenericContainer
+                  GenericContainer
+                    TextInput
+                      TextRun
+                  GenericContainer
+                    Button Filter
+                GenericContainer
+                  GenericContainer
+                    GenericContainer
+                      GenericContainer
+                        Label  = "ORGANIZATION"
+                          TextRun  = "ORGANIZATION"
+                        Label  = "DOMAINS"
+                          TextRun  = "DOMAINS"
+                        Label  = "CUSTOMERS"
+                          TextRun  = "CUSTOMERS"
+                        Label  = "CONVERSATIONS"
+                          TextRun  = "CONVERSATIONS"
+                        Label
+                          TextRun
+                  GenericContainer
+                    GenericContainer
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            GenericContainer
+                              GenericContainer
+                                Label  = "Analytical Engines"
+                                  TextRun  = "Analytical Engines"
+                              GenericContainer
+                                Label  = "No domains yet"
+                                  TextRun  = "No domains yet"
+                              GenericContainer
+                                Label  = "2"
+                                  TextRun  = "2"
+                              GenericContainer
+                                Label  = "5"
+                                  TextRun  = "5"
+                              GenericContainer
+                                Button Open
+                                Button Edit
+                                Button Delete
+                GenericContainer
+                  GenericContainer
+                    Label  = "New organization"
+                      TextRun  = "New organization"
+                    GenericContainer
+                      Label  = "Name"
+                        TextRun  = "Name"
+                      GenericContainer
+                        GenericContainer
+                          TextInput
+                            TextRun
+                    GenericContainer
+                      Label  = "Domains"
+                        TextRun  = "Domains"
+                      GenericContainer
+                        GenericContainer
+                          TextInput comma-separated domains
+                            TextRun
+                    GenericContainer
+                      Button Create Organization
+                GenericContainer
+                  Label  = "1 organization · Open shows members, domains and conversation counts"
+                    TextRun  = "1 organization · Open shows members, domains and conversation counts"

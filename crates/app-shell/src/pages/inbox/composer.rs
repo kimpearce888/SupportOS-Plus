@@ -229,6 +229,10 @@ impl InboxPage {
         self.translate_lang = translate_lang;
         self.composer_focused = state.focused;
         self.composer_rich = state.rich;
+        self.composer_mode = match state.mode {
+            design::ComposerMode::Reply => ComposerMode::Reply,
+            design::ComposerMode::Note => ComposerMode::Note,
+        };
         self.composer_panel_h = Some(ui.min_rect().height() + 2.0 * design::scale::space::SP2);
         if let Some(caret) = state.caret {
             self.mention_caret = char_index_to_byte(&state.draft, caret);

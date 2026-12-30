@@ -1,0 +1,383 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "SupportOS+"
+            TextRun  = "SupportOS+"
+          GenericContainer
+        Button search (command palette)
+        Pane
+          GenericContainer
+            Button switch to dark theme
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = "Workspace"
+                  TextRun  = "Workspace"
+                Button Dashboard
+                Button Inbox
+                Button Live chats
+                Button Operations
+                Label  = "Customers & knowledge"
+                  TextRun  = "Customers & knowledge"
+                Button Customers
+                Button Organizations
+                Button Knowledge
+                Label  = "Insights"
+                  TextRun  = "Insights"
+                Button Reports
+                Button Issue Radar
+                Button Incidents
+                Label  = "Automation & AI"
+                  TextRun  = "Automation & AI"
+                Button Custom Objects
+                Button Automation
+                Button AI Center
+                Button Outreach
+                Label  = "System"
+                  TextRun  = "System"
+                Button Notifications
+                Button Search
+                Button Support Graph
+                Button Connectors
+                Button Diagnostics
+                Button Sync Health
+                Button Settings
+                Button Onboarding
+                Button Shell
+            ScrollBar
+    Splitter Resize panel
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "Dashboard"
+            TextRun  = "Dashboard"
+          GenericContainer
+            Button Dark
+            Button Search  ⌘K
+            Button Help Scout · synced 1s ago
+    Pane
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "Dashboard"
+                      TextRun  = "Dashboard"
+                    Label  = "Local metrics · sources labeled Help Scout / local / AI-derived everywhere"
+                      TextRun  = "Local metrics · sources labeled Help Scout / local / AI-derived everywhere"
+                  GenericContainer
+                    Button Sync now
+                GenericContainer
+                  GenericContainer
+                    Label  = "Range"
+                      TextRun  = "Range"
+                    Button 7 days
+                    Button 30 days
+                    Button 90 days
+                    Button 1 year
+                    Label  = "Channel"
+                      TextRun  = "Channel"
+                    Button All channels
+                    Button Email
+                    Button Chat (Beacon)
+                    Label  = "Mailboxes"
+                      TextRun  = "Mailboxes"
+                    Button All
+                    Button Support
+                    Button Billing
+                GenericContainer
+                  GenericContainer
+                    GenericContainer
+                      GenericContainer
+                        Label  = "New"
+                          TextRun  = "New"
+                        Label  = "5"
+                          TextRun  = "5"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Active"
+                          TextRun  = "Active"
+                        Label  = "3"
+                          TextRun  = "3"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Pending"
+                          TextRun  = "Pending"
+                        Label  = "1"
+                          TextRun  = "1"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Closed"
+                          TextRun  = "Closed"
+                        Label  = "1"
+                          TextRun  = "1"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Unassigned"
+                          TextRun  = "Unassigned"
+                        Label  = "1"
+                          TextRun  = "1"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Backlog (7d stale)"
+                          TextRun  = "Backlog (7d stale)"
+                        Label  = "0"
+                          TextRun  = "0"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Replies sent"
+                          TextRun  = "Replies sent"
+                        Label  = "1"
+                          TextRun  = "1"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "First response (min)"
+                          TextRun  = "First response (min)"
+                        Label  = "0"
+                          TextRun  = "0"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Resolution avg (min)"
+                          TextRun  = "Resolution avg (min)"
+                        Label  = "2940"
+                          TextRun  = "2940"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Great ratings"
+                          TextRun  = "Great ratings"
+                        Label  = "0"
+                          TextRun  = "0"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Okay ratings"
+                          TextRun  = "Okay ratings"
+                        Label  = "0"
+                          TextRun  = "0"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Not-good ratings"
+                          TextRun  = "Not-good ratings"
+                        Label  = "0"
+                          TextRun  = "0"
+                GenericContainer
+                  GenericContainer
+                    GenericContainer
+                      Label  = "New conversations per day"
+                        TextRun  = "New conversations per day"
+                      Label  = "2026-11-30 → 2026-12-30 · 1 points"
+                        TextRun  = "2026-11-30 → 2026-12-30 · 1 points"
+                  GenericContainer
+                    GenericContainer
+                      Label  = "Issue radar"
+                        TextRun  = "Issue radar"
+                      Label  = "AI-derived alerts from local conversation data"
+                        TextRun  = "AI-derived alerts from local conversation data"
+                      GenericContainer
+                        Label  = "(no alerts)"
+                          TextRun  = "(no alerts)"
+                        Label  = "No AI-derived alerts for the current data."
+                          TextRun  = "No AI-derived alerts for the current data."
+                GenericContainer
+                  GenericContainer
+                    GenericContainer
+                      Label  = "By mailbox"
+                        TextRun  = "By mailbox"
+                      GenericContainer
+                        GenericContainer
+                          Label  = "Support"
+                            TextRun  = "Support"
+                        GenericContainer
+                          Label  = "3"
+                            TextRun  = "3"
+                      GenericContainer
+                        GenericContainer
+                          Label  = "Billing"
+                            TextRun  = "Billing"
+                        GenericContainer
+                          Label  = "2"
+                            TextRun  = "2"
+                  GenericContainer
+                    GenericContainer
+                      Label  = "By tag"
+                        TextRun  = "By tag"
+                      GenericContainer
+                        GenericContainer
+                          Label  = "urgent"
+                            TextRun  = "urgent"
+                        GenericContainer
+                          Label  = "1"
+                            TextRun  = "1"
+                      GenericContainer
+                        GenericContainer
+                          Label  = "login"
+                            TextRun  = "login"
+                        GenericContainer
+                          Label  = "1"
+                            TextRun  = "1"
+                      GenericContainer
+                        GenericContainer
+                          Label  = "export"
+                        GenericContainer
+                          Label  = "1"
+                      GenericContainer
+                        GenericContainer
+                          Label  = "billing"
+                        GenericContainer
+                          Label  = "1"
+                      GenericContainer
+                        GenericContainer
+                          Label  = "api"
+                        GenericContainer
+                          Label  = "1"
+                      GenericContainer
+                        GenericContainer
+                          Label  = "account"
+                        GenericContainer
+                          Label  = "1"
+                  GenericContainer
+                    GenericContainer
+                      Label  = "By channel"
+                        TextRun  = "By channel"
+                      Label  = "every channel is listed — the Channel filter scopes the other cards, not this one"
+                        TextRun  = "every channel is listed — the Channel filter scopes the other "
+                        TextRun  = "cards, not this one"
+                      GenericContainer
+                        GenericContainer
+                          Label  = "email"
+                            TextRun  = "email"
+                        GenericContainer
+                          Label  = "4"
+                            TextRun  = "4"
+                      GenericContainer
+                        GenericContainer
+                          Label  = "chat"
+                        GenericContainer
+                          Label  = "1"
+                GenericContainer
+                  GenericContainer
+                    GenericContainer
+                      Label  = "By agent"
+                      GenericContainer
+                        GenericContainer
+                          Label  = "Kim Pearce"
+                        GenericContainer
+                          Label  = "3"
+                      GenericContainer
+                        GenericContainer
+                          Label  = "Ada Lovelace"
+                        GenericContainer
+                          Label  = "1"
+                  GenericContainer
+                    GenericContainer
+                      Label  = "By team"
+                      GenericContainer
+                        GenericContainer
+                          Label  = "Tier 1"
+                        GenericContainer
+                          Label  = "4"
+                GenericContainer
+                  GenericContainer
+                    Label  = "Channel metrics"
+                    GenericContainer
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = "CHANNEL"
+                            Label  = "COUNT"
+                            Label  = "FIRST RESPONSE (MIN)"
+                            Label  = "RESOLUTION (MIN)"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            GenericContainer
+                              GenericContainer
+                                GenericContainer
+                                  Label  = "email"
+                                  GenericContainer
+                                    Label  = "4"
+                                  GenericContainer
+                                    Label  = "0"
+                                  GenericContainer
+                                    Label  = "—"
+                                  Label  = "chat"
+                                  GenericContainer
+                                    Label  = "1"
+                                  GenericContainer
+                                    Label  = "—"
+                                  GenericContainer
+                                    Label  = "2940"
+                GenericContainer
+                  GenericContainer
+                    Label  = "Mailbox comparison"
+                    GenericContainer
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = "MAILBOX"
+                            Label  = "NEW"
+                            Label  = "ACTIVE"
+                            Label  = "CLOSED"
+                            Label  = "BACKLOG"
+                            Label  = "FIRST RESP (MIN)"
+                            Label  = "RESOLUTION (MIN)"
+                            Label  = "GREAT"
+                            Label  = "RATINGS"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            GenericContainer
+                              GenericContainer
+                                GenericContainer
+                                  Label  = "Support"
+                                  GenericContainer
+                                    Label  = "3"
+                                  GenericContainer
+                                    Label  = "1"
+                                  GenericContainer
+                                    Label  = "1"
+                                  GenericContainer
+                                    Label  = "0"
+                                  GenericContainer
+                                    Label  = "0"
+                                  GenericContainer
+                                    Label  = "2940"
+                                  GenericContainer
+                                    Label  = "0"
+                                  GenericContainer
+                                    Label  = "0"
+                                  Label  = "Billing"
+                                  GenericContainer
+                                    Label  = "2"
+                                  GenericContainer
+                                    Label  = "2"
+                                  GenericContainer
+                                    Label  = "0"
+                                  GenericContainer
+                                    Label  = "0"
+                                  GenericContainer
+                                    Label  = "—"
+                                  GenericContainer
+                                    Label  = "—"
+                                  GenericContainer
+                                    Label  = "0"
+                                  GenericContainer
+                                    Label  = "0"
+        ScrollBar
+  Window toasts
+    GenericContainer
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "warning Help Center sync is idle: no Docs API key configured. Add one in Settings → Help Scout credentials."
+                      TextRun  = "warning Help Center sync is idle: no Docs API key "
+                      TextRun  = "configured. Add one in Settings → Help Scout "
+                      TextRun  = "credentials."

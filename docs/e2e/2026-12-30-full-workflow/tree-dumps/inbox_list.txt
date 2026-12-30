@@ -1,0 +1,186 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "SupportOS+"
+            TextRun  = "SupportOS+"
+          GenericContainer
+        Button search (command palette)
+        Pane
+          GenericContainer
+            Button switch to dark theme
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = "Workspace"
+                  TextRun  = "Workspace"
+                Button Dashboard
+                Button Inbox
+                Button Live chats
+                Button Operations
+                Label  = "Customers & knowledge"
+                  TextRun  = "Customers & knowledge"
+                Button Customers
+                Button Organizations
+                Button Knowledge
+                Label  = "Insights"
+                  TextRun  = "Insights"
+                Button Reports
+                Button Issue Radar
+                Button Incidents
+                Label  = "Automation & AI"
+                  TextRun  = "Automation & AI"
+                Button Custom Objects
+                Button Automation
+                Button AI Center
+                Button Outreach
+                Label  = "System"
+                  TextRun  = "System"
+                Button Notifications
+                Button Search
+                Button Support Graph
+                Button Connectors
+                Button Diagnostics
+                Button Sync Health
+                Button Settings
+                Button Onboarding
+                Button Shell
+            ScrollBar
+    Splitter Resize panel
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "Inbox"
+            TextRun  = "Inbox"
+          GenericContainer
+            Button Dark
+            Button Search  ⌘K
+            Button Help Scout · synced 2s ago
+    Pane
+      GenericContainer
+        Pane
+          GenericContainer
+            Label  = "Views"
+              TextRun  = "Views"
+            ListItem All (5)
+            ListItem Active (3)
+            ListItem Pending (1)
+            ListItem Closed (1)
+        Pane
+          GenericContainer
+            Label  = "All"
+              TextRun  = "All"
+            Label  = "5 of 5 conversations"
+              TextRun  = "5 of 5 conversations"
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  TextInput
+                    TextRun
+                GenericContainer
+                  TextInput
+                    TextRun
+              GenericContainer
+                Button Apply
+            GenericContainer
+              Button Filters
+              Button Reset
+              GenericContainer
+                Button Sync now
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "Ada Lovelace"
+                      TextRun  = "Ada Lovelace"
+                    GenericContainer
+                      Label  = "2026-12-29 10:00"
+                        TextRun  = "2026-12-29 10:00"
+                  Label  = "#778  Login broken — cannot access account"
+                    TextRun  = "#778  Login broken — cannot access acco…"
+                  GenericContainer
+                    Label  = "Kim Pearce"
+                      TextRun  = "Kim Pearce"
+                    GenericContainer
+                ListItem #778  Login broken — cannot access account
+                GenericContainer
+                  GenericContainer
+                    Label  = "Grace Hopper"
+                      TextRun  = "Grace Hopper"
+                    GenericContainer
+                      Label  = "2026-12-29 10:00"
+                        TextRun  = "2026-12-29 10:00"
+                  Label  = "#779  Invoice wrong — charged twice"
+                    TextRun  = "#779  Invoice wrong — charged twice"
+                  GenericContainer
+                    Label  = "Unassigned"
+                      TextRun  = "Unassigned"
+                    GenericContainer
+                ListItem #779  Invoice wrong — charged twice
+                GenericContainer
+                  GenericContainer
+                    Label  = "Ada Lovelace"
+                      TextRun  = "Ada Lovelace"
+                    GenericContainer
+                      Label  = "2026-12-29 10:00"
+                        TextRun  = "2026-12-29 10:00"
+                  Label  = "#780  Export feature fails silently"
+                    TextRun  = "#780  Export feature fails silently"
+                  GenericContainer
+                    Label  = "Kim Pearce"
+                      TextRun  = "Kim Pearce"
+                    GenericContainer
+                ListItem #780  Export feature fails silently
+                GenericContainer
+                  GenericContainer
+                    Label  = "Grace Hopper"
+                      TextRun  = "Grace Hopper"
+                    GenericContainer
+                      Label  = "2026-12-29 10:00"
+                        TextRun  = "2026-12-29 10:00"
+                  Label  = "#781  Password reset loop"
+                    TextRun  = "#781  Password reset loop"
+                  GenericContainer
+                    Label  = "Kim Pearce"
+                      TextRun  = "Kim Pearce"
+                    GenericContainer
+                ListItem #781  Password reset loop
+                GenericContainer
+                  GenericContainer
+                    Label  = "Ada Lovelace"
+                      TextRun  = "Ada Lovelace"
+                    GenericContainer
+                      Label  = "2026-12-29 10:00"
+                        TextRun  = "2026-12-29 10:00"
+                  Label  = "#782  API 500 on /reports"
+                    TextRun  = "#782  API 500 on /reports"
+                  GenericContainer
+                    Label  = "Ada Lovelace"
+                      TextRun  = "Ada Lovelace"
+                    GenericContainer
+                ListItem #782  API 500 on /reports
+            ScrollBar
+        Splitter Resize panel
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = "Select a conversation"
+                  TextRun  = "Select a conversation"
+                Label  = "Pick a conversation from the list to read the thread and reply."
+                  TextRun  = "Pick a conversation from the list to read the thread and reply."
+  Window toasts
+    GenericContainer
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "success Sync finished: 25 record(s) updated"
+                      TextRun  = "success Sync finished: 25 record(s) updated"
+                    Label  = "Latest changes pulled from Help Scout."
+                      TextRun  = "Latest changes pulled from Help Scout."
