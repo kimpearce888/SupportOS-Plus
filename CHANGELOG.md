@@ -23,6 +23,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Dependabot auto-merge can start.** The repository's Actions allowlist
+  (GitHub-owned actions plus `Swatinem/rust-cache`) rejected
+  `dependabot/fetch-metadata`, the action from which the auto-merge
+  workflow reads the update type, so every run of that workflow — 27,
+  including the three for the Dependabot pull requests merged into
+  v1.13.4 — failed at startup and each bump still needed a manual merge.
+  `dependabot/fetch-metadata@*` is now allowed; the workflow keeps its
+  commit pin.
+
 - **The install instructions name the current release.** `README.md`, the
   GitHub Pages landing page and the user manual still pointed at v1.11.2,
   six releases behind, with download commands for the files of that
