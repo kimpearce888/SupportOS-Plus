@@ -1,0 +1,60 @@
+--- outbound_jobs ---
+columns: id, kind, conversation_id, status, attempts, substr(payload,1,120)
+8 | unsnooze | 1 | failed | 2 | {"conversationId":1}
+7 | snooze | 1 | confirmed | 2 | {"conversationId":1,"snoozedUntil":"2026-12-31T00:57:04Z","unsnoozeOnCustomerReply":true}
+6 | assign | 1 | confirmed | 2 | {"conversationId":1,"userId":null}
+5 | update_tags | 1 | confirmed | 2 | {"conversationId":1,"tags":["login","urgent","auth"]}
+4 | update_status | 1 | confirmed | 2 | {"conversationId":1,"status":"active"}
+3 | update_status | 1 | confirmed | 2 | {"conversationId":1,"status":"pending"}
+2 | create_note | 1 | confirmed | 2 | {"aiGenerated":false,"conversationId":1,"html":null,"text":"Internal: auth service cache was stale; runbook updated with
+1 | create_reply | 1 | confirmed | 2 | {"assignTo":null,"bcc":[],"cc":["billing@example.com"],"conversationId":1,"draft":false,"html":null,"statusAfter":"pendi
+--- audit_log_tail ---
+columns: action, remote_operation, remote_result
+rating_recorded | rating "Great" recorded for conversation 778 | kept in the local mirror; Help Scout documents no rating-creation endpoint
+snoozed | snooze conversation 778 | snoozed until 2026-12-31T00:57:04Z
+conversation_assigned | assign conversation 778 | unassigned
+tags_updated | update_tags conversation 778 | tags updated on conversation 778
+status_changed | update_status conversation 778 | status set to active
+status_changed | update_status conversation 778 | status set to pending
+knowledge_imported | NULL | NULL
+organization_created | NULL | NULL
+note_sent | create_note conversation 778 | note delivered (thread 9002)
+note_added | NULL | NULL
+reply_sent | create_reply conversation 778 | reply delivered (thread 9001)
+reply_queued | NULL | NULL
+--- inbox_views ---
+columns: id, name, folder
+--- jobs_recent ---
+columns: id, type, status
+34 | rebuild_search_index | completed
+33 | embed_conversation_chunks | completed
+32 | rebuild_search_index | completed
+31 | embed_conversation_chunks | completed
+30 | webhook_health_check | completed
+29 | rebuild_search_index | completed
+28 | embed_conversation_chunks | completed
+27 | rebuild_search_index | completed
+26 | embed_conversation_chunks | completed
+25 | rebuild_search_index | completed
+24 | embed_conversation_chunks | completed
+23 | cluster_issues | failed
+22 | rebuild_gaps | completed
+21 | embed_conversation_chunks | completed
+20 | embed_knowledge_chunks | completed
+19 | record_rating | completed
+18 | embed_conversation_chunks | completed
+17 | rebuild_search_index | completed
+16 | embed_conversation_chunks | completed
+15 | rebuild_search_index | completed
+--- webhook_health_last_outcome ---
+columns: value
+{"checked_at":"2026-12-30T22:58:29.825482574+00:00","verdict":"reregistered","detail":"our webhook is pruned to a smalle
+--- counts ---
+columns: 'conversations', COUNT(*)
+conversations | 5
+customers | 2
+organizations | 2
+docs_articles | 0
+automation_rules | 0
+incidents | 0
+threads | 7

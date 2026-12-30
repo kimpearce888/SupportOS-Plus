@@ -1,0 +1,123 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "SupportOS+"
+            TextRun  = "SupportOS+"
+          GenericContainer
+        Button search (command palette)
+        Pane
+          GenericContainer
+            Button switch to dark theme
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = "Workspace"
+                Button Dashboard
+                Button Inbox
+                Button Live chats
+                Button Operations
+                Label  = "Customers & knowledge"
+                Button Customers
+                Button Organizations
+                Button Knowledge
+                Label  = "Insights"
+                  TextRun  = "Insights"
+                Button Reports
+                Button Issue Radar
+                Button Incidents
+                Label  = "Automation & AI"
+                  TextRun  = "Automation & AI"
+                Button Custom Objects
+                Button Automation
+                Button AI Center
+                Button Outreach
+                Label  = "System"
+                  TextRun  = "System"
+                Button Notifications
+                Button Search
+                Button Support Graph
+                Button Connectors
+                Button Diagnostics
+                Button Sync Health
+                Button Settings
+                Button Onboarding
+                Button Shell
+            ScrollBar
+    Splitter Resize panel
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "Onboarding"
+            TextRun  = "Onboarding"
+          GenericContainer
+            Button Dark
+            Button Search  ⌘K
+            Button Help Scout · synced 4s ago
+    Pane
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "Welcome to SupportOS+"
+                      TextRun  = "Welcome to SupportOS+"
+                    Label  = "Connect your Help Scout account in Settings to pull your real conversations. The app starts empty: no sample content, no stand-ins — only your real history."
+                      TextRun  = "Connect your Help Scout account in Settings to pull your real conversations. The app starts empty: no sample content, no stand-ins — only your real history."
+                  GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "Setup checklist"
+                      TextRun  = "Setup checklist"
+                    Label  = "three steps and the workspace is yours"
+                      TextRun  = "three steps and the workspace is yours"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "1. Connect Help Scout"
+                          TextRun  = "1. Connect Help Scout"
+                        Label  = "Done — credentials are configured."
+                          TextRun  = "Done — credentials are configured."
+                    GenericContainer
+                      GenericContainer
+                        Label  = "2. Pull your history"
+                          TextRun  = "2. Pull your history"
+                        Label  = "Done — your Help Scout history is in the local mirror."
+                          TextRun  = "Done — your Help Scout history is in the local mirror."
+                    GenericContainer
+                      GenericContainer
+                        Label  = "3. Finish setup"
+                          TextRun  = "3. Finish setup"
+                        Label  = "Mark onboarding complete once the first sync looks right."
+                          TextRun  = "Mark onboarding complete once the first sync looks right."
+                GenericContainer
+                  Button Run initial sync
+                  Button Mark complete
+                GenericContainer
+                  Label  = "Onboarding is not marked complete yet."
+                    TextRun  = "Onboarding is not marked complete yet."
+                GenericContainer
+                  Label  = "setup 2/3 steps complete · 5 conversations in the local mirror"
+                    TextRun  = "setup 2/3 steps complete · 5 conversations in the local mirror"
+  Window toasts
+    GenericContainer
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "warning the webhook was re-registered (it had been dropped or disabled)"
+                      TextRun  = "warning the webhook was re-registered (it had been "
+                      TextRun  = "dropped or disabled)"
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "success Sync finished: 25 record(s) updated"
+                      TextRun  = "success Sync finished: 25 record(s) updated"
+                    Label  = "Latest changes pulled from Help Scout."
+                      TextRun  = "Latest changes pulled from Help Scout."

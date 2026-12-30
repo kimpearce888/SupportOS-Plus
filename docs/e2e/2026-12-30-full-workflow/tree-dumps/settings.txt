@@ -1,0 +1,187 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "SupportOS+"
+            TextRun  = "SupportOS+"
+          GenericContainer
+        Button search (command palette)
+        Pane
+          GenericContainer
+            Button switch to dark theme
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = "Workspace"
+                Button Dashboard
+                Button Inbox
+                Button Live chats
+                Button Operations
+                Label  = "Customers & knowledge"
+                Button Customers
+                Button Organizations
+                Button Knowledge
+                Label  = "Insights"
+                  TextRun  = "Insights"
+                Button Reports
+                Button Issue Radar
+                Button Incidents
+                Label  = "Automation & AI"
+                  TextRun  = "Automation & AI"
+                Button Custom Objects
+                Button Automation
+                Button AI Center
+                Button Outreach
+                Label  = "System"
+                  TextRun  = "System"
+                Button Notifications
+                Button Search
+                Button Support Graph
+                Button Connectors
+                Button Diagnostics
+                Button Sync Health
+                Button Settings
+                Button Onboarding
+                Button Shell
+            ScrollBar
+    Splitter Resize panel
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "Settings"
+            TextRun  = "Settings"
+          GenericContainer
+            Button Dark
+            Button Search  ⌘K
+            Button Help Scout · syncing…
+    Pane
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "Settings"
+                      TextRun  = "Settings"
+                    Label  = "Workspace preferences, connections, and local data — everything stays on this machine"
+                      TextRun  = "Workspace preferences, connections, and local data — everything stays on this machine"
+                  GenericContainer
+                GenericContainer
+                  Tab Sync & AI
+                  Tab Help Scout
+                  Tab LM Studio
+                  Tab Vector index
+                  Tab Business hours
+                  Tab Backups & export
+                GenericContainer
+                  GenericContainer
+                    Label  = "Synchronization"
+                      TextRun  = "Synchronization"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Max quiet sync interval (minutes)"
+                          TextRun  = "Max quiet sync interval (minutes)"
+                        GenericContainer
+                          SpinButton Max quiet sync interval (minutes) = "1"
+                        Label  = "Scheduled reconcile (minutes, 0 = off)"
+                          TextRun  = "Scheduled reconcile (minutes, 0 = off)"
+                        GenericContainer
+                          SpinButton Scheduled reconcile (minutes, 0 = off) = "1440"
+                        Label  = "Api concurrency"
+                          TextRun  = "Api concurrency"
+                        GenericContainer
+                          SpinButton Api concurrency = "2"
+                        Label  = "Log level"
+                          TextRun  = "Log level"
+                        ComboBox Log level = "info"
+                        Label  = "Agent language"
+                          TextRun  = "Agent language"
+                        GenericContainer
+                          TextInput Agent language = "en"
+                            TextRun  = "en"
+                        Label  = "Status after reply"
+                          TextRun  = "Status after reply"
+                        ComboBox Status after reply = "pending"
+                GenericContainer
+                  GenericContainer
+                    Label  = "Data retention"
+                      TextRun  = "Data retention"
+                    Label  = "0 keeps everything (the default) — above 0 the maintenance sweep permanently deletes older operational records"
+                      TextRun  = "0 keeps everything (the default) — above 0 the maintenance sweep permanently deletes older operational records"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Retention horizon (days, 0 = keep everything)"
+                          TextRun  = "Retention horizon (days, 0 = keep everything)"
+                        GenericContainer
+                          SpinButton Retention horizon (days, 0 = keep everything) = "0"
+                    Label  = "what gets deleted: webhook events, error reports, AUDIT-LOG entries, AI run records, the translation cache and notifications (for read notifications the clock runs from when they were read). Conversations, customers and their threads are never pruned by this setting."
+                      TextRun  = "what gets deleted: webhook events, error reports, AUDIT-LOG entries, AI run records, the translation cache and notifications (for read notifications the clock runs from when they were read). Conversations, "
+                      TextRun  = "customers and their threads are never pruned by this setting."
+                    Label  = "compliance trade-off: audit-log entries are the accountability record — who changed what, when. If you operate under a retention obligation (SOC 2 evidence, disputes, internal policy) that requires keeping audit history, leave this at 0; only raise it when the obligation itself demands a shorter horizon."
+                      TextRun  = "compliance trade-off: audit-log entries are the accountability record — who changed what, when. If you operate under a retention obligation (SOC 2 evidence, disputes, internal policy) that requires keeping audit "
+                      TextRun  = "history, leave this at 0; only raise it when the obligation itself demands a shorter horizon."
+                GenericContainer
+                  GenericContainer
+                    Label  = "AI behaviour"
+                      TextRun  = "AI behaviour"
+                    Label  = "safe defaults — review before enabling write actions"
+                      TextRun  = "safe defaults — review before enabling write actions"
+                    GenericContainer
+                      Label  = "AI enabled"
+                        TextRun  = "AI enabled"
+                      GenericContainer
+                        Switch switch
+                    GenericContainer
+                      Label  = "Automatic analysis"
+                        TextRun  = "Automatic analysis"
+                      GenericContainer
+                        Switch switch
+                    GenericContainer
+                      Label  = "Automatic internal notes"
+                        TextRun  = "Automatic internal notes"
+                      GenericContainer
+                        Switch switch
+                    GenericContainer
+                      Label  = "Automatic draft replies"
+                      GenericContainer
+                        Switch switch
+                    GenericContainer
+                      Label  = "Automation rules"
+                      GenericContainer
+                        Switch switch
+                    GenericContainer
+                      Label  = "Automation write actions"
+                      GenericContainer
+                        Switch switch
+                    GenericContainer
+                      Label  = "Attachment auto download"
+                      GenericContainer
+                        Switch switch
+                    GenericContainer
+                      Label  = "AI evaluation mode"
+                      GenericContainer
+                        Switch switch
+                GenericContainer
+                  GenericContainer
+                    Label  = "About & updates"
+                    Label  = "Running version: v1.13.7"
+                    Button Check for Updates
+                    Label  = "The check reads the public GitHub release feed once, on click. The app never sends telemetry."
+                GenericContainer
+        ScrollBar
+  Window toasts
+    GenericContainer
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "warning Help Center sync is idle: no Docs API key configured. Add one in Settings → Help Scout credentials."
+                      TextRun  = "warning Help Center sync is idle: no Docs API key "
+                      TextRun  = "configured. Add one in Settings → Help Scout "
+                      TextRun  = "credentials."

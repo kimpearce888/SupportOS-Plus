@@ -579,3 +579,49 @@ fn aud_geo_composition_copilot_narrow_small_monitors() {
         assert!(g.reader.is_some(), "{width}px: no reader rect");
     }
 }
+
+#[test]
+fn note_mode_toggle_persists_across_frames() {
+    let (page, db, bus) = seeded_page();
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1440.0, 900.0))
+        .build_ui_state(
+            move |ui, s| {
+                if !s.installed {
+                    design::install(ui.ctx());
+                    s.installed = true;
+                }
+                design::host_inbox_page(ui, |ui| {
+                    s.page.ui(ui, &s.db, &s.bus, None);
+                });
+            },
+            InboxPageState {
+                installed: false,
+                page,
+                db,
+                bus,
+            },
+        );
+    h.run_ok();
+
+    assert!(
+        h.get_all_by_label("Send").next().is_some(),
+        "reply mode shows the plain Send button"
+    );
+
+    h.get_by_label("Note").click();
+    h.run_ok();
+    h.run_ok();
+    assert!(
+        h.get_all_by_label("Send Note").next().is_some(),
+        "note mode must persist across frames so Send Note is reachable"
+    );
+
+    h.get_by_label("Reply").click();
+    h.run_ok();
+    h.run_ok();
+    assert!(
+        h.get_all_by_label("Send").next().is_some(),
+        "reply mode must come back after toggling Reply"
+    );
+}

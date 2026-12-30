@@ -1,0 +1,129 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "SupportOS+"
+            TextRun  = "SupportOS+"
+          GenericContainer
+        Button search (command palette)
+        Pane
+          GenericContainer
+            Button switch to dark theme
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = "Workspace"
+                  TextRun  = "Workspace"
+                Button Dashboard
+                Button Inbox
+                Button Live chats
+                Button Operations
+                Label  = "Customers & knowledge"
+                  TextRun  = "Customers & knowledge"
+                Button Customers
+                Button Organizations
+                Button Knowledge
+                Label  = "Insights"
+                  TextRun  = "Insights"
+                Button Reports
+                Button Issue Radar
+                Button Incidents
+                Label  = "Automation & AI"
+                  TextRun  = "Automation & AI"
+                Button Custom Objects
+                Button Automation
+                Button AI Center
+                Button Outreach
+                Label  = "System"
+                  TextRun  = "System"
+                Button Notifications
+                Button Search
+                Button Support Graph
+                Button Connectors
+                Button Diagnostics
+                Button Sync Health
+                Button Settings
+                Button Onboarding
+                Button Shell
+            ScrollBar
+    Splitter Resize panel
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "Customers"
+            TextRun  = "Customers"
+          GenericContainer
+            Button Dark
+            Button Search  ⌘K
+            Button Help Scout · syncing…
+    Pane
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "Customers"
+                      TextRun  = "Customers"
+                  GenericContainer
+                    Button Sync now
+                GenericContainer
+                  GenericContainer
+                    TextInput
+                      TextRun
+                  GenericContainer
+                    Button Search
+                GenericContainer
+                  GenericContainer
+                    GenericContainer
+                      GenericContainer
+                        Label  = "NAME"
+                          TextRun  = "NAME"
+                        Label  = "EMAIL"
+                          TextRun  = "EMAIL"
+                        Label  = "CONVERSATIONS"
+                          TextRun  = "CONVERSATIONS"
+                        Label  = "LAST CONTACT"
+                          TextRun  = "LAST CONTACT"
+                        Label
+                          TextRun
+                  GenericContainer
+                    GenericContainer
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            GenericContainer
+                              GenericContainer
+                                Label  = "Ada Lovelace"
+                                  TextRun  = "Ada Lovelace"
+                              GenericContainer
+                                Label  = "—"
+                                  TextRun  = "—"
+                              GenericContainer
+                                Label  = "3"
+                                  TextRun  = "3"
+                              GenericContainer
+                                Label  = "Never"
+                                  TextRun  = "Never"
+                              GenericContainer
+                                Button Open
+                              GenericContainer
+                                Label  = "Grace Hopper"
+                                  TextRun  = "Grace Hopper"
+                              GenericContainer
+                                Label  = "—"
+                                  TextRun  = "—"
+                              GenericContainer
+                                Label  = "2"
+                                  TextRun  = "2"
+                              GenericContainer
+                                Label  = "Never"
+                                  TextRun  = "Never"
+                              GenericContainer
+                                Button Open
+                GenericContainer
+                  Label  = "2 customers in the local mirror"
+                    TextRun  = "2 customers in the local mirror"

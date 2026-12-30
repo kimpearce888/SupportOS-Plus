@@ -1,0 +1,323 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "SupportOS+"
+            TextRun  = "SupportOS+"
+          GenericContainer
+        Button search (command palette)
+        Pane
+          GenericContainer
+            Button switch to dark theme
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = "Workspace"
+                Button Dashboard
+                Button Inbox
+                Button Live chats
+                Button Operations
+                Label  = "Customers & knowledge"
+                Button Customers
+                Button Organizations
+                Button Knowledge
+                Label  = "Insights"
+                  TextRun  = "Insights"
+                Button Reports
+                Button Issue Radar
+                Button Incidents
+                Label  = "Automation & AI"
+                  TextRun  = "Automation & AI"
+                Button Custom Objects
+                Button Automation
+                Button AI Center
+                Button Outreach
+                Label  = "System"
+                  TextRun  = "System"
+                Button Notifications
+                Button Search
+                Button Support Graph
+                Button Connectors
+                Button Diagnostics
+                Button Sync Health
+                Button Settings
+                Button Onboarding
+                Button Shell
+            ScrollBar
+    Splitter Resize panel
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "Sync Health"
+            TextRun  = "Sync Health"
+          GenericContainer
+            Button Dark
+            Button Search  ⌘K
+            Button Help Scout · synced 10s ago
+    Pane
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "Sync Health"
+                      TextRun  = "Sync Health"
+                    Label  = "engine state, checkpoints, and recent runs"
+                      TextRun  = "engine state, checkpoints, and recent runs"
+                  GenericContainer
+                Label  = "progress: threads · resource 16/16 · 25 record(s) so far"
+                  TextRun  = "progress: threads · resource 16/16 · 25 record(s) so far"
+                GenericContainer
+                  GenericContainer
+                    Label  = "LIVE"
+                      TextRun  = "LIVE"
+                    Label  = "Last success: 2026-12-30T22:57:49Z · just now"
+                      TextRun  = "Last success: 2026-12-30T22:57:49Z · just now"
+                    GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "Engine"
+                      TextRun  = "Engine"
+                    Label  = "webhook queue: 0 total · 0 pending · 0 processed · 0 failed · 0 ignored · 0 duplicates"
+                      TextRun  = "webhook queue: 0 total · 0 pending · 0 processed · 0 failed · 0 ignored · 0 duplicates"
+                    Label  = "webhook health: not_configured · checked 2026-12-30T22:56:01.819732866+00:00 · no relay URL configured — polling-only: conversations and customers still arrive on the polling cadence, but beacon live chats and satisfaction ratings cannot arrive at all (Help Scout has no list endpoint for them — the webhook is the only data path); run a tunnel and save its public URL to close the gap"
+                      TextRun  = "webhook health: not_configured · checked 2026-12-30T22:56:01.819732866+00:00 · no relay URL configured — polling-only: conversations and customers still arrive on the polling cadence, but beacon live chats and "
+                      TextRun  = "satisfaction ratings cannot arrive at all (Help Scout has no list endpoint for them — the webhook is the only data path); run a tunnel and save its public URL to close the gap"
+                GenericContainer
+                  GenericContainer
+                    Label  = "Provider round-trip"
+                      TextRun  = "Provider round-trip"
+                    Label  = "never pinged"
+                      TextRun  = "never pinged"
+                    Button Ping now
+                GenericContainer
+                  Button Run initial sync
+                  Button Run incremental sync
+                  Button Run reconcile
+                  GenericContainer
+                    Button Cancel running sync
+                GenericContainer
+                  GenericContainer
+                    Label  = "Checkpoints"
+                      TextRun  = "Checkpoints"
+                    GenericContainer
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = "RESOURCE"
+                              TextRun  = "RESOURCE"
+                            Label  = "STATUS"
+                              TextRun  = "STATUS"
+                            Label  = "PROCESSED"
+                              TextRun  = "PROCESSED"
+                            Label  = "FAILED"
+                              TextRun  = "FAILED"
+                            Label  = "RETRIES"
+                              TextRun  = "RETRIES"
+                            Label  = "LAST SUCCESS"
+                              TextRun  = "LAST SUCCESS"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            GenericContainer
+                              GenericContainer
+                                GenericContainer
+                                  Label  = "account"
+                                    TextRun  = "account"
+                                  Label  = "ok"
+                                    TextRun  = "ok"
+                                  GenericContainer
+                                    Label  = "1"
+                                      TextRun  = "1"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  Label  = "2026-12-30T22:56:29Z"
+                                    TextRun  = "2026-12-30T22:56:29Z"
+                                  Label  = "conversations"
+                                    TextRun  = "conversations"
+                                  Label  = "ok"
+                                    TextRun  = "ok"
+                                  GenericContainer
+                                    Label  = "25"
+                                      TextRun  = "25"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  Label  = "2026-12-30T22:57:49Z"
+                                    TextRun  = "2026-12-30T22:57:49Z"
+                                  Label  = "customer_property_definitions"
+                                    TextRun  = "customer_property_"
+                                    TextRun  = "definitions"
+                                  Label  = "ok"
+                                    TextRun  = "ok"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  Label  = "2026-12-30T22:57:35Z"
+                                    TextRun  = "2026-12-30T22:57:35Z"
+                                  Label  = "customers"
+                                    TextRun  = "customers"
+                                  Label  = "ok"
+                                    TextRun  = "ok"
+                                  GenericContainer
+                                    Label  = "10"
+                                      TextRun  = "10"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  Label  = "2026-12-30T22:57:49Z"
+                                    TextRun  = "2026-12-30T22:57:49Z"
+                                  Label  = "docs_articles"
+                                    TextRun  = "docs_articles"
+                                  Label  = "ok"
+                                    TextRun  = "ok"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  Label  = "2026-12-30T22:57:35Z"
+                                    TextRun  = "2026-12-30T22:57:35Z"
+                                  Label  = "docs_collections"
+                                    TextRun  = "docs_collections"
+                                  Label  = "ok"
+                                    TextRun  = "ok"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  Label  = "2026-12-30T22:57:35Z"
+                                    TextRun  = "2026-12-30T22:57:35Z"
+                                  Label  = "folders"
+                                    TextRun  = "folders"
+                                  Label  = "ok"
+                                    TextRun  = "ok"
+                                  GenericContainer
+                                    Label  = "20"
+                                      TextRun  = "20"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  Label  = "2026-12-30T22:57:35Z"
+                                    TextRun  = "2026-12-30T22:57:35Z"
+                                  Label  = "inbox_fields"
+                                    TextRun  = "inbox_fields"
+                                  Label  = "ok"
+                                    TextRun  = "ok"
+                                  GenericContainer
+                                    Label  = "10"
+                                      TextRun  = "10"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  Label  = "2026-12-30T22:57:35Z"
+                                    TextRun  = "2026-12-30T22:57:35Z"
+                                  Label  = "mailboxes"
+                                    TextRun  = "mailboxes"
+                                  Label  = "ok"
+                                    TextRun  = "ok"
+                                  GenericContainer
+                                    Label  = "10"
+                                      TextRun  = "10"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  GenericContainer
+                                    Label  = "0"
+                                      TextRun  = "0"
+                                  Label  = "2026-12-30T22:57:35Z"
+                                    TextRun  = "2026-12-30T22:57:35Z"
+                        ScrollBar
+                GenericContainer
+                  GenericContainer
+                    Label  = "Recent runs"
+                    GenericContainer
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = "ID"
+                            Label  = "KIND"
+                            Label  = "STATE"
+                            Label  = "STARTED"
+                            Label  = "RESOURCES"
+                            Label  = "RECORDS"
+                            Label  = "ERRORS"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            GenericContainer
+                              GenericContainer
+                                GenericContainer
+                                  GenericContainer
+                                    Label  = "5"
+                                  Label  = "incremental"
+                                  Label  = "LIVE"
+                                  GenericContainer
+                                    Label  = "2026-12-30T22:57:35Z"
+                                  GenericContainer
+                                    Label  = "0/0"
+                                  GenericContainer
+                                    Label  = "25"
+                                  GenericContainer
+                                    Label  = "0"
+                                  GenericContainer
+                                    Label  = "4"
+                                  Label  = "incremental"
+                                  Label  = "LIVE"
+                                  GenericContainer
+                                    Label  = "2026-12-30T22:56:57Z"
+                                  GenericContainer
+                                    Label  = "0/0"
+                                  GenericContainer
+                                    Label  = "25"
+                                  GenericContainer
+                                    Label  = "0"
+                                  GenericContainer
+                                    Label  = "3"
+                                  Label  = "incremental"
+                                  Label  = "LIVE"
+                                  GenericContainer
+                                    Label  = "2026-12-30T22:56:49Z"
+                                  GenericContainer
+                                    Label  = "0/0"
+                                  GenericContainer
+                                    Label  = "25"
+                                  GenericContainer
+                                    Label  = "0"
+                        ScrollBar
+        ScrollBar

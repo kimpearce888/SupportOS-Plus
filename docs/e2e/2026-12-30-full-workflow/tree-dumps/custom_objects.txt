@@ -1,0 +1,90 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "SupportOS+"
+            TextRun  = "SupportOS+"
+          GenericContainer
+        Button search (command palette)
+        Pane
+          GenericContainer
+            Button switch to dark theme
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = "Workspace"
+                Button Dashboard
+                Button Inbox
+                Button Live chats
+                Button Operations
+                Label  = "Customers & knowledge"
+                  TextRun  = "Customers & knowledge"
+                Button Customers
+                Button Organizations
+                Button Knowledge
+                Label  = "Insights"
+                  TextRun  = "Insights"
+                Button Reports
+                Button Issue Radar
+                Button Incidents
+                Label  = "Automation & AI"
+                  TextRun  = "Automation & AI"
+                Button Custom Objects
+                Button Automation
+                Button AI Center
+                Button Outreach
+                Label  = "System"
+                  TextRun  = "System"
+                Button Notifications
+                Button Search
+                Button Support Graph
+                Button Connectors
+                Button Diagnostics
+                Button Sync Health
+                Button Settings
+                Button Onboarding
+                Button Shell
+            ScrollBar
+    Splitter Resize panel
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "Custom Objects"
+            TextRun  = "Custom Objects"
+          GenericContainer
+            Button Dark
+            Button Search  ⌘K
+            Button Help Scout · synced 5s ago
+    Pane
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "Custom Objects"
+                      TextRun  = "Custom Objects"
+                    Label  = "0 types · 0 objects · 0 links"
+                      TextRun  = "0 types · 0 objects · 0 links"
+                  GenericContainer
+                    Button New Type
+                GenericContainer
+                  GenericContainer
+                    GenericContainer
+                      Label  = "Types"
+                        TextRun  = "Types"
+                      GenericContainer
+                        Label  = "No types yet"
+                          TextRun  = "No types yet"
+                        Label  = "A type defines the fields your custom objects carry — create one to start storing objects."
+                          TextRun  = "A type defines the fields your custom objects carry — create one to start storing objects."
+                        Button New Type
+                GenericContainer
+                  GenericContainer
+                    Label  = "Nothing to show yet"
+                      TextRun  = "Nothing to show yet"
+                    Label  = "Objects appear here once a type is created and selected."
+                      TextRun  = "Objects appear here once a type is created and selected."

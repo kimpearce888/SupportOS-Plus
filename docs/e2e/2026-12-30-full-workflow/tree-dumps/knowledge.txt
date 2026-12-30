@@ -1,0 +1,126 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "SupportOS+"
+            TextRun  = "SupportOS+"
+          GenericContainer
+        Button search (command palette)
+        Pane
+          GenericContainer
+            Button switch to dark theme
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = "Workspace"
+                  TextRun  = "Workspace"
+                Button Dashboard
+                Button Inbox
+                Button Live chats
+                Button Operations
+                Label  = "Customers & knowledge"
+                  TextRun  = "Customers & knowledge"
+                Button Customers
+                Button Organizations
+                Button Knowledge
+                Label  = "Insights"
+                  TextRun  = "Insights"
+                Button Reports
+                Button Issue Radar
+                Button Incidents
+                Label  = "Automation & AI"
+                  TextRun  = "Automation & AI"
+                Button Custom Objects
+                Button Automation
+                Button AI Center
+                Button Outreach
+                Label  = "System"
+                  TextRun  = "System"
+                Button Notifications
+                Button Search
+                Button Support Graph
+                Button Connectors
+                Button Diagnostics
+                Button Sync Health
+                Button Settings
+                Button Onboarding
+                Button Shell
+            ScrollBar
+    Splitter Resize panel
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "Knowledge"
+            TextRun  = "Knowledge"
+          GenericContainer
+            Button Dark
+            Button Search  ⌘K
+            Button Help Scout · syncing…
+    Pane
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "Knowledge"
+                      TextRun  = "Knowledge"
+                    Label  = "Documents, sources, freshness, and the Help Center"
+                      TextRun  = "Documents, sources, freshness, and the Help Center"
+                  GenericContainer
+                    Button Sync Help Center now
+                    Button Reconcile all docs
+                Label  = "Help Center sync needs a Docs API key (Help Scout Profile → Security & Access → Docs API). Add it in Settings → Help Scout, then press \"Sync Help Center now\"."
+                  TextRun  = "Help Center sync needs a Docs API key (Help Scout Profile → Security & Access → Docs API). Add it in Settings → Help Scout, then press \"Sync Help Center now\"."
+                GenericContainer
+                  Tab Documents
+                  Tab Sources
+                  Tab Freshness
+                  Tab Help center
+                  Tab Article drafts
+                Label  = "Local knowledge documents used by search and AI answers"
+                  TextRun  = "Local knowledge documents used by search and AI answers"
+                GenericContainer
+                  DisclosureTriangle Import documents
+                  GenericContainer
+                    GenericContainer
+                      Label  = "Import from the knowledge-import folder"
+                        TextRun  = "Import from the knowledge-import folder"
+                      Label  = "Copy documents into /tmp/spp-e2e-full-11703/knowledge-import (supported: .md .txt .csv .json .html .pdf .docx). For safety, file imports must live inside that folder."
+                        TextRun  = "Copy documents into /tmp/spp-e2e-full-11703/knowledge-import (supported: .md .txt .csv .json .html .pdf .docx). For safety, file imports must live inside that folder."
+                      Button Refresh
+                      Label  = "No importable files in the folder"
+                        TextRun  = "No importable files in the folder"
+                      Label  = "Paste a document"
+                        TextRun  = "Paste a document"
+                      GenericContainer
+                        GenericContainer
+                          Label  = "Title"
+                            TextRun  = "Title"
+                          GenericContainer
+                            TextInput Title
+                              TextRun
+                          Label  = "Visibility"
+                            TextRun  = "Visibility"
+                          GenericContainer
+                            Button internal-only (never in customer drafts)
+                            Button customer-safe (may support customer drafts)
+                          Label  = "Source name"
+                            TextRun  = "Source name"
+                          GenericContainer
+                            TextInput Source name
+                              TextRun
+                          Label  = "Content (Markdown)"
+                            TextRun  = "Content (Markdown)"
+                          MultilineTextInput Content (Markdown)
+                            TextRun
+                      Button Import document (disabled)
+                GenericContainer
+                  Label  = "No documents yet"
+                    TextRun  = "No documents yet"
+                  Label  = "Import a file, paste text, or sync the Help Center — imported documents power search and AI answers."
+                    TextRun  = "Import a file, paste text, or sync the Help Center — imported documents power search and AI answers."
+                  Button Import Documents

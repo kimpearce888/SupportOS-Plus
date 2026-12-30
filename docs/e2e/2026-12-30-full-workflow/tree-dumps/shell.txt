@@ -1,0 +1,128 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "SupportOS+"
+            TextRun  = "SupportOS+"
+          GenericContainer
+        Button search (command palette)
+        Pane
+          GenericContainer
+            Button switch to dark theme
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = "Workspace"
+                Button Dashboard
+                Button Inbox
+                Button Live chats
+                Button Operations
+                Label  = "Customers & knowledge"
+                Button Customers
+                Button Organizations
+                Button Knowledge
+                Label  = "Insights"
+                  TextRun  = "Insights"
+                Button Reports
+                Button Issue Radar
+                Button Incidents
+                Label  = "Automation & AI"
+                  TextRun  = "Automation & AI"
+                Button Custom Objects
+                Button Automation
+                Button AI Center
+                Button Outreach
+                Label  = "System"
+                  TextRun  = "System"
+                Button Notifications
+                Button Search
+                Button Support Graph
+                Button Connectors
+                Button Diagnostics
+                Button Sync Health
+                Button Settings
+                Button Onboarding
+                Button Shell
+            ScrollBar
+    Splitter Resize panel
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "Shell"
+            TextRun  = "Shell"
+          GenericContainer
+            Button Dark
+            Button Search  ⌘K
+            Button Help Scout · synced 2s ago
+    Pane
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "Shell"
+                      TextRun  = "Shell"
+                    Label  = "app runtime information"
+                      TextRun  = "app runtime information"
+                  GenericContainer
+                    Button switch to dark theme
+                GenericContainer
+                  GenericContainer
+                    Label  = "Runtime"
+                      TextRun  = "Runtime"
+                    Label  = "how this instance is doing right now"
+                      TextRun  = "how this instance is doing right now"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "database"
+                          TextRun  = "database"
+                        Label  = "/tmp/spp-e2e-full-11703/supportos.db"
+                          TextRun  = "/tmp/spp-e2e-full-11703/supportos.db"
+                        Label  = "schema"
+                          TextRun  = "schema"
+                        Label  = "v60"
+                          TextRun  = "v60"
+                        Label  = "background events"
+                          TextRun  = "background events"
+                        Label  = "246"
+                          TextRun  = "246"
+                        Label  = "last event"
+                          TextRun  = "last event"
+                        Label  = "sync"
+                          TextRun  = "sync"
+                        Label  = "sync engine"
+                          TextRun  = "sync engine"
+                        Label  = "idle"
+                          TextRun  = "idle"
+                GenericContainer
+                  GenericContainer
+                    Label  = "Where things live"
+                      TextRun  = "Where things live"
+                    Label  = "the rest of the workspace"
+                      TextRun  = "the rest of the workspace"
+                    Label  = "Everything in SupportOS+ runs locally: conversations, customers and docs mirror from Help Scout, and every page lives in the sidebar. Use Search (Ctrl/Cmd+K) to jump anywhere, Diagnostics for application errors, and Sync Health to watch the mirror."
+                      TextRun  = "Everything in SupportOS+ runs locally: conversations, customers and docs mirror from Help Scout, and every page lives in the sidebar. Use Search (Ctrl/Cmd+K) to jump anywhere, Diagnostics "
+                      TextRun  = "for application errors, and Sync Health to watch the mirror."
+  Window toasts
+    GenericContainer
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "warning the webhook was re-registered (it had been dropped or disabled)"
+                      TextRun  = "warning the webhook was re-registered (it had been "
+                      TextRun  = "dropped or disabled)"
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "success Sync finished: 28 record(s) updated"
+                      TextRun  = "success Sync finished: 28 record(s) updated"
+                    Label  = "Your Help Scout history is in the local mirror now."
+                      TextRun  = "Your Help Scout history is in the local mirror now."

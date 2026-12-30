@@ -1,0 +1,95 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "SupportOS+"
+            TextRun  = "SupportOS+"
+          GenericContainer
+        Button search (command palette)
+        Pane
+          GenericContainer
+            Button switch to dark theme
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = "Workspace"
+                Button Dashboard
+                Button Inbox
+                Button Live chats
+                Button Operations
+                Label  = "Customers & knowledge"
+                  TextRun  = "Customers & knowledge"
+                Button Customers
+                Button Organizations
+                Button Knowledge
+                Label  = "Insights"
+                  TextRun  = "Insights"
+                Button Reports
+                Button Issue Radar
+                Button Incidents
+                Label  = "Automation & AI"
+                  TextRun  = "Automation & AI"
+                Button Custom Objects
+                Button Automation
+                Button AI Center
+                Button Outreach
+                Label  = "System"
+                  TextRun  = "System"
+                Button Notifications
+                Button Search
+                Button Support Graph
+                Button Connectors
+                Button Diagnostics
+                Button Sync Health
+                Button Settings
+                Button Onboarding
+                Button Shell
+            ScrollBar
+    Splitter Resize panel
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "Automation"
+            TextRun  = "Automation"
+          GenericContainer
+            Button Dark
+            Button Search  ⌘K
+            Button Help Scout · syncing…
+    Pane
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "Automation"
+                      TextRun  = "Automation"
+                    Label  = "Rules trigger actions when conversations match certain conditions. Actions that need review park in the approvals queue."
+                      TextRun  = "Rules trigger actions when conversations match certain conditions. Actions that need review park in the approvals queue."
+                  GenericContainer
+                    Button New Rule
+                GenericContainer
+                  GenericContainer
+                    Label  = "Rules"
+                      TextRun  = "Rules"
+                    Label  = "0 rules"
+                      TextRun  = "0 rules"
+                    GenericContainer
+                      Label  = "No automation rules yet"
+                        TextRun  = "No automation rules yet"
+                      Label  = "Create a rule with \"New Rule\" above — enabled rules act on incoming conversations automatically; actions that need review park in the approvals queue below."
+                        TextRun  = "Create a rule with \"New Rule\" above — enabled rules act on incoming conversations automatically; actions that need review park in the approvals queue below."
+                GenericContainer
+                  GenericContainer
+                    Label  = "Pending approvals"
+                      TextRun  = "Pending approvals"
+                    Label  = "0 pending approvals"
+                      TextRun  = "0 pending approvals"
+                    GenericContainer
+                      Label  = "No approvals waiting"
+                        TextRun  = "No approvals waiting"
+                      Label  = "Actions that need review will park here."
+                        TextRun  = "Actions that need review will park here."

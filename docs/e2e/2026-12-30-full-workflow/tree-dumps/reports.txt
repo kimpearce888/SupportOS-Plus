@@ -1,0 +1,147 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "SupportOS+"
+            TextRun  = "SupportOS+"
+          GenericContainer
+        Button search (command palette)
+        Pane
+          GenericContainer
+            Button switch to dark theme
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = "Workspace"
+                  TextRun  = "Workspace"
+                Button Dashboard
+                Button Inbox
+                Button Live chats
+                Button Operations
+                Label  = "Customers & knowledge"
+                  TextRun  = "Customers & knowledge"
+                Button Customers
+                Button Organizations
+                Button Knowledge
+                Label  = "Insights"
+                  TextRun  = "Insights"
+                Button Reports
+                Button Issue Radar
+                Button Incidents
+                Label  = "Automation & AI"
+                  TextRun  = "Automation & AI"
+                Button Custom Objects
+                Button Automation
+                Button AI Center
+                Button Outreach
+                Label  = "System"
+                  TextRun  = "System"
+                Button Notifications
+                Button Search
+                Button Support Graph
+                Button Connectors
+                Button Diagnostics
+                Button Sync Health
+                Button Settings
+                Button Onboarding
+                Button Shell
+            ScrollBar
+    Splitter Resize panel
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = "Reports"
+            TextRun  = "Reports"
+          GenericContainer
+            Button Dark
+            Button Search  ⌘K
+            Button Help Scout · syncing…
+    Pane
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = "Reports"
+                      TextRun  = "Reports"
+                    Label  = "local analytics over the selected range"
+                      TextRun  = "local analytics over the selected range"
+                  GenericContainer
+                    Button 7 days
+                    Button 30 days
+                    Button 90 days
+                    Button 1 year
+                    Button Sync now
+                GenericContainer
+                  Tab Overview
+                  Tab SLA
+                  Tab Why contacting
+                  Tab Top questions
+                  Tab Quality
+                  Tab Issue radar
+                  Tab Digest
+                  Tab Happiness
+                  Tab Help Scout
+                  Tab Builder
+                  Tab Insights
+                  Tab Metrics
+                GenericContainer
+                  GenericContainer
+                    GenericContainer
+                      GenericContainer
+                        Label  = "New"
+                          TextRun  = "New"
+                        Label  = "5"
+                          TextRun  = "5"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Closed"
+                          TextRun  = "Closed"
+                        Label  = "1"
+                          TextRun  = "1"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Replies sent"
+                          TextRun  = "Replies sent"
+                        Label  = "1"
+                          TextRun  = "1"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Backlog"
+                          TextRun  = "Backlog"
+                        Label  = "0"
+                          TextRun  = "0"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Great ratings"
+                          TextRun  = "Great ratings"
+                        Label  = "0"
+                          TextRun  = "0"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Okay ratings"
+                          TextRun  = "Okay ratings"
+                        Label  = "0"
+                          TextRun  = "0"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Not-good ratings"
+                          TextRun  = "Not-good ratings"
+                        Label  = "0"
+                          TextRun  = "0"
+                    GenericContainer
+                      GenericContainer
+                        Label  = "Unassigned"
+                          TextRun  = "Unassigned"
+                        Label  = "2"
+                          TextRun  = "2"
+                Label  = "Ratings come from the satisfaction webhook; Help Scout's own happiness reports need a Plus/Pro plan and are not fetched."
+                  TextRun  = "Ratings come from the satisfaction webhook; Help Scout's own happiness reports need a Plus/Pro plan and are not fetched."
+                GenericContainer
+                  GenericContainer
+                    Label  = "New conversations per day"
+                      TextRun  = "New conversations per day"
