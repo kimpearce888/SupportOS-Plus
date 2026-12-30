@@ -6,6 +6,21 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- **The D-Bus stack behind the Linux accessibility bridge moves to the
+  patched releases.** RustSec published RUSTSEC-2026-0740 (`zbus` 5.19.0:
+  one message from a bus peer can end the connection, use up to 3 GiB of
+  memory or cause a panic) and RUSTSEC-2026-0741 (`zvariant` 5.15.1: 1 MiB
+  of crafted data can take 1 GiB of memory, and some conversions panic).
+  Both crates reach the workspace only through `accesskit_unix`, the
+  accessibility bus behind egui/eframe. The lock file now pins `zbus`
+  5.19.2 and `zvariant` 5.15.2, which return errors instead and bound the
+  memory a message may take; no source changes were needed. With
+  `zbus` 5.19.1+ in place the earlier RUSTSEC-2026-0724 ignore entry in
+  `deny.toml` is removed, since the advisory is patched rather than
+  tolerated.
+
 ### Fixed
 
 - **The install instructions name the current release.** `README.md`, the
