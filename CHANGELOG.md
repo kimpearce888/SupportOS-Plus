@@ -4,6 +4,19 @@ All notable changes to **SupportOS+** (SupportOS-Plus) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **The install instructions name the current release.** `README.md`, the
+  GitHub Pages landing page and the user manual still pointed at v1.11.2,
+  six releases behind, with download commands for the files of that
+  version. All three now name v1.13.4 and the commit it was built from,
+  and a new xtask hygiene test
+  (`install_documents_name_the_workspace_version`) fails `cargo test`
+  whenever the version in those documents drifts from the workspace
+  version, so a release can no longer ship without them.
+
 ## [1.13.4] — 2026-12-29
 
 ### Changed

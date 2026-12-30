@@ -51,6 +51,68 @@ mod hygiene {
         );
     }
 
+    const VERSION_MARKERS: &[&str] = &[
+        "releases/download/v",
+        "releases/tag/v",
+        "release-v",
+        "softwareVersion\": \"",
+        "**Version ",
+        "supportos-plus_",
+        "SupportOS-Plus-",
+        "shipped in v",
+        "Download v",
+        "for this manual: **v",
+        "for example `v",
+    ];
+
+    fn is_version_token(token: &str) -> bool {
+        let parts: Vec<&str> = token.split('.').collect();
+        parts.len() == 3
+            && parts
+                .iter()
+                .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+    }
+
+    fn versions_after<'a>(text: &'a str, marker: &str) -> Vec<&'a str> {
+        let mut found = Vec::new();
+        let mut cursor = text;
+        while let Some(start) = cursor.find(marker) {
+            let tail = &cursor[start + marker.len()..];
+            let end = tail
+                .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+                .unwrap_or(tail.len());
+            let token = &tail[..end];
+            if is_version_token(token) {
+                found.push(token);
+            }
+            cursor = tail;
+        }
+        found
+    }
+
+    #[test]
+    fn install_documents_name_the_workspace_version() {
+        let current = env!("CARGO_PKG_VERSION");
+        let mut stale = Vec::new();
+        for rel in ["README.md", "docs/index.html", "docs/USER_MANUAL.md"] {
+            let text = std::fs::read_to_string(repo_root().join(rel))
+                .expect("install documents must be readable from the repo root");
+            for marker in VERSION_MARKERS.iter().copied() {
+                for found in versions_after(&text, marker) {
+                    if found != current {
+                        stale.push(format!(
+                            "{rel}: `{marker}{found}` names a version other than {current}"
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(
+            stale.is_empty(),
+            "install documents must point at the released version: {stale:?}"
+        );
+    }
+
     #[test]
     fn gitignore_keeps_the_secrets_key_never_track_rule() {
         let ignore = std::fs::read_to_string(repo_root().join(".gitignore"))

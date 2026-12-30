@@ -124,7 +124,7 @@ pub(super) const LONG_FUNCTIONS: &[LongFunction] = &[
     LongFunction {
         file: "crates/core/src/helpscout_real/mod.rs",
         name: "list_doc_articles",
-        lines: 102,
+        lines: 101,
     },
     LongFunction {
         file: "crates/core/src/inbox.rs",
