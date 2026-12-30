@@ -1,3 +1,21 @@
+## [1.13.7] — 2026-12-30
+
+### Changed
+
+- **The webhook subscription follows Help Scout's current event catalogue.**
+  The webhook docs list nine events the app already processes but never
+  asked for: AI-answer conversations (`convo.ai-answers.created`), tag
+  changes (`tag.created`, `tag.updated`, `tag.deleted`), survey responses
+  (`message.survey.response.received`), user status changes
+  (`user.status.changed`) and the remaining Beacon chat events
+  (`beacon.chat.agent.replied`, `beacon.chat.assigned`,
+  `beacon.chat.ended`). Without them, tag edits, survey responses and user
+  status changes reached the mirror only on the next poll. The subscription
+  now requests all 29 documented events; the Connection Doctor re-registers
+  the hook on the first start after this update, and when an account is not
+  offered a newer event, the accepted intersection is registered and the
+  rest are recorded as dropped.
+
 # Changelog
 
 All notable changes to **SupportOS+** (SupportOS-Plus) are documented here.
@@ -2039,6 +2057,7 @@ verified end-to-end by the tag-triggered release pipeline.
 - CI: fmt + clippy (`-D warnings`) + tests + cargo-deny on every push,
   plus a package job that builds and smoke-boots both formats.
 
+[1.13.7]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.7
 [1.13.6]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.6
 [1.13.5]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.5
 [1.13.4]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.4

@@ -5,6 +5,7 @@ use crate::helpscout::{HelpScoutProvider, HsWebhookConfig};
 
 pub(crate) const REQUIRED_EVENTS: &[&str] = &[
     "convo.created",
+    "convo.ai-answers.created",
     "convo.assigned",
     "convo.status",
     "convo.tags",
@@ -24,6 +25,14 @@ pub(crate) const REQUIRED_EVENTS: &[&str] = &[
     "satisfaction.ratings",
     "beacon.chat.created",
     "beacon.chat.customer.replied",
+    "beacon.chat.agent.replied",
+    "beacon.chat.assigned",
+    "beacon.chat.ended",
+    "tag.created",
+    "tag.updated",
+    "tag.deleted",
+    "message.survey.response.received",
+    "user.status.changed",
 ];
 
 const HOOK_LABEL: &str = "SupportOS-Plus";
