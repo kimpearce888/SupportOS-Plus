@@ -8,7 +8,7 @@
 
 *Your Help Scout workspace, mirrored to your machine — with hybrid search, an optional AI copilot, SLA tracking, automation and outreach. No server, no account, no telemetry pipeline: your support data lives in one SQLite file you own.*
 
-[![Release](https://img.shields.io/badge/release-v1.13.5-7c3aed)](https://github.com/kimpearce888/SupportOS-Plus/releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.13.6-7c3aed)](https://github.com/kimpearce888/SupportOS-Plus/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3b82f6)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-1.99-000000?logo=rust)](https://www.rust-lang.org)
 [![Platform](https://img.shields.io/badge/platform-Linux%20x86__64%20%7C%20arm64-16a34a)](#install)
@@ -97,7 +97,7 @@ Real renders of the application (captured by the automated UI snapshot suite):
 
 **Requirements:** Linux with glibc 2.35+ (Ubuntu 22.04 LTS, Debian 12 or newer), x86_64 (amd64) or arm64 (aarch64), a desktop session (X11 or Wayland) with Mesa or any GPU driver, about 200 MB of disk. No development tools, no Docker, no manual dependency hunting.
 
-**Version 1.13.5** — built and verified by CI; the exact source commit is recorded in [BUILD-INFO.txt](https://github.com/kimpearce888/SupportOS-Plus/releases/download/v1.13.5/BUILD-INFO.txt); checksums: [SHA256SUMS.txt](https://github.com/kimpearce888/SupportOS-Plus/releases/download/v1.13.5/SHA256SUMS.txt)
+**Version 1.13.6** — built and verified by CI; the exact source commit is recorded in [BUILD-INFO.txt](https://github.com/kimpearce888/SupportOS-Plus/releases/download/v1.13.6/BUILD-INFO.txt); checksums: [SHA256SUMS.txt](https://github.com/kimpearce888/SupportOS-Plus/releases/download/v1.13.6/SHA256SUMS.txt)
 
 ### .deb (Ubuntu 22.04 LTS+, Debian 12+) — recommended
 
@@ -105,12 +105,12 @@ Real renders of the application (captured by the automated UI snapshot suite):
 
 ```sh
 # x86_64 (amd64)
-curl -fsSLO https://github.com/kimpearce888/SupportOS-Plus/releases/download/v1.13.5/supportos-plus_1.13.5_amd64.deb
-sudo apt install ./supportos-plus_1.13.5_amd64.deb
+curl -fsSLO https://github.com/kimpearce888/SupportOS-Plus/releases/download/v1.13.6/supportos-plus_1.13.6_amd64.deb
+sudo apt install ./supportos-plus_1.13.6_amd64.deb
 
 # arm64 (aarch64)
-curl -fsSLO https://github.com/kimpearce888/SupportOS-Plus/releases/download/v1.13.5/supportos-plus_1.13.5_arm64.deb
-sudo apt install ./supportos-plus_1.13.5_arm64.deb
+curl -fsSLO https://github.com/kimpearce888/SupportOS-Plus/releases/download/v1.13.6/supportos-plus_1.13.6_arm64.deb
+sudo apt install ./supportos-plus_1.13.6_arm64.deb
 ```
 
 Launch **SupportOS+** from your desktop application menu, or run `supportos-plus`.
@@ -119,9 +119,9 @@ Launch **SupportOS+** from your desktop application menu, or run `supportos-plus
 
 ```sh
 # x86_64
-chmod +x SupportOS-Plus-1.13.5-x86_64.AppImage && ./SupportOS-Plus-1.13.5-x86_64.AppImage
+chmod +x SupportOS-Plus-1.13.6-x86_64.AppImage && ./SupportOS-Plus-1.13.6-x86_64.AppImage
 # arm64
-chmod +x SupportOS-Plus-1.13.5-aarch64.AppImage && ./SupportOS-Plus-1.13.5-aarch64.AppImage
+chmod +x SupportOS-Plus-1.13.6-aarch64.AppImage && ./SupportOS-Plus-1.13.6-aarch64.AppImage
 ```
 
 Runs self-contained; it bundles everything except your display server and GL/Vulkan driver. Use AppImageLauncher for menu integration or just execute it.

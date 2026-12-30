@@ -10,7 +10,7 @@ version you tested.
 
 | Version | Supported |
 |---|---|
-| Newest release (v1.11.2 at the time of writing) and `main` | yes |
+| Newest release (see [GitHub Releases](https://github.com/kimpearce888/SupportOS-Plus/releases/latest)) and `main` | yes |
 | Older releases | no; update first |
 
 ## Reporting a vulnerability

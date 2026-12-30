@@ -4,6 +4,23 @@ All notable changes to **SupportOS+** (SupportOS-Plus) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.13.6] — 2026-12-30
+
+### Changed
+
+- **`reqwest` moves from 0.13.5 to 0.13.6**, taking `hyper-util` 0.1.23
+  and `tower-http` 0.7.1 with it; it was the only newer version among the
+  workspace's direct dependencies at the 2026-12-30 audit.
+
+### Fixed
+
+- **Repository metadata catches up with the releases.** `SECURITY.md` still
+  named v1.11.2 as the newest release; it now links to the latest release
+  instead of naming a version. The changelog lacked the link references for
+  v1.12.0 and v1.13.0 to v1.13.5, so those headings rendered as plain text;
+  the seven references are added. The sitemap's `lastmod` moves from
+  2026-12-18 to 2026-12-30.
+
 ## [1.13.5] — 2026-12-30
 
 ### Security
@@ -2022,6 +2039,14 @@ verified end-to-end by the tag-triggered release pipeline.
 - CI: fmt + clippy (`-D warnings`) + tests + cargo-deny on every push,
   plus a package job that builds and smoke-boots both formats.
 
+[1.13.6]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.6
+[1.13.5]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.5
+[1.13.4]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.4
+[1.13.3]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.3
+[1.13.2]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.2
+[1.13.1]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.1
+[1.13.0]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.0
+[1.12.0]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.12.0
 [1.11.2]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.11.2
 [1.11.1]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.11.1
 [1.11.0]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.11.0
