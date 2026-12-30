@@ -126,7 +126,11 @@ Add a line to the *Unreleased* section of `CHANGELOG.md` for every change that
 a user can see or that changes how the application is built. Follow the
 pattern of the entries already there: a bold title, then what changed and
 why. Update `docs/USER_MANUAL.md` when a screen, a setting or an environment
-variable changes.
+variable changes. When the workspace version changes, change the version in
+`README.md`, `docs/index.html` and `docs/USER_MANUAL.md` in the same commit:
+the xtask hygiene test `install_documents_name_the_workspace_version` fails
+`cargo test` as soon as those documents name a release other than the one in
+`Cargo.toml`.
 
 ## Commit messages
 

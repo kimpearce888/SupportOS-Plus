@@ -4,6 +4,43 @@ All notable changes to **SupportOS+** (SupportOS-Plus) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- **The D-Bus stack behind the Linux accessibility bridge moves to the
+  patched releases.** RustSec published RUSTSEC-2026-0740 (`zbus` 5.19.0:
+  one message from a bus peer can end the connection, use up to 3 GiB of
+  memory or cause a panic) and RUSTSEC-2026-0741 (`zvariant` 5.15.1: 1 MiB
+  of crafted data can take 1 GiB of memory, and some conversions panic).
+  Both crates reach the workspace only through `accesskit_unix`, the
+  accessibility bus behind egui/eframe. The lock file now pins `zbus`
+  5.19.2 and `zvariant` 5.15.2, which return errors instead and bound the
+  memory a message may take; no source changes were needed. With
+  `zbus` 5.19.1+ in place the earlier RUSTSEC-2026-0724 ignore entry in
+  `deny.toml` is removed, since the advisory is patched rather than
+  tolerated.
+
+### Fixed
+
+- **Dependabot auto-merge can start.** The repository's Actions allowlist
+  (GitHub-owned actions plus `Swatinem/rust-cache`) rejected
+  `dependabot/fetch-metadata`, the action from which the auto-merge
+  workflow reads the update type, so every run of that workflow — 27,
+  including the three for the Dependabot pull requests merged into
+  v1.13.4 — failed at startup and each bump still needed a manual merge.
+  `dependabot/fetch-metadata@*` is now allowed; the workflow keeps its
+  commit pin.
+
+- **The install instructions name the current release.** `README.md`, the
+  GitHub Pages landing page and the user manual still pointed at v1.11.2,
+  six releases behind, with download commands for the files of that
+  version. All three now name v1.13.4 and the commit it was built from,
+  and a new xtask hygiene test
+  (`install_documents_name_the_workspace_version`) fails `cargo test`
+  whenever the version in those documents drifts from the workspace
+  version, so a release can no longer ship without them.
+
 ## [1.13.4] — 2026-12-29
 
 ### Changed
