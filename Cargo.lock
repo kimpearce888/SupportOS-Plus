@@ -4588,6 +4588,7 @@ dependencies = [
  "eframe",
  "egui_kittest",
  "hex",
+ "image",
  "jiff",
  "libc",
  "rusqlite",

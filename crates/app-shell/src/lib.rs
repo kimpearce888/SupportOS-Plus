@@ -158,6 +158,18 @@ fn resolve_renderer() -> eframe::Renderer {
     }
 }
 
+#[cfg(feature = "kittest-ui")]
+pub mod e2e_harness {
+    use super::ShellOptions;
+
+    pub fn build_app(
+        cc: &eframe::CreationContext<'_>,
+        options: ShellOptions,
+    ) -> std::io::Result<Box<dyn eframe::App>> {
+        super::app::ShellApp::new(cc, options).map(|app| Box::new(app) as Box<dyn eframe::App>)
+    }
+}
+
 pub fn run(options: ShellOptions) -> Result<(), eframe::Error> {
     #[cfg_attr(
         not(feature = "ui-screenshot"),

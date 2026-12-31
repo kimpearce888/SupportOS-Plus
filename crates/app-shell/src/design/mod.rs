@@ -233,8 +233,17 @@ pub fn install(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
     use egui::FontFamily::{Monospace, Proportional};
     use egui::TextStyle::{Body, Button, Heading, Monospace as MonoStyle, Small};
+    fonts.font_data.insert(
+        "dejavu_sans".into(),
+        std::sync::Arc::new(egui::FontData::from_static(include_bytes!(
+            "../../fonts/DejaVuSans.ttf"
+        ))),
+    );
     if let Some(family) = fonts.families.get_mut(&Proportional) {
         family.push("Hack".into());
+        family.push("dejavu_sans".into());
+    }
+    if let Some(family) = fonts.families.get_mut(&Monospace) {
         family.push("dejavu_sans".into());
     }
     let mut text_styles = egui::Style::default().text_styles;
