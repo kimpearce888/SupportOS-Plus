@@ -1,0 +1,332 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = ""  value="SupportOS+"
+            TextRun  = ""  value="SupportOS+"
+          GenericContainer
+        Button  = "search (command palette)"
+        Pane
+          GenericContainer
+            Button  = "switch to dark theme"
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = ""  value="Workspace"
+                  TextRun  = ""  value="Workspace"
+                Button  = "Dashboard"
+                Button  = "Inbox"
+                Button  = "Live chats"
+                Button  = "Operations"
+                Label  = ""  value="Customers & knowledge"
+                  TextRun  = ""  value="Customers & knowledge"
+                Button  = "Customers"
+                Button  = "Organizations"
+                Button  = "Knowledge"
+                Label  = ""  value="Insights"
+                  TextRun  = ""  value="Insights"
+                Button  = "Reports"
+                Button  = "Issue Radar"
+                Button  = "Incidents"
+                Label  = ""  value="Automation & AI"
+                  TextRun  = ""  value="Automation & AI"
+                Button  = "Custom Objects"
+                Button  = "Automation"
+                Button  = "AI Center"
+                Button  = "Outreach"
+                Label  = ""  value="System"
+                  TextRun  = ""  value="System"
+                Button  = "Notifications"
+                Button  = "Search"
+                Button  = "Support Graph"
+                Button  = "Connectors"
+                Button  = "Diagnostics"
+                Button  = "Sync Health"
+                Button  = "Settings"
+                Button  = "Onboarding"
+                Button  = "Shell"
+            ScrollBar
+    Splitter  = "Resize panel"
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = ""  value="Inbox"
+            TextRun  = ""  value="Inbox"
+          GenericContainer
+            Button  = "Dark"
+            Button  = "Search  ⌘K"
+            Button  = "Help Scout · synced 23s ago"
+    Pane
+      GenericContainer
+        Pane
+          GenericContainer
+            Label  = ""  value="Views"
+              TextRun  = ""  value="Views"
+            ListItem  = "All (5)"
+            ListItem  = "Active (3)"
+            ListItem  = "Pending (1)"
+            ListItem  = "Closed (1)"
+        Pane
+          GenericContainer
+            Label  = ""  value="All"
+              TextRun  = ""  value="All"
+            Label  = ""  value="5 of 5 conversations"
+              TextRun  = ""  value="5 of 5 conversations"
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  TextInput
+                    TextRun
+                GenericContainer
+                  TextInput
+                    TextRun
+              GenericContainer
+                Button  = "Apply"
+            GenericContainer
+              Button  = "Filters"
+              Button  = "Reset"
+              GenericContainer
+                Button  = "Sync now"
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Grace Hopper"
+                      TextRun  = ""  value="Grace Hopper"
+                    GenericContainer
+                      Label  = ""  value="2026-12-02 10:00"
+                        TextRun  = ""  value="2026-12-02 10:00"
+                  Label  = ""  value="#778  Login broken"
+                    TextRun  = ""  value="#778  Login broken"
+                  GenericContainer
+                    Label  = ""  value="Kim Pearce"
+                      TextRun  = ""  value="Kim Pearce"
+                    GenericContainer
+                ListItem  = "#778  Login broken"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Ada Customer"
+                      TextRun  = ""  value="Ada Customer"
+                    GenericContainer
+                      Label  = ""  value="2026-12-02 10:00"
+                        TextRun  = ""  value="2026-12-02 10:00"
+                  Label  = ""  value="#779  Billing address update"
+                    TextRun  = ""  value="#779  Billing address update"
+                  GenericContainer
+                    Label  = ""  value="Unassigned"
+                      TextRun  = ""  value="Unassigned"
+                    GenericContainer
+                ListItem  = "#779  Billing address update"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Ada Customer"
+                      TextRun  = ""  value="Ada Customer"
+                    GenericContainer
+                      Label  = ""  value="2026-12-02 10:00"
+                        TextRun  = ""  value="2026-12-02 10:00"
+                  Label  = ""  value="#780  Refund for duplicate charge"
+                    TextRun  = ""  value="#780  Refund for duplicate charge"
+                  GenericContainer
+                    Label  = ""  value="Ada Lovelace"
+                      TextRun  = ""  value="Ada Lovelace"
+                    GenericContainer
+                ListItem  = "#780  Refund for duplicate charge"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Grace Hopper"
+                      TextRun  = ""  value="Grace Hopper"
+                    GenericContainer
+                      Label  = ""  value="2026-12-02 10:00"
+                        TextRun  = ""  value="2026-12-02 10:00"
+                  Label  = ""  value="#781  Chat: login loop"
+                    TextRun  = ""  value="#781  Chat: login loop"
+                  GenericContainer
+                    Label  = ""  value="Unassigned"
+                      TextRun  = ""  value="Unassigned"
+                    GenericContainer
+                ListItem  = "#781  Chat: login loop"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Grace Hopper"
+                      TextRun  = ""  value="Grace Hopper"
+                    GenericContainer
+                      Label  = ""  value="2026-12-02 10:00"
+                        TextRun  = ""  value="2026-12-02 10:00"
+                  Label  = ""  value="#782  Export broken"
+                    TextRun  = ""  value="#782  Export broken"
+                  GenericContainer
+                    Label  = ""  value="Ada Lovelace"
+                      TextRun  = ""  value="Ada Lovelace"
+                    GenericContainer
+                ListItem  = "#782  Export broken"
+            ScrollBar
+        Splitter  = "Resize panel"
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    GenericContainer
+                      GenericContainer
+                        GenericContainer
+                          RadioButton  = "Reply"
+                          RadioButton  = "Note"
+                      Button  = "Rich text"
+                      GenericContainer
+                        Button  = "AI Draft"
+                        Button  = "Saved Replies"
+                    GenericContainer
+                      GenericContainer
+                        Label  = ""  value="To"
+                          TextRun  = ""  value="To"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = ""  value="Grace Hopper"
+                              TextRun  = ""  value="Grace Hopper"
+                    GenericContainer
+                      GenericContainer
+                        Label  = ""  value="Cc"
+                          TextRun  = ""  value="Cc"
+                      GenericContainer
+                        TextInput
+                          TextRun
+                    GenericContainer
+                      GenericContainer
+                        Label  = ""  value="Bcc"
+                          TextRun  = ""  value="Bcc"
+                      GenericContainer
+                        TextInput
+                          TextRun
+                    MultilineTextInput
+                      TextRun
+                    GenericContainer
+                      Label  = ""  value="reply — sent to the customer · Ctrl+Enter sends"
+                        TextRun  = ""  value="reply — sent to the customer · Ctrl+Enter sends"
+                      GenericContainer
+                        Button  = "Send"
+                  GenericContainer
+                    Label  = ""  value="Send later"
+                    Button  = "in 2h"
+                    Button  = "tomorrow"
+                    Button  = "in 3d"
+            ScrollBar
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Button  = "refresh this conversation from Help Scout"
+                Button  = "Copilot"
+              GenericContainer
+                GenericContainer
+                  Label  = ""  value="#778  Login broken"
+                    TextRun  = ""  value="#778  Login broken"
+                  Label  = ""  value="Grace Hopper · Support · Priority: none"
+                    TextRun  = ""  value="Grace Hopper · Support · Priority: none"
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    GenericContainer
+                      Label  = ""  value="Conversation"
+                        TextRun  = ""  value="Conversation"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = ""  value="Status"
+                              TextRun  = ""  value="Status"
+                        GenericContainer
+                          GenericContainer
+                            RadioButton  = "active"
+                            RadioButton  = "pending"
+                            RadioButton  = "closed"
+                            RadioButton  = "spam"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = ""  value="Assignee"
+                              TextRun  = ""  value="Assignee"
+                        ComboBox  = "Kim Pearce"  value="Kim Pearce"
+                        Button  = "Assign"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = ""  value="Priority"
+                              TextRun  = ""  value="Priority"
+                        GenericContainer
+                          GenericContainer
+                            RadioButton  = "low"
+                            RadioButton  = "normal"
+                            RadioButton  = "high"
+                            RadioButton  = "urgent"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = ""  value="State"
+                              TextRun  = ""  value="State"
+                        GenericContainer
+                          GenericContainer
+                            RadioButton  = "new"
+                            RadioButton  = "investigating"
+                            RadioButton  = "waiting-customer"
+                            RadioButton  = "waiting-engineering"
+                            RadioButton  = "ready-verify"
+                            RadioButton  = "resolved"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = ""  value="Tags"
+                              TextRun  = ""  value="Tags"
+                        Button  = "login"
+                        Button  = "urgent"
+                        GenericContainer
+                          TextInput
+                            TextRun
+                        Button  = "Add"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = ""  value="To/CC"
+                              TextRun  = ""  value="To/CC"
+                        Label  = ""  value="grace@example.com (to)"
+                          TextRun  = ""  value="grace@example.com (to)"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = ""  value="Snooze"
+                              TextRun  = ""  value="Snooze"
+                        Button  = "2h"
+                        Button  = "tomorrow"
+                        Button  = "3d"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = ""  value="Rating"
+                              TextRun  = ""  value="Rating"
+                        Button  = "Great"
+                        Button  = "Okay"
+                        Button  = "Not Good"
+                        GenericContainer
+                          TextInput
+                            TextRun
+                        Button  = "Record"
+                  GenericContainer
+                    GenericContainer
+                      Label  = ""  value="2026-12-01"
+                  GenericContainer
+                    GenericContainer
+                      Label  = ""  value="Ada Customer"
+                      Label  = ""  value="Customer"
+                      GenericContainer
+                        Label  = ""  value="2026-12-01 10:00"
+                    Label  = ""  value="Conversation 778: the customer describes the problem."
+                  GenericContainer
+                    GenericContainer
+                      Label  = ""  value="Ada Lovelace"
+                      Label  = ""  value="Agent"
+                      GenericContainer
+                        Label  = ""  value="2026-12-01 11:00"
+                    Label  = ""  value="Conversation 778: we are investigating this now."
+              ScrollBar

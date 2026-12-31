@@ -1,3 +1,35 @@
+## [1.13.8] — 2026-12-31
+
+### Fixed
+
+- **The composer Reply/Note toggle keeps its state.** Switching the composer
+  to Note used to snap back to Reply on the next frame, so "Send Note" was
+  unreachable and a note could never be sent from the UI. The mode is now
+  persisted with the rest of the composer state; a kittest regression test
+  toggles Note, survives frames, asserts the control is reachable and toggles
+  back. Proven end to end: the note POSTs at the Help Scout boundary.
+
+- **The ⌘K shortcut hint renders on every system.** The sidebar search button
+  draws "Search ⌘K", a glyph outside the bundled text font, which rendered as
+  a tofu box on Linux. The app now ships DejaVu Sans as a fallback font
+  (Bitstream Vera license, notice in `crates/app-shell/fonts/LICENSE`), so the
+  symbol renders everywhere.
+
+### Added
+
+- **A permanent end-to-end workflow suite.** `cargo test -p
+  supportos-plus-app-shell --features kittest-ui --test e2e_full_workflow`
+  boots the real application (workers, sync engine, task bridge) against a
+  mock Help Scout API and drives all 23 pages, every tab, every reachable
+  control and every creation form, asserting each write at the HTTP boundary
+  and in SQLite. It runs in CI on every push (lavapipe software Vulkan) and
+  produced the v1.13.8 release-gate proof pack: 174 verified-distinct
+  screenshots, 697 recorded HTTP requests, 8 accessibility tree dumps and the
+  database evidence, all under `docs/e2e/2026-12-31-release/` with a full
+  report. The v1.13.7 webhook self-heal is re-proven there: a stale 9-event
+  hook is re-registered with all 29 documented events and the old twin is
+  deleted, exactly as the Settings page reports.
+
 ## [1.13.7] — 2026-12-30
 
 ### Changed
@@ -2057,6 +2089,7 @@ verified end-to-end by the tag-triggered release pipeline.
 - CI: fmt + clippy (`-D warnings`) + tests + cargo-deny on every push,
   plus a package job that builds and smoke-boots both formats.
 
+[1.13.8]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.8
 [1.13.7]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.7
 [1.13.6]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.6
 [1.13.5]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.5

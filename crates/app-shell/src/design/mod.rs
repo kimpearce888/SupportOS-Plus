@@ -235,6 +235,7 @@ pub fn install(ctx: &egui::Context) {
     use egui::TextStyle::{Body, Button, Heading, Monospace as MonoStyle, Small};
     if let Some(family) = fonts.families.get_mut(&Proportional) {
         family.push("Hack".into());
+        family.push("dejavu_sans".into());
     }
     let mut text_styles = egui::Style::default().text_styles;
     text_styles.insert(Heading, egui::FontId::new(scale::text::TITLE, Proportional));
