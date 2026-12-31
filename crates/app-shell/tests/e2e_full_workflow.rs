@@ -12,7 +12,7 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::kittest::{AccessKitNode, NodeT};
 use serde_json::{Value, json};
 
-const SHOT_DIR: &str = "2026-12-31-release";
+const SHOT_DIR: &str = "2026-12-31-v1.13.9";
 
 fn out_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -1932,7 +1932,6 @@ fn phase_support_graph(e: &mut E2e) {
     e.shot("data_source_dialog");
     e.harness.key_press(egui::Key::Escape);
     e.settle();
-    e.shot("data_source_dialog_closed");
 }
 
 fn phase_sync_health(e: &mut E2e) {

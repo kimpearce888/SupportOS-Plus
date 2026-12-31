@@ -1,0 +1,315 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = ""  value="SupportOS+"
+            TextRun  = ""  value="SupportOS+"
+          GenericContainer
+        Button  = "search (command palette)"
+        Pane
+          GenericContainer
+            Button  = "switch to dark theme"
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = ""  value="Workspace"
+                  TextRun  = ""  value="Workspace"
+                Button  = "Dashboard"
+                Button  = "Inbox"
+                Button  = "Live chats"
+                Button  = "Operations"
+                Label  = ""  value="Customers & knowledge"
+                  TextRun  = ""  value="Customers & knowledge"
+                Button  = "Customers"
+                Button  = "Organizations"
+                Button  = "Knowledge"
+                Label  = ""  value="Insights"
+                  TextRun  = ""  value="Insights"
+                Button  = "Reports"
+                Button  = "Issue Radar"
+                Button  = "Incidents"
+                Label  = ""  value="Automation & AI"
+                  TextRun  = ""  value="Automation & AI"
+                Button  = "Custom Objects"
+                Button  = "Automation"
+                Button  = "AI Center"
+                Button  = "Outreach"
+                Label  = ""  value="System"
+                  TextRun  = ""  value="System"
+                Button  = "Notifications"
+                Button  = "Search"
+                Button  = "Support Graph"
+                Button  = "Connectors"
+                Button  = "Diagnostics"
+                Button  = "Sync Health"
+                Button  = "Settings"
+                Button  = "Onboarding"
+                Button  = "Shell"
+            ScrollBar
+    Splitter  = "Resize panel"
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = ""  value="Customers"
+            TextRun  = ""  value="Customers"
+          GenericContainer
+            Button  = "Dark"
+            Button  = "Search  ⌘K"
+            Button  = "Help Scout · syncing…"
+    Pane
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Customers"
+                      TextRun  = ""  value="Customers"
+                  GenericContainer
+                    Button  = "Sync now"
+                GenericContainer
+                  GenericContainer
+                    TextInput  = ""  value="Grace"
+                      TextRun  = ""  value="Grace"
+                  GenericContainer
+                    Button  = "Search"
+                GenericContainer
+                  GenericContainer
+                    GenericContainer
+                      GenericContainer
+                        Label  = ""  value="NAME"
+                          TextRun  = ""  value="NAME"
+                        Label  = ""  value="EMAIL"
+                          TextRun  = ""  value="EMAIL"
+                        Label  = ""  value="CONVERSATIONS"
+                          TextRun  = ""  value="CONVERSATIONS"
+                        Label  = ""  value="LAST CONTACT"
+                          TextRun  = ""  value="LAST CONTACT"
+                        Label
+                          TextRun
+                  GenericContainer
+                    GenericContainer
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            GenericContainer
+                              GenericContainer
+                                Label  = ""  value="Ada Customer"
+                                  TextRun  = ""  value="Ada Customer"
+                              GenericContainer
+                                Label  = ""  value="—"
+                                  TextRun  = ""  value="—"
+                              GenericContainer
+                                Label  = ""  value="2"
+                                  TextRun  = ""  value="2"
+                              GenericContainer
+                                Label  = ""  value="Never"
+                                  TextRun  = ""  value="Never"
+                              GenericContainer
+                                Button  = "Open"
+                              GenericContainer
+                                Label  = ""  value="Grace Hopper"
+                                  TextRun  = ""  value="Grace Hopper"
+                              GenericContainer
+                                Label  = ""  value="—"
+                                  TextRun  = ""  value="—"
+                              GenericContainer
+                                Label  = ""  value="3"
+                                  TextRun  = ""  value="3"
+                              GenericContainer
+                                Label  = ""  value="Never"
+                                  TextRun  = ""  value="Never"
+                              GenericContainer
+                                Button  = "Open"
+                GenericContainer
+                  Label  = ""  value="2 customers in the local mirror"
+                    TextRun  = ""  value="2 customers in the local mirror"
+  GenericContainer
+    Unknown
+  GenericContainer
+    GenericContainer
+      GenericContainer
+        GenericContainer
+          Label  = ""  value="Ada Customer"
+            TextRun  = ""  value="Ada Customer"
+          GenericContainer
+            Button  = "close panel"
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Ada Customer"
+                      TextRun  = ""  value="Ada Customer"
+                    Label  = ""  value="—"
+                      TextRun  = ""  value="—"
+                GenericContainer
+                  GenericContainer
+                    GenericContainer
+                      Label  = ""  value="Support health"
+                        TextRun  = ""  value="Support health"
+                      GenericContainer
+                        GenericContainer
+                          Label  = ""  value="Open conversations"
+                            TextRun  = ""  value="Open conversations"
+                          Label  = ""  value="0"
+                            TextRun  = ""  value="0"
+                          Label  = ""  value="Not-good ratings (90d)"
+                            TextRun  = ""  value="Not-good ratings (90d)"
+                          Label  = ""  value="0"
+                            TextRun  = ""  value="0"
+                          Label  = ""  value="SLA breaches:"
+                            TextRun  = ""  value="SLA breaches:"
+                          Label  = ""  value="0"
+                            TextRun  = ""  value="0"
+                      Label  = ""  value="Event mix"
+                        TextRun  = ""  value="Event mix"
+                      Label  = ""  value="(no events)"
+                        TextRun  = ""  value="(no events)"
+                  GenericContainer
+                    GenericContainer
+                      Label  = ""  value="Support milestones"
+                        TextRun  = ""  value="Support milestones"
+                      Label  = ""  value="tracked SLA breaches and high-friction flags from the intelligence sweep"
+                        TextRun  = ""  value="tracked SLA breaches and "
+                        TextRun  = ""  value="high-friction flags from the "
+                        TextRun  = ""  value="intelligence sweep"
+                      GenericContainer
+                        Label  = ""  value="No milestones recorded"
+                          TextRun  = ""  value="No milestones recorded"
+                        Label  = ""  value="SLA breaches and high-friction flags appear here once the intelligence sweep records them."
+                          TextRun  = ""  value="SLA breaches and "
+                          TextRun  = ""  value="high-friction flags appear "
+                          TextRun  = ""  value="here once the intelligence "
+                          TextRun  = ""  value="sweep records them."
+                GenericContainer
+                  GenericContainer
+                    GenericContainer
+                      Label  = ""  value="Interaction profile"
+                        TextRun  = ""  value="Interaction profile"
+                    Label  = ""  value="client_kind: returning"
+                      TextRun  = ""  value="client_kind: returning"
+                    Label  = ""  value="customer_local_id: 2"
+                      TextRun  = ""  value="customer_local_id: 2"
+                    Label  = ""  value="overrides: []"
+                      TextRun  = ""  value="overrides: []"
+                    Label  = ""  value="preferences: []"
+                      TextRun  = ""  value="preferences: []"
+                    Label  = ""  value="timeline: [{"conversation_count":2,"conversation_local_ids":[2,3],"month":"2026-12","summary":"2 tickets: Billing address update · Refund for duplicate charge"}]"
+                      TextRun  = ""  value="timeline: "
+                      TextRun  = ""  value="[{"conversation_count":2,""
+                      TextRun  = ""  value="conversation_local_ids":[2,3],""
+                      TextRun  = ""  value="month":"2026-"
+                      TextRun  = ""  value="12","summary":"2 tickets: "
+                      TextRun  = ""  value="Billing address update · "
+                      TextRun  = ""  value="Refund for duplicate charge"}]"
+                  GenericContainer
+                    GenericContainer
+                      Label  = ""  value="Conversations"
+                        TextRun  = ""  value="Conversations"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            GenericContainer
+                              Label  = ""  value="#"
+                                TextRun  = ""  value="#"
+                              Label  = ""  value="SUBJECT"
+                                TextRun  = ""  value="SUBJEC"
+                                TextRun  = ""  value="T"
+                              Label  = ""  value="STATUS"
+                                TextRun  = ""  value="STATUS"
+                              Label  = ""  value="UPDATED"
+                                TextRun  = ""  value="U"
+                                TextRun  = ""  value="P"
+                                TextRun  = ""  value="D"
+                                TextRun  = ""  value="A"
+                                TextRun  = ""  value="T"
+                                TextRun  = ""  value="E"
+                                TextRun  = ""  value="D"
+                        GenericContainer
+                          GenericContainer
+                            GenericContainer
+                              GenericContainer
+                                GenericContainer
+                                  GenericContainer
+                                    GenericContainer
+                                      Label  = ""  value="779"
+                                        TextRun  = ""  value="779"
+                                    Label  = ""  value="Billing address update"
+                                      TextRun  = ""  value="Billing "
+                                      TextRun  = ""  value="addres"
+                                      TextRun  = ""  value="s "
+                                      TextRun  = ""  value="updat"
+                                      TextRun  = ""  value="e"
+                                    Label  = ""  value="2026-12-02T10:00:00Z"
+                                      TextRun  = ""  value="20"
+                                      TextRun  = ""  value="26"
+                                      TextRun  = ""  value="-"
+                                      TextRun  = ""  value="12-"
+                                      TextRun  = ""  value="02"
+                                      TextRun  = ""  value="T1"
+                                      TextRun  = ""  value="0:"
+                                      TextRun  = ""  value="00:"
+                                      TextRun  = ""  value="00"
+                                      TextRun  = ""  value="Z"
+                                    GenericContainer
+                                      Label  = ""  value="780"
+                                    Label  = ""  value="Refund for duplicate charge"
+                                    Label  = ""  value="2026-12-02T10:00:00Z"
+                          ScrollBar
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Timeline"
+                      TextRun  = ""  value="Timeline"
+                    Label  = ""  value="(no timeline events)"
+                      TextRun  = ""  value="(no timeline events)"
+                GenericContainer
+                  Label  = ""  value="Human overrides"
+                    TextRun  = ""  value="Human overrides"
+                  Label  = ""  value="a human value replaces the AI value for this customer"
+                    TextRun  = ""  value="a human value replaces the AI value for this customer"
+                  Label  = ""  value="(no client overrides)"
+                    TextRun  = ""  value="(no client overrides)"
+                  GenericContainer
+                    Label  = ""  value="field"
+                      TextRun  = ""  value="field"
+                    GenericContainer
+                      TextInput
+                        TextRun
+                    Label  = ""  value="ai"
+                      TextRun  = ""  value="ai"
+                    GenericContainer
+                      TextInput
+                        TextRun
+                    Label  = ""  value="human"
+                      TextRun  = ""  value="human"
+                    GenericContainer
+                      TextInput
+                        TextRun
+                    Label  = ""  value="reason"
+                      TextRun  = ""  value="reason"
+                    GenericContainer
+                      TextInput
+                        TextRun
+                  Label  = ""  value="Interaction overrides"
+                    TextRun  = ""  value="Interaction overrides"
+                  Label  = ""  value="pins a signal dimension (urgency, frustration, detail, response_preference) for every AI recommendation for this customer"
+                  Label  = ""  value="(no interaction overrides)"
+                  GenericContainer
+                    Label  = ""  value="field"
+                    GenericContainer
+                      TextInput
+                        TextRun
+                    Label  = ""  value="value"
+                    GenericContainer
+                      TextInput
+                        TextRun
+                    Label  = ""  value="reason"
+                    GenericContainer
+                      TextInput
+                        TextRun
+        ScrollBar

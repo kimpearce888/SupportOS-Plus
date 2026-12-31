@@ -1,3 +1,19 @@
+## [1.13.9] — 2026-12-31
+
+### Changed
+
+- **Release-gate verification release.** The complete end-to-end workflow
+  suite was run fresh against this exact build: all 23 pages, every tab,
+  every reachable control and every creation form exercised in one
+  continuous session, with every write asserted at the Help Scout boundary
+  and in SQLite. The proof pack under `docs/e2e/2026-12-31-v1.13.9/` holds
+  173 verified-distinct screenshots, 697 recorded HTTP requests, the
+  accessibility tree dumps and the database evidence (all 8 outbound jobs
+  confirmed; the v1.13.7 webhook self-heal re-proven: a stale 9-event hook
+  re-registered with all 29 documented events and the old twin deleted).
+  No product defects surfaced; the build ships unchanged apart from this
+  verification.
+
 ## [1.13.8] — 2026-12-31
 
 ### Fixed
@@ -2089,6 +2105,7 @@ verified end-to-end by the tag-triggered release pipeline.
 - CI: fmt + clippy (`-D warnings`) + tests + cargo-deny on every push,
   plus a package job that builds and smoke-boots both formats.
 
+[1.13.9]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.9
 [1.13.8]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.8
 [1.13.7]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.7
 [1.13.6]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.6
