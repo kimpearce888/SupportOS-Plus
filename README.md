@@ -214,6 +214,7 @@ It moved. On first launch the app renames the legacy `supportos-plusplus` direct
 
 ## Project
 
+- **Production readiness:** [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md) — the closed checklist, known limitations, and three commands that re-prove it
 - **User manual:** [docs/USER_MANUAL.md](docs/USER_MANUAL.md)
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 - **Security policy:** [SECURITY.md](SECURITY.md) · **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md) · **Code of conduct:** [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
