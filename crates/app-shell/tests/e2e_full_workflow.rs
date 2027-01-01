@@ -1282,9 +1282,27 @@ fn write_control_coverage() {
     for (page, (total, gap)) in &per_page {
         out.push_str(&format!("{page}: {} controls, {} untouched\n", total, gap));
     }
+    let touched_labels: std::collections::BTreeSet<String> = ledger
+        .iter()
+        .filter(|(_, (seen, touched))| *seen && *touched)
+        .map(|(key, _)| {
+            key.splitn(3, '|')
+                .nth(2)
+                .map(normalize_label)
+                .unwrap_or_default()
+        })
+        .collect();
     let unexplained: Vec<String> = untouched
         .iter()
         .filter(|key| {
+            let label = key
+                .splitn(3, '|')
+                .nth(2)
+                .map(normalize_label)
+                .unwrap_or_default();
+            if touched_labels.contains(&label) {
+                return false;
+            }
             let mut parts = key.splitn(3, '|');
             let page = parts.next().unwrap_or("");
             let role = parts.next().unwrap_or("");

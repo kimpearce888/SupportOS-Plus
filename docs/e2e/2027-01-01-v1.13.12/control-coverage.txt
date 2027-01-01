@@ -449,17 +449,27 @@ Outreach | TextInput | Description | touched
 Outreach | TextInput | Name | touched
 Outreach | TextInput | Reason | touched
 Outreach | TextInput | Subject | touched
+Reports | Button | AI attribute share | touched
 Reports | Button | Ada Lovelace | touched
-Reports | Button | Assignee | touched
+Reports | Button | Agent replies | touched
+Reports | Button | Avg customer effort | UNTOUCHED
+Reports | Button | Avg customer waiting (hours) | UNTOUCHED
+Reports | Button | Avg first response time (minutes) | touched
+Reports | Button | Avg resolution time (minutes) | UNTOUCHED
+Reports | Button | Avg time in custom state (hours) | UNTOUCHED
 Reports | Button | Billing | touched
+Reports | Button | Campaign messages sent | UNTOUCHED
+Reports | Button | Campaign replies | UNTOUCHED
+Reports | Button | Campaign reply rate | UNTOUCHED
 Reports | Button | Cancel running sync | UNTOUCHED
-Reports | Button | Channel | UNTOUCHED
 Reports | Button | Channels — Chat report | touched
 Reports | Button | Channels — Email report | UNTOUCHED
 Reports | Button | Channels — Phone report | UNTOUCHED
+Reports | Button | Closures | touched
 Reports | Button | Company — Company drilldown | UNTOUCHED
 Reports | Button | Company — Company overall | UNTOUCHED
 Reports | Button | Company — Customers helped | UNTOUCHED
+Reports | Button | Conversations | UNTOUCHED
 Reports | Button | Conversations — Busy times | UNTOUCHED
 Reports | Button | Conversations — Conversations drilldown | UNTOUCHED
 Reports | Button | Conversations — Conversations overall | UNTOUCHED
@@ -468,38 +478,35 @@ Reports | Button | Conversations — New conversations | UNTOUCHED
 Reports | Button | Conversations — New conversations drilldown | UNTOUCHED
 Reports | Button | Conversations — Received messages | UNTOUCHED
 Reports | Button | Conversations — Volume by channel | UNTOUCHED
-Reports | Button | Custom state | UNTOUCHED
-Reports | Button | Day | UNTOUCHED
+Reports | Button | Custom state changes | UNTOUCHED
+Reports | Button | Customer replies | touched
 Reports | Button | Docs — Docs overall | UNTOUCHED
 Reports | Button | Fetch from Help Scout | touched
+Reports | Button | First responses | touched
 Reports | Button | Generate digest now | touched
 Reports | Button | Happiness — Happiness overall | UNTOUCHED
 Reports | Button | Happiness — Happiness ratings | UNTOUCHED
-Reports | Button | Issue | UNTOUCHED
+Reports | Button | High-friction share | UNTOUCHED
+Reports | Button | High-priority share | UNTOUCHED
+Reports | Button | Issue-linked share | UNTOUCHED
 Reports | Button | Kim Pearce | touched
-Reports | Button | Mailbox | UNTOUCHED
-Reports | Button | Month | UNTOUCHED
-Reports | Button | No grouping (total) | UNTOUCHED
 Reports | Button | Ping now | UNTOUCHED
-Reports | Button | Priority | UNTOUCHED
 Reports | Button | Productivity — First response time | UNTOUCHED
 Reports | Button | Productivity — Productivity overall | UNTOUCHED
 Reports | Button | Productivity — Replies sent | UNTOUCHED
 Reports | Button | Productivity — Resolution time | UNTOUCHED
 Reports | Button | Productivity — Resolved conversations | UNTOUCHED
 Reports | Button | Productivity — Response time | UNTOUCHED
-Reports | Button | Response state | UNTOUCHED
 Reports | Button | Run incremental sync | UNTOUCHED
 Reports | Button | Run initial sync | UNTOUCHED
 Reports | Button | Run reconcile | UNTOUCHED
 Reports | Button | Run report | touched
+Reports | Button | SLA breached conversations | UNTOUCHED
 Reports | Button | Save | touched
 Reports | Button | Save thresholds | touched
-Reports | Button | Status | UNTOUCHED
 Reports | Button | Support | touched
 Reports | Button | Sync now | touched
-Reports | Button | Tag | UNTOUCHED
-Reports | Button | Team | UNTOUCHED
+Reports | Button | Unique customers | touched
 Reports | Button | Users & teams — User chat | UNTOUCHED
 Reports | Button | Users & teams — User conversation history | UNTOUCHED
 Reports | Button | Users & teams — User customers helped | UNTOUCHED
@@ -509,16 +516,21 @@ Reports | Button | Users & teams — User ratings | UNTOUCHED
 Reports | Button | Users & teams — User replies | UNTOUCHED
 Reports | Button | Users & teams — User resolutions | UNTOUCHED
 Reports | Button | Users & teams — Users & teams overall | UNTOUCHED
-Reports | Button | Week | UNTOUCHED
 Reports | Button | active | touched
 Reports | Button | closed | touched
 Reports | Button | days | touched
-Reports | Button | grouped by: Assignee | touched
 Reports | Button | grouped by: Day | touched
 Reports | Button | label A→Z | touched
 Reports | Button | metric ↑ | touched
 Reports | Button | metric ↓ | touched
+Reports | Button | metric: AI attribute share | touched
+Reports | Button | metric: Agent replies | touched
+Reports | Button | metric: Avg first response time (minutes) | touched
+Reports | Button | metric: Closures | touched
 Reports | Button | metric: Conversations | touched
+Reports | Button | metric: Customer replies | touched
+Reports | Button | metric: First responses | touched
+Reports | Button | metric: Unique customers | touched
 Reports | Button | pending | touched
 Reports | Button | report: Channels — Chat report | touched
 Reports | Button | report: Company — Company overall | touched
@@ -645,7 +657,7 @@ Onboarding: 2 controls, 0 untouched
 Operations: 33 controls, 19 untouched
 Organizations: 9 controls, 1 untouched
 Outreach: 32 controls, 3 untouched
-Reports: 103 controls, 52 untouched
+Reports: 115 controls, 52 untouched
 Search: 10 controls, 4 untouched
 Settings: 47 controls, 7 untouched
 Shell: 1 controls, 0 untouched
@@ -653,7 +665,7 @@ Support Graph: 10 controls, 8 untouched
 Sync Health: 5 controls, 0 untouched
 
 == totals ==
-626 controls seen; 455 interacted with; 170 listed with a reason; 1 unexplained
+638 controls seen; 467 interacted with; 171 listed with a reason; 0 unexplained
 LISTED AI Center|Button|Cancel :: dialog dismiss affordance; the suite closes dialogs with Escape
 LISTED AI Center|Button|Disable AI :: global toggle clicked from a non-native page; recorded under the page the app showed at click time
 LISTED AI Center|Button|LM Studio (local) — http:// . . . : /v :: provider endpoint button whose label embeds the endpoint URL typed during the run; the provider pick is exercised
@@ -754,13 +766,20 @@ LISTED Organizations|Button|Delete :: edit/delete affordance on a record the wor
 LISTED Outreach|Button|Delete :: edit/delete affordance on a record the workflow created and verified; deletion is covered on saved views
 LISTED Outreach|Button|Save Changes :: edit/delete affordance on a record the workflow created and verified; deletion is covered on saved views
 LISTED Outreach|Button|close :: dialog dismiss affordance; the suite closes dialogs with Escape
+LISTED Reports|Button|Avg customer effort :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Avg customer waiting (hours) :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Avg resolution time (minutes) :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Avg time in custom state (hours) :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Campaign messages sent :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Campaign replies :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Campaign reply rate :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Cancel running sync :: report drill-down or picker option rendered only with populated report data or inside an open picker
-LISTED Reports|Button|Channel :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Channels — Email report :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Channels — Phone report :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Company — Company drilldown :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Company — Company overall :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Company — Customers helped :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Conversations :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Conversations — Busy times :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Conversations — Conversations drilldown :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Conversations — Conversations overall :: report drill-down or picker option rendered only with populated report data or inside an open picker
@@ -769,30 +788,24 @@ LISTED Reports|Button|Conversations — New conversations :: report drill-down o
 LISTED Reports|Button|Conversations — New conversations drilldown :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Conversations — Received messages :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Conversations — Volume by channel :: report drill-down or picker option rendered only with populated report data or inside an open picker
-LISTED Reports|Button|Custom state :: report drill-down or picker option rendered only with populated report data or inside an open picker
-LISTED Reports|Button|Day :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Custom state changes :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Docs — Docs overall :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Happiness — Happiness overall :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Happiness — Happiness ratings :: report drill-down or picker option rendered only with populated report data or inside an open picker
-LISTED Reports|Button|Issue :: report drill-down or picker option rendered only with populated report data or inside an open picker
-LISTED Reports|Button|Mailbox :: report drill-down or picker option rendered only with populated report data or inside an open picker
-LISTED Reports|Button|Month :: report drill-down or picker option rendered only with populated report data or inside an open picker
-LISTED Reports|Button|No grouping (total) :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|High-friction share :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|High-priority share :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Issue-linked share :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Ping now :: report drill-down or picker option rendered only with populated report data or inside an open picker
-LISTED Reports|Button|Priority :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Productivity — First response time :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Productivity — Productivity overall :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Productivity — Replies sent :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Productivity — Resolution time :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Productivity — Resolved conversations :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Productivity — Response time :: report drill-down or picker option rendered only with populated report data or inside an open picker
-LISTED Reports|Button|Response state :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Run incremental sync :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Run initial sync :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Run reconcile :: report drill-down or picker option rendered only with populated report data or inside an open picker
-LISTED Reports|Button|Status :: report drill-down or picker option rendered only with populated report data or inside an open picker
-LISTED Reports|Button|Tag :: report drill-down or picker option rendered only with populated report data or inside an open picker
-LISTED Reports|Button|Team :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|SLA breached conversations :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Users & teams — User chat :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Users & teams — User conversation history :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Users & teams — User customers helped :: report drill-down or picker option rendered only with populated report data or inside an open picker
@@ -802,7 +815,6 @@ LISTED Reports|Button|Users & teams — User ratings :: report drill-down or pic
 LISTED Reports|Button|Users & teams — User replies :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Users & teams — User resolutions :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|Button|Users & teams — Users & teams overall :: report drill-down or picker option rendered only with populated report data or inside an open picker
-LISTED Reports|Button|Week :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|TextInput| :: unlabelled input; exercised through its owning form flow
 LISTED Reports|TextInput|First response hours :: report drill-down or picker option rendered only with populated report data or inside an open picker
 LISTED Reports|TextInput|Resolution hours :: report drill-down or picker option rendered only with populated report data or inside an open picker
@@ -815,6 +827,7 @@ LISTED Settings|Button|Dismiss :: confirmation or dismiss affordance whose label
 LISTED Settings|Button|Really Delete Everything :: confirmation or dismiss affordance whose label depends on the dialog state reached
 LISTED Settings|Button|Save Hours :: exercised in the settings walk; the ledger key varies with which settings tab was active when audited
 LISTED Settings|Button|close :: dialog dismiss affordance; the suite closes dialogs with Escape
+LISTED Settings|TextInput|Days ( =Sun… =Sat) :: exercised in the settings walk; the ledger key varies with which settings tab was active when audited
 LISTED Settings|TextInput|Timezone :: exercised in the settings walk; the ledger key varies with which settings tab was active when audited
 LISTED Support Graph|Button|Cancel :: connector-row action rendered only when a connector row is selected in the graph
 LISTED Support Graph|Button|Delete :: edit/delete affordance on a record the workflow created and verified; deletion is covered on saved views
