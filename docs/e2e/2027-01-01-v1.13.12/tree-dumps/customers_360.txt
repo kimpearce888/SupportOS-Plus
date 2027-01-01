@@ -97,20 +97,6 @@ Window
                           GenericContainer
                             GenericContainer
                               GenericContainer
-                                Label  = ""  value="Ada Customer"
-                                  TextRun  = ""  value="Ada Customer"
-                              GenericContainer
-                                Label  = ""  value="—"
-                                  TextRun  = ""  value="—"
-                              GenericContainer
-                                Label  = ""  value="2"
-                                  TextRun  = ""  value="2"
-                              GenericContainer
-                                Label  = ""  value="Never"
-                                  TextRun  = ""  value="Never"
-                              GenericContainer
-                                Button  = "Open"
-                              GenericContainer
                                 Label  = ""  value="Grace Hopper"
                                   TextRun  = ""  value="Grace Hopper"
                               GenericContainer
@@ -119,6 +105,20 @@ Window
                               GenericContainer
                                 Label  = ""  value="3"
                                   TextRun  = ""  value="3"
+                              GenericContainer
+                                Label  = ""  value="Never"
+                                  TextRun  = ""  value="Never"
+                              GenericContainer
+                                Button  = "Open"
+                              GenericContainer
+                                Label  = ""  value="Ada Customer"
+                                  TextRun  = ""  value="Ada Customer"
+                              GenericContainer
+                                Label  = ""  value="—"
+                                  TextRun  = ""  value="—"
+                              GenericContainer
+                                Label  = ""  value="2"
+                                  TextRun  = ""  value="2"
                               GenericContainer
                                 Label  = ""  value="Never"
                                   TextRun  = ""  value="Never"
@@ -133,8 +133,8 @@ Window
     GenericContainer
       GenericContainer
         GenericContainer
-          Label  = ""  value="Ada Customer"
-            TextRun  = ""  value="Ada Customer"
+          Label  = ""  value="Grace Hopper"
+            TextRun  = ""  value="Grace Hopper"
           GenericContainer
             Button  = "close panel"
         GenericContainer
@@ -143,8 +143,8 @@ Window
               GenericContainer
                 GenericContainer
                   GenericContainer
-                    Label  = ""  value="Ada Customer"
-                      TextRun  = ""  value="Ada Customer"
+                    Label  = ""  value="Grace Hopper"
+                      TextRun  = ""  value="Grace Hopper"
                     Label  = ""  value="—"
                       TextRun  = ""  value="—"
                 GenericContainer
@@ -191,45 +191,72 @@ Window
                     GenericContainer
                       Label  = ""  value="Interaction profile"
                         TextRun  = ""  value="Interaction profile"
+                    Label  = ""  value="baseline: {"conversation_count":3,"customer_local_id":1,"dimensions":[{"confidence":"low","dimension":"detail","last_observed":"2026-12-01 10:00:00","observation_count":1,"typical_value":"very_low"},{"confidence":"low","dimension":"directness","last_observed":"2026-12-01 10:00:00","observation_count":1,"typical_value":"conversational"},{"confidence":"low","dimension":"expectation","last_observed":"2026-12-01 10:00:00","observation_count":1,"typical_value":"information"},{"confidence":"low","dimension":"frustration","last_observed":"2026-12-01 10:00:00","observation_count":1,"typical_value":"none"},{"confidence":"low","dimension":"question_structure","last_observed":"2026-12-01 10:00:00","observation_count":1,"typical_value":"troubleshooting_oriented"},{"confidence":"low","dimension":"technical_language","last_observed":"2026-12-01 10:00:00","observation_count":1,"typical_value":"non_technical"},{"confidence":"low","dimension":"tone","last_observed":"2026-12-01 10:00:00","observation_count":1,"typical_value":"neutral"},{"confidence":"low","dimension":"urgency","last_observed":"2026-12-01 10:00:00","observation_count":1,"typical_value":"none"}],"last_updated":"2027-01-01 18:34:23","observation_count":8,"profile_version":13}"
+                      TextRun  = ""  value="baseline: "
+                      TextRun  = ""  value="{"conversation_count":3,""
+                      TextRun  = ""  value="customer_local_id":1,""
+                      TextRun  = ""  value="dimensions":[{"confidence":""
+                      TextRun  = ""  value="low","dimension":"detail","last_"
+                      TextRun  = ""  value="observed":"2026-12-01 "
+                      TextRun  = ""  value="10:00:00","observation_count":"
+                      TextRun  = ""  value="1,"typical_value":"very_low"},{""
+                      TextRun  = ""  value="confidence":"low","dimension":"
+                      TextRun  = ""  value=""directness","last_observed":""
+                      TextRun  = ""  value="2026-12-01 "
+                      TextRun  = ""  value="10:00:00","observation_count":"
+                      TextRun  = ""  value="1,"typical_value":""
+                      TextRun  = ""  value="conversational"},{"confidence":"
+                      TextRun  = ""  value=""low","dimension":""
+                      TextRun  = ""  value="expectation","last_observed":""
+                      TextRun  = ""  value="2026-12-01 "
+                      TextRun  = ""  value="10:00:00","observation_count":"
+                      TextRun  = ""  value="1,"typical_value":"information"}"
+                      TextRun  = ""  value=",{"confidence":"low",""
+                      TextRun  = ""  value="dimension":"frustration","last_"
+                      TextRun  = ""  value="observed":"2026-12-01 "
+                      TextRun  = ""  value="10:00:00","observation_count":"
+                      TextRun  = ""  value="1,"typical_value":"none"},{""
+                      TextRun  = ""  value="confidence":"low","dimension":"
+                      TextRun  = ""  value=""question_structure","last_"
+                      TextRun  = ""  value="observed":"2026-12-01 "
+                      TextRun  = ""  value="10:00:00","observation_count":"
+                      TextRun  = ""  value="1,"typical_value":""
+                      TextRun  = ""  value="troubleshooting_oriented"},{""
+                      TextRun  = ""  value="confidence":"low","dimension":"
+                      TextRun  = ""  value=""technical_language","last_"
+                      TextRun  = ""  value="observed":"2026-12-01 "
+                      TextRun  = ""  value="10:00:00","observation_count":"
+                      TextRun  = ""  value="1,"typical_value":"non_"
+                      TextRun  = ""  value="technical"},{"confidence":"low","
+                      TextRun  = ""  value=""dimension":"tone","last_"
+                      TextRun  = ""  value="observed":"2026-12-01 "
+                      TextRun  = ""  value="10:00:00","observation_count":"
+                      TextRun  = ""  value="1,"typical_value":"neutral"},{""
+                      TextRun  = ""  value="confidence":"low","dimension":"
+                      TextRun  = ""  value=""urgency","last_observed":""
+                      TextRun  = ""  value="2026-12-01 "
+                      TextRun  = ""  value="10:00:00","observation_count":"
+                      TextRun  = ""  value="1,"typical_value":"none"}],"last_"
+                      TextRun  = ""  value="updated":"2027-01-01 "
+                      TextRun  = ""  value="18:34:23","observation_count":"
+                      TextRun  = ""  value="8,"profile_version":13}"
                     Label  = ""  value="client_kind: returning"
-                      TextRun  = ""  value="client_kind: returning"
-                    Label  = ""  value="customer_local_id: 2"
-                      TextRun  = ""  value="customer_local_id: 2"
+                    Label  = ""  value="customer_local_id: 1"
                     Label  = ""  value="overrides: []"
-                      TextRun  = ""  value="overrides: []"
+                    Label  = ""  value="playbook: {"avoid":["long background explanations"],"best_explanation_style":"Short paragraphs, plain language.","best_opening":"Friendly greeting, then the answer with brief context.","best_troubleshooting_style":"Direct fix with a short explanation."}"
                     Label  = ""  value="preferences: []"
-                      TextRun  = ""  value="preferences: []"
-                    Label  = ""  value="timeline: [{"conversation_count":2,"conversation_local_ids":[2,3],"month":"2026-12","summary":"2 tickets: Billing address update · Refund for duplicate charge"}]"
-                      TextRun  = ""  value="timeline: "
-                      TextRun  = ""  value="[{"conversation_count":2,""
-                      TextRun  = ""  value="conversation_local_ids":[2,3],""
-                      TextRun  = ""  value="month":"2026-"
-                      TextRun  = ""  value="12","summary":"2 tickets: "
-                      TextRun  = ""  value="Billing address update · "
-                      TextRun  = ""  value="Refund for duplicate charge"}]"
+                    Label  = ""  value="timeline: [{"conversation_count":3,"conversation_local_ids":[1,4,5],"month":"2026-12","summary":"3 tickets: Login broken · Chat: login loop …"}]"
                   GenericContainer
                     GenericContainer
                       Label  = ""  value="Conversations"
-                        TextRun  = ""  value="Conversations"
                       GenericContainer
                         GenericContainer
                           GenericContainer
                             GenericContainer
                               Label  = ""  value="#"
-                                TextRun  = ""  value="#"
                               Label  = ""  value="SUBJECT"
-                                TextRun  = ""  value="SUBJEC"
-                                TextRun  = ""  value="T"
                               Label  = ""  value="STATUS"
-                                TextRun  = ""  value="STATUS"
                               Label  = ""  value="UPDATED"
-                                TextRun  = ""  value="U"
-                                TextRun  = ""  value="P"
-                                TextRun  = ""  value="D"
-                                TextRun  = ""  value="A"
-                                TextRun  = ""  value="T"
-                                TextRun  = ""  value="E"
-                                TextRun  = ""  value="D"
                         GenericContainer
                           GenericContainer
                             GenericContainer
@@ -237,66 +264,44 @@ Window
                                 GenericContainer
                                   GenericContainer
                                     GenericContainer
-                                      Label  = ""  value="779"
-                                        TextRun  = ""  value="779"
-                                    Label  = ""  value="Billing address update"
-                                      TextRun  = ""  value="Billing "
-                                      TextRun  = ""  value="addres"
-                                      TextRun  = ""  value="s "
-                                      TextRun  = ""  value="updat"
-                                      TextRun  = ""  value="e"
+                                      Label  = ""  value="778"
+                                    Label  = ""  value="Login broken"
                                     Label  = ""  value="2026-12-02T10:00:00Z"
-                                      TextRun  = ""  value="20"
-                                      TextRun  = ""  value="26"
-                                      TextRun  = ""  value="-"
-                                      TextRun  = ""  value="12-"
-                                      TextRun  = ""  value="02"
-                                      TextRun  = ""  value="T1"
-                                      TextRun  = ""  value="0:"
-                                      TextRun  = ""  value="00:"
-                                      TextRun  = ""  value="00"
-                                      TextRun  = ""  value="Z"
                                     GenericContainer
-                                      Label  = ""  value="780"
-                                    Label  = ""  value="Refund for duplicate charge"
+                                      Label  = ""  value="781"
+                                    Label  = ""  value="Chat: login loop"
+                                    Label  = ""  value="2026-12-02T10:00:00Z"
+                                    GenericContainer
+                                      Label  = ""  value="782"
+                                    Label  = ""  value="Export broken"
                                     Label  = ""  value="2026-12-02T10:00:00Z"
                           ScrollBar
                 GenericContainer
                   GenericContainer
                     Label  = ""  value="Timeline"
-                      TextRun  = ""  value="Timeline"
                     Label  = ""  value="(no timeline events)"
-                      TextRun  = ""  value="(no timeline events)"
                 GenericContainer
                   Label  = ""  value="Human overrides"
-                    TextRun  = ""  value="Human overrides"
                   Label  = ""  value="a human value replaces the AI value for this customer"
-                    TextRun  = ""  value="a human value replaces the AI value for this customer"
                   Label  = ""  value="(no client overrides)"
-                    TextRun  = ""  value="(no client overrides)"
                   GenericContainer
                     Label  = ""  value="field"
-                      TextRun  = ""  value="field"
                     GenericContainer
                       TextInput
                         TextRun
                     Label  = ""  value="ai"
-                      TextRun  = ""  value="ai"
                     GenericContainer
                       TextInput
                         TextRun
                     Label  = ""  value="human"
-                      TextRun  = ""  value="human"
                     GenericContainer
                       TextInput
                         TextRun
                     Label  = ""  value="reason"
-                      TextRun  = ""  value="reason"
                     GenericContainer
                       TextInput
                         TextRun
                   Label  = ""  value="Interaction overrides"
-                    TextRun  = ""  value="Interaction overrides"
                   Label  = ""  value="pins a signal dimension (urgency, frustration, detail, response_preference) for every AI recommendation for this customer"
                   Label  = ""  value="(no interaction overrides)"
                   GenericContainer
