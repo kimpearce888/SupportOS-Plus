@@ -1,14 +1,3 @@
-//! Seeds Help Scout credentials into a real data directory through the
-//! product's own storage path (envelope encryption, secrets.key handling),
-//! so the packaged release binary can be exercised end to end against a
-//! local Help Scout mock.
-//!
-//! Never runs in CI: it is `#[ignore]`-gated and requires SPP_SEED_DATA_DIR.
-//!
-//!   cargo test -p supportos-plus-app-shell --test prod_e2e_seed -- --ignored
-//!       (with SPP_SEED_DATA_DIR pointing at the directory the packaged
-//!        binary will use via SPP_DATA_DIR)
-
 use std::path::PathBuf;
 
 #[test]
