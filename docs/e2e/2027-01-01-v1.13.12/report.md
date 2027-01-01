@@ -106,3 +106,37 @@ on any application error, verifies the first-run experience, and verifies
 that an idle account stops syncing. 638 distinct controls; 467 exercised
 directly; 171 listed by name with the reason they were not; zero defects
 unaccounted for.
+
+## Product-binary verification (2027-01-01, rebuilt sandbox)
+
+Everything above proves the source. A later pass proved the **product**:
+the release artifacts themselves, downloaded from GitHub and
+checksum-verified, were executed as users run them.
+
+- The extracted x86_64 AppImage binary boots headlessly through its
+  built-in smoke mode: 69 migrations, workers armed, automatic backup,
+  24 pages rendered (4,379 shapes), exit 0. The v1.13.11 and v1.13.8
+  binaries pass identically.
+- The same binary ran in a real X11 window (Xvfb + wgpu on lavapipe)
+  against a standalone local Help Scout mock. Credentials were seeded
+  through the product's own envelope-encryption path. Its first sync
+  fired 30 s after boot: 19/19 resources, 32 records, 0 errors, state
+  LIVE; the adaptive cadence then backed off from 30 s to 60 s as the
+  account went quiet. 98 real HTTP calls were recorded from the packaged
+  binary, including the client-credentials token exchange.
+- The real dashboard window (`product-binary/prod-shot1.png`) shows
+  `v1.13.12`, "Help Scout : synced 43s ago", and metrics that exactly
+  match the synced data (Active 3, Pending 1, Unassigned 1, Backlog 4).
+- After the run: 5 conversations, 2 customers, 2 mailboxes in the real
+  database, zero error-level application errors.
+- Upgrade paths: databases created by the v1.13.11 and v1.13.8 release
+  binaries both open in v1.13.12 with all 24 pages rendering and user
+  data intact.
+- The .deb layout (binary, desktop entry, hicolor icons, copyright) and
+  every install claim in `USER_MANUAL` section 3/7 were verified against
+  the artifacts.
+
+Full details: `product-binary/product-binary-evidence.txt`. No product
+defect was found in this pass — no re-release was needed; the
+verification tooling (credential seeder, standalone mock, sandbox
+bootstrap) is committed as test infrastructure.

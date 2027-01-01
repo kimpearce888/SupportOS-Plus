@@ -1,0 +1,96 @@
+PRODUCT-BINARY EVIDENCE — SupportOS+ 1.13.12 (the published release artifacts, not a test build)
+
+Run date: 2027-01-01 (rebuilt sandbox, no prior state)
+
+== 1. The packaged product boots headlessly (SPP_SMOKE on the extracted release binary) ==
+x86_64 AppImage extracted (squashfs) and executed directly:
+  - 69 schema migrations applied on a fresh data dir
+  - boot services built, adaptive auto-sync armed (quiet ceiling 1 min), automatic backup created
+  - loopback listener bound, 24 pages rendered (4,379 shapes), clean exit 0
+The same smoke passes for the v1.13.11 and v1.13.8 binaries (identical 4,379 shapes).
+
+== 2. The packaged product syncs end-to-end over real HTTP ==
+The real binary ran in full UI mode under Xvfb (wgpu on lavapipe), pointed at a
+standalone local Help Scout mock (scripts/prod_mock_server.py) via HELPSCOUT_API_BASE.
+Credentials were seeded through the product's own storage path
+(crates/app-shell/tests/prod_e2e_seed.rs: envelope encryption + secrets.key).
+
+Boot log: boot services built, mode: Real
+Timeline (from the binary's own log):
+  +30s   first sync: starting the initial pull (state NEW, 19 resources)
+  +31s   initial run finished: 19/19 resources, 32 records, 0 errors, state LIVE
+  +61s   incremental tick: 21 records re-read, fresh=0  -> back-off engaged
+  +121s  next incremental tick (60 s gap: 30 s busy -> 60 s quiet cadence)
+
+Mock HTTP boundary (the REAL binary's actual requests):
+    3 GET /v2/customer-properties
+    1 GET /v2/customers/900/chats
+    1 GET /v2/customers/900/emails
+    1 GET /v2/customers/900/phones
+    1 GET /v2/customers/900/social-profiles
+    1 GET /v2/customers/900/websites
+    1 GET /v2/customers/901/chats
+    1 GET /v2/customers/901/emails
+    1 GET /v2/customers/901/phones
+    1 GET /v2/customers/901/social-profiles
+    1 GET /v2/customers/901/websites
+   12 GET /v2/mailboxes
+    3 GET /v2/mailboxes/1/fields
+    3 GET /v2/mailboxes/1/folders
+    3 GET /v2/mailboxes/1/saved-replies
+    3 GET /v2/mailboxes/1/saved-replies/51
+    3 GET /v2/mailboxes/1/saved-replies/52
+    3 GET /v2/mailboxes/2/fields
+    3 GET /v2/mailboxes/2/folders
+    3 GET /v2/mailboxes/2/saved-replies
+    3 GET /v2/mailboxes/2/saved-replies/51
+    3 GET /v2/mailboxes/2/saved-replies/52
+    3 GET /v2/organizations
+    3 GET /v2/organizations/5
+    6 GET /v2/organizations/properties
+    3 GET /v2/tags
+    3 GET /v2/teams
+    3 GET /v2/teams/61/members
+    3 GET /v2/users
+    1 GET /v2/users/42/status
+    1 GET /v2/users/43/status
+    1 GET /v2/users/me
+    3 GET /v2/workflows
+    3 GET /v3/conversations
+    1 GET /v3/conversations/778/threads
+    1 GET /v3/conversations/779/threads
+    1 GET /v3/conversations/780/threads
+    1 GET /v3/conversations/781/threads
+    1 GET /v3/conversations/782/threads
+    3 GET /v3/customers
+    1 GET /v3/system-users
+    1 POST /v2/oauth2/token
+  total 98 calls from the packaged binary
+
+== 3. The real window ==
+product-binary/prod-shot1.png: the dashboard rendered by the published binary:
+  header shows v1.13.12 and "Help Scout : synced 43s ago";
+  Active 3 / Pending 1 / Unassigned 1 / Backlog(7d stale) 4 — exactly the fixture
+  data (5 conversations: 3 active, 1 pending, 1 closed created 2026-12-01, outside
+  the 30-day chart window, hence New 0 and no chart points).
+product-binary/prod-shot2.png: same window later in the run.
+
+== 4. Database after the real run ==
+conversations 5, customers 2, mailboxes 2, users 2, tags 5
+sync_runs: initial LIVE 19/19 resources 32 records 0 errors; incrementals LIVE 0 errors
+application_errors at error level: 0
+
+== 5. Distribution artifacts ==
+- deb layout: /usr/bin/supportos-plus, applications/supportos-plus.desktop,
+  hicolor icons 32/128/256/1024, copyright — matches USER_MANUAL section 3 exactly
+- deb Depends: libc6>=2.35 + X11/wayland/GL stack; both binaries ldd-clean on Debian trixie
+- USER_MANUAL claims verified against the binary: data folder ~/.local/share/supportos-plus,
+  secrets.key + db + backups/ + instance.lock present, default window 1180x760,
+  single-instance lock, SHA256SUMS.txt verification flow
+
+== 6. Upgrade path with real prior artifacts ==
+- v1.13.11-created DB (schema 60 + marker settings row) opened by v1.13.12: smoke exit 0,
+  all 24 pages render, marker row survives
+- v1.13.8-created DB opened by v1.13.12: smoke exit 0, marker row survives
+(1.13.x releases share schema version 60; the opening path is still exercised against
+ binaries that created the DB.)
