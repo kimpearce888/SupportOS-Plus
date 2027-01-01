@@ -1,0 +1,236 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = ""  value="SupportOS+"
+            TextRun  = ""  value="SupportOS+"
+          GenericContainer
+        Button  = "search (command palette)"
+        Pane
+          GenericContainer
+            Button  = "switch to dark theme"
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = ""  value="Workspace"
+                  TextRun  = ""  value="Workspace"
+                Button  = "Dashboard"
+                Button  = "Inbox"
+                Button  = "Live chats"
+                Button  = "Operations"
+                Label  = ""  value="Customers & knowledge"
+                  TextRun  = ""  value="Customers & knowledge"
+                Button  = "Customers"
+                Button  = "Organizations"
+                Button  = "Knowledge"
+                Label  = ""  value="Insights"
+                  TextRun  = ""  value="Insights"
+                Button  = "Reports"
+                Button  = "Issue Radar"
+                Button  = "Incidents"
+                Label  = ""  value="Automation & AI"
+                  TextRun  = ""  value="Automation & AI"
+                Button  = "Custom Objects"
+                Button  = "Automation"
+                Button  = "AI Center"
+                Button  = "Outreach"
+                Label  = ""  value="System"
+                  TextRun  = ""  value="System"
+                Button  = "Notifications"
+                Button  = "Search"
+                Button  = "Support Graph"
+                Button  = "Connectors"
+                Button  = "Diagnostics"
+                Button  = "Sync Health"
+                Button  = "Settings"
+                Button  = "Onboarding"
+                Button  = "Shell"
+            ScrollBar
+    Splitter  = "Resize panel"
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = ""  value="Inbox"
+            TextRun  = ""  value="Inbox"
+          GenericContainer
+            Button  = "Dark"
+            Button  = "Search  ⌘K"
+            Button  = "Help Scout · synced 3s ago"
+    Pane
+      GenericContainer
+        Pane
+          GenericContainer
+            GenericContainer
+              Button  = "All 5"
+              Button  = "Active 3"
+              Button  = "Pending 1"
+              Button  = "Closed 1"
+            Label  = ""  value="All"
+              TextRun  = ""  value="All"
+            Label  = ""  value="5 of 5 conversations"
+              TextRun  = ""  value="5 of 5 conversations"
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  TextInput
+                    TextRun
+                GenericContainer
+                  TextInput
+                    TextRun
+              GenericContainer
+                Button  = "Apply"
+            GenericContainer
+              Button  = "Filters"
+              Button  = "Reset"
+              GenericContainer
+                Button  = "Sync now"
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Grace Hopper"
+                      TextRun  = ""  value="Grace Hopper"
+                    GenericContainer
+                      Label  = ""  value="2026-12-02 10:00"
+                        TextRun  = ""  value="2026-12-02 10:00"
+                  Label  = ""  value="#778  Login broken"
+                    TextRun  = ""  value="#778  Login broken"
+                  GenericContainer
+                    Label  = ""  value="Kim Pearce"
+                      TextRun  = ""  value="Kim Pearce"
+                    GenericContainer
+                ListItem  = "#778  Login broken"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Ada Customer"
+                      TextRun  = ""  value="Ada Customer"
+                    GenericContainer
+                      Label  = ""  value="2026-12-02 10:00"
+                        TextRun  = ""  value="2026-12-02 10:00"
+                  Label  = ""  value="#779  Billing address update"
+                    TextRun  = ""  value="#779  Billing address update"
+                  GenericContainer
+                    Label  = ""  value="Unassigned"
+                      TextRun  = ""  value="Unassigned"
+                    GenericContainer
+                ListItem  = "#779  Billing address update"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Ada Customer"
+                      TextRun  = ""  value="Ada Customer"
+                    GenericContainer
+                      Label  = ""  value="2026-12-02 10:00"
+                        TextRun  = ""  value="2026-12-02 10:00"
+                  Label  = ""  value="#780  Refund for duplicate charge"
+                    TextRun  = ""  value="#780  Refund for duplicate charge"
+                  GenericContainer
+                    Label  = ""  value="Ada Lovelace"
+                      TextRun  = ""  value="Ada Lovelace"
+                    GenericContainer
+                ListItem  = "#780  Refund for duplicate charge"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Grace Hopper"
+                      TextRun  = ""  value="Grace Hopper"
+                    GenericContainer
+                      Label  = ""  value="2026-12-02 10:00"
+                        TextRun  = ""  value="2026-12-02 10:00"
+                  Label  = ""  value="#781  Chat: login loop"
+                    TextRun  = ""  value="#781  Chat: login loop"
+                  GenericContainer
+                    Label  = ""  value="Unassigned"
+                      TextRun  = ""  value="Unassigned"
+                    GenericContainer
+                ListItem  = "#781  Chat: login loop"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Grace Hopper"
+                      TextRun  = ""  value="Grace Hopper"
+                    GenericContainer
+                      Label  = ""  value="2026-12-02 10:00"
+                        TextRun  = ""  value="2026-12-02 10:00"
+                  Label  = ""  value="#782  Export broken"
+                    TextRun  = ""  value="#782  Export broken"
+                  GenericContainer
+                    Label  = ""  value="Ada Lovelace"
+                    GenericContainer
+                ListItem  = "#782  Export broken"
+            ScrollBar
+        Splitter  = "Resize panel"
+        Pane
+          GenericContainer
+            GenericContainer
+              Label  = ""  value="Copilot"
+                TextRun  = ""  value="Copilot"
+              GenericContainer
+                Button  = "close the copilot panel"
+            Label  = ""  value="local · no configuration needed"
+              TextRun  = ""  value="local · no configuration needed"
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Signals"
+                      TextRun  = ""  value="Signals"
+                    GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Summary"
+                      TextRun  = ""  value="Summary"
+                    Label  = ""  value="• Conversation 778: the customer describes the problem"
+                      TextRun  = ""  value="• Conversation 778: the customer describes the problem"
+                Label  = ""  value="3 past conversations on file"
+                  TextRun  = ""  value="3 past conversations on file"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Similar past issues"
+                      TextRun  = ""  value="Similar past issues"
+                    GenericContainer
+                      Label  = ""  value="#781 Chat: login loop"
+                        TextRun  = ""  value="#781 Chat: login loop"
+                    Label  = ""  value="resolved with: Chat: login loop — customer writes in"
+                      TextRun  = ""  value="resolved with: Chat: login loop — customer writes in"
+                    Label  = ""  value="why: keyword match, same customer, shared tags: login, recent"
+                    GenericContainer
+                      Label  = ""  value="#782 Export broken"
+                    Label  = ""  value="resolved with: Export broken — customer writes in"
+                    Label  = ""  value="why: keyword match, same customer, recent"
+                    GenericContainer
+                      Label  = ""  value="#779 Billing address update"
+                    Label  = ""  value="resolved with: Billing address update — customer writes in"
+                    Label  = ""  value="why: keyword match, recent"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Suggested reply"
+                  GenericContainer
+                    Label  = ""  value="Hi Grace,
+
+Thanks for reaching out about "Login broken".
+
+This looks like an issue we resolved recently (conversation #781). What worked then:
+
+Chat: login loop — customer writes in
+
+We're on it and will get back to you as soon as possible.
+
+Best,
+Kim
+
+[Drafted by SupportOS Copilot from past resolutions and help articles — review before sending.]"
+                  GenericContainer
+                    Button  = "Insert into reply"
+                Label  = ""  value="Reply drafting needs a routed Draft role (AI Center > Model-role routing)."
+                Label  = ""  value="Ask the assistant"
+                GenericContainer
+                  GenericContainer
+                    TextInput
+                      TextRun
+                  Button  = "Ask"
+                GenericContainer
+                  Button  = "What is this customer asking?"
+                  Button  = "What should I check before replyin…"
+                  Button  = "What information has already been …"
+                  Button  = "Why is this ticket currently consi…"
+            ScrollBar

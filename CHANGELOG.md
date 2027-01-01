@@ -1,3 +1,21 @@
+## [1.13.11] — 2026-01-01
+
+### Fixed
+
+- **The adaptive auto-sync no longer polls every 30 seconds forever.** The
+  worker's "busy" cadence (poll again in 30 s while data is flowing, back off
+  toward the configured interval when quiet) was keyed on a record count that
+  included the reference tables — mailboxes, tags, teams, users, folders,
+  fields — which are re-read in full on every incremental pass. That count was
+  therefore always positive, the back-off never engaged, and the application
+  re-fetched every reference table every 30 seconds for as long as it ran:
+  a permanent background load on the Help Scout API and a UI that rarely left
+  the "Syncing…" state. The busy signal now counts only activity-driven
+  resources (conversations and customers, which the API filters by
+  modification time), so a quiet account settles to the configured interval
+  and new activity still triggers the fast cadence. A unit test locks the
+  distinction in.
+
 ## [1.13.10] — 2026-12-31
 
 ### Fixed
@@ -2139,6 +2157,7 @@ verified end-to-end by the tag-triggered release pipeline.
 - CI: fmt + clippy (`-D warnings`) + tests + cargo-deny on every push,
   plus a package job that builds and smoke-boots both formats.
 
+[1.13.11]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.11
 [1.13.10]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.10
 [1.13.9]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.9
 [1.13.8]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.8

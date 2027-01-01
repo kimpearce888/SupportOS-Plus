@@ -12,7 +12,7 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::kittest::{AccessKitNode, NodeT};
 use serde_json::{Value, json};
 
-const SHOT_DIR: &str = "2026-12-31-v1.13.10";
+const SHOT_DIR: &str = "2027-01-01-v1.13.11";
 
 fn out_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -408,6 +408,24 @@ fn documented_webhook_events() -> Vec<&'static str> {
     ]
 }
 
+fn urlencode_decode(raw: &str) -> String {
+    let bytes = raw.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Ok(byte) = u8::from_str_radix(&raw[i + 1..i + 3], 16) {
+                out.push(byte);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 fn route_handler(state: Arc<MockState>) -> MockHandler {
     Arc::new(move |req: &MockRequest| {
         let path = req.path.as_str();
@@ -533,9 +551,18 @@ fn route_handler(state: Arc<MockState>) -> MockHandler {
                 }),
             ),
             ("GET", "/v3/conversations") => {
+                let since = req
+                    .query
+                    .split('&')
+                    .find_map(|pair| pair.strip_prefix("modifiedSince="))
+                    .map(|v| urlencode_decode(v));
                 let snoozed = state.snoozed_778.lock().unwrap().clone();
                 let convs: Vec<Value> = conv_fixtures()
                     .iter()
+                    .filter(|c| match &since {
+                        Some(since) => "2026-12-02T10:00:00Z" > since.as_str(),
+                        None => true,
+                    })
                     .map(|c| conv_json(c, snoozed.as_deref()))
                     .collect();
                 json_response(
@@ -567,16 +594,28 @@ fn route_handler(state: Arc<MockState>) -> MockHandler {
                     None => not_found(),
                 }
             }
-            ("GET", "/v3/customers") => json_response(
-                200,
-                &json!({
-                    "_embedded": {"customers": [
-                        {"id": 900, "firstName": "Grace", "lastName": "Hopper", "emails": []},
-                        {"id": 901, "firstName": "Ada", "lastName": "Customer", "emails": []}
-                    ]},
-                    "page": {"number": 1, "size": 50, "totalElements": 2, "totalPages": 1}
-                }),
-            ),
+            ("GET", "/v3/customers") => {
+                let since = req
+                    .query
+                    .split('&')
+                    .find_map(|pair| pair.strip_prefix("modifiedSince="))
+                    .map(|v| urlencode_decode(v));
+                let customers: Vec<Value> = match &since {
+                    Some(since) if "2026-09-01T00:00:00Z" <= since.as_str() => Vec::new(),
+                    _ => vec![
+                        json!({"id": 900, "firstName": "Grace", "lastName": "Hopper", "emails": []}),
+                        json!({"id": 901, "firstName": "Ada", "lastName": "Customer", "emails": []}),
+                    ],
+                };
+                let n = customers.len();
+                json_response(
+                    200,
+                    &json!({
+                        "_embedded": {"customers": customers},
+                        "page": {"number": 1, "size": 50, "totalElements": n, "totalPages": 1}
+                    }),
+                )
+            }
             ("GET", "/v2/customers/900") => json_response(200, &customer_900()),
             ("GET", "/v2/customers/901") => json_response(200, &customer_901()),
             ("GET", p)
@@ -2228,6 +2267,31 @@ fn verify_no_application_errors(db_path: &std::path::Path) {
     println!("NO APPLICATION ERRORS");
 }
 
+fn verify_quiet_backoff(e: &mut E2e) {
+    let before = db_rows(
+        &e.db_path,
+        "SELECT COUNT(*) FROM application_errors WHERE message LIKE 'Incremental sync finished%'",
+    );
+    let before: i64 = before.first().and_then(|r| r.parse().ok()).unwrap_or(0);
+    let deadline = Instant::now() + Duration::from_secs(75);
+    while Instant::now() < deadline {
+        e.harness.run_steps(2);
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    let after = db_rows(
+        &e.db_path,
+        "SELECT COUNT(*) FROM application_errors WHERE message LIKE 'Incremental sync finished%'",
+    );
+    let after: i64 = after.first().and_then(|r| r.parse().ok()).unwrap_or(0);
+    let during = after - before;
+    println!("QUIET WINDOW: {during} incremental sync(s) in 75 s");
+    assert!(
+        during <= 1,
+        "an idle account must back off: {during} incremental syncs in 75 s means the loop never settles"
+    );
+    println!("QUIET BACK-OFF OK");
+}
+
 fn verify_distinctness() {
     let dir = out_root().join("screenshots");
     let mut hashes = std::collections::HashSet::new();
@@ -2306,6 +2370,7 @@ fn full_workflow_every_page_every_control() {
     dump_mock_hits(&mock);
     dump_db_evidence(&e.db_path);
     verify_no_application_errors(&e.db_path);
+    verify_quiet_backoff(&mut e);
     verify_distinctness();
     println!("E2E COMPLETE");
 }

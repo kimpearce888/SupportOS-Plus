@@ -1241,6 +1241,14 @@ impl WorkerManager {
         }
     }
 
+    pub(crate) fn fresh_activity(results: &[crate::sync_engine::ResourceSyncResult]) -> i64 {
+        results
+            .iter()
+            .filter(|r| matches!(r.resource.as_str(), "conversations" | "customers"))
+            .map(|r| r.processed)
+            .sum()
+    }
+
     async fn auto_sync(&self) -> i64 {
         if self.stopped.load(Ordering::SeqCst) {
             return 0;
@@ -1274,8 +1282,14 @@ impl WorkerManager {
                     self.on_after_initial_sync();
                 }
                 let processed: i64 = results.iter().map(|r| r.processed).sum();
-                tracing::debug!(processed, operation = "auto_sync", "Adaptive tick finished");
-                processed
+                let fresh = Self::fresh_activity(&results);
+                tracing::debug!(
+                    processed,
+                    fresh,
+                    operation = "auto_sync",
+                    "Adaptive tick finished"
+                );
+                fresh
             }
             Err(e) => {
                 let msg = e.to_string();

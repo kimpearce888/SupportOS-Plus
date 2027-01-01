@@ -48,3 +48,35 @@ fn auto_sync_skips_the_empty_provider_and_stamps_nothing() {
     assert_eq!(checkpoints, 0, "the timer must not stamp watermarks");
     manager.stop();
 }
+
+#[test]
+fn adaptive_busy_signal_ignores_reference_table_churn() {
+    let result = |resource: &str, processed: i64| crate::sync_engine::ResourceSyncResult {
+        resource: resource.into(),
+        processed,
+        failed: 0,
+        error: None,
+    };
+    let reference_churn = vec![
+        result("mailboxes", 2),
+        result("tags", 6),
+        result("teams", 1),
+        result("users", 2),
+        result("folders", 3),
+    ];
+    assert_eq!(
+        WorkerManager::fresh_activity(&reference_churn),
+        0,
+        "re-reading unchanged reference tables must not hold the loop at the busy cadence"
+    );
+    let with_activity = vec![
+        result("mailboxes", 2),
+        result("conversations", 4),
+        result("customers", 1),
+    ];
+    assert_eq!(
+        WorkerManager::fresh_activity(&with_activity),
+        5,
+        "new conversation/customer activity keeps the loop busy"
+    );
+}
