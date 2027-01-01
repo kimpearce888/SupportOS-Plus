@@ -57,7 +57,7 @@ Window
           GenericContainer
             Button  = "Dark"
             Button  = "Search  ⌘K"
-            Button  = "Help Scout · synced 5s ago"
+            Button  = "Help Scout · synced 4s ago"
     Pane
       GenericContainer
         Pane

@@ -59,10 +59,10 @@ fn read_request(stream: &mut TcpStream) -> Option<MockRequest> {
         if header.is_empty() {
             break;
         }
-        if let Some((name, value)) = header.split_once(':') {
-            if name.eq_ignore_ascii_case("content-length") {
-                content_length = value.trim().parse().unwrap_or(0);
-            }
+        if let Some((name, value)) = header.split_once(':')
+            && name.eq_ignore_ascii_case("content-length")
+        {
+            content_length = value.trim().parse().unwrap_or(0);
         }
     }
     let mut body = vec![0u8; content_length];
@@ -413,12 +413,13 @@ fn urlencode_decode(raw: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Ok(byte) = u8::from_str_radix(&raw[i + 1..i + 3], 16) {
-                out.push(byte);
-                i += 3;
-                continue;
-            }
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let Ok(byte) = u8::from_str_radix(&raw[i + 1..i + 3], 16)
+        {
+            out.push(byte);
+            i += 3;
+            continue;
         }
         out.push(bytes[i]);
         i += 1;
@@ -555,11 +556,11 @@ fn route_handler(state: Arc<MockState>) -> MockHandler {
                     .query
                     .split('&')
                     .find_map(|pair| pair.strip_prefix("modifiedSince="))
-                    .map(|v| urlencode_decode(v));
+                    .map(urlencode_decode);
                 let snoozed = state.snoozed_778.lock().unwrap().clone();
                 let convs: Vec<Value> = conv_fixtures()
                     .iter()
-                    .filter(|c| match &since {
+                    .filter(|_c| match &since {
                         Some(since) => "2026-12-02T10:00:00Z" > since.as_str(),
                         None => true,
                     })
@@ -599,7 +600,7 @@ fn route_handler(state: Arc<MockState>) -> MockHandler {
                     .query
                     .split('&')
                     .find_map(|pair| pair.strip_prefix("modifiedSince="))
-                    .map(|v| urlencode_decode(v));
+                    .map(urlencode_decode);
                 let customers: Vec<Value> = match &since {
                     Some(since) if "2026-09-01T00:00:00Z" <= since.as_str() => Vec::new(),
                     _ => vec![
@@ -728,14 +729,13 @@ fn route_handler(state: Arc<MockState>) -> MockHandler {
         }
     })
 }
-static SHOT_SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
 static ENV_LOCK: Mutex<()> = Mutex::new(());
-use std::sync::atomic::Ordering;
 
 struct E2e {
     harness: Harness<'static, ShellAppHolder>,
     out_dir: PathBuf,
     db_path: PathBuf,
+    shot_seq: u32,
 }
 
 fn slug(name: &str) -> String {
@@ -757,7 +757,8 @@ impl E2e {
     }
 
     fn shot(&mut self, name: &str) {
-        let n = SHOT_SEQ.fetch_add(1, Ordering::SeqCst);
+        self.shot_seq += 1;
+        let n = self.shot_seq;
         let path = self.out_dir.join(format!("{n:03}_{name}.png"));
         match self.harness.render() {
             Ok(image) => {
@@ -974,6 +975,10 @@ fn boot_all() -> (MockServer, Evidence, Harness<'static, ShellAppHolder>) {
     std::fs::create_dir_all(&data_dir).expect("create data dir");
     let mock = MockServer::start(route_handler(Arc::new(MockState::default())));
     let url = mock.url();
+    #[expect(
+        clippy::undocumented_unsafe_blocks,
+        reason = "the two environment-mutating tests serialize on ENV_LOCK"
+    )]
     unsafe {
         std::env::set_var("SPP_DATA_DIR", data_dir.display().to_string());
         std::env::set_var("HELPSCOUT_CLIENT_ID", "cid-e2e-full");
@@ -1031,17 +1036,17 @@ fn wait_for_mirror(db_path: &std::path::Path, expected: i64) {
     let deadline = Instant::now() + Duration::from_secs(90);
     let mut last = 0i64;
     while Instant::now() < deadline {
-        if let Ok(conn) = rusqlite::Connection::open(db_path) {
-            if let Ok(n) = conn.query_row(
+        if let Ok(conn) = rusqlite::Connection::open(db_path)
+            && let Ok(n) = conn.query_row(
                 "SELECT COUNT(*) FROM conversations WHERE remote_id > 0",
                 [],
                 |r| r.get::<_, i64>(0),
-            ) {
-                last = n;
-                if n >= expected {
-                    println!("SYNC-MIRRORED conversations={n}");
-                    return;
-                }
+            )
+        {
+            last = n;
+            if n >= expected {
+                println!("SYNC-MIRRORED conversations={n}");
+                return;
             }
         }
         std::thread::sleep(Duration::from_millis(250));
@@ -1261,7 +1266,7 @@ fn phase_inbox_views(e: &mut E2e) {
     e.settle();
     e.shot("inbox_all");
     for view in [("Active (3)"), ("Pending (1)"), ("Closed (1)"), ("All (5)")] {
-        assert!(e.click_exact(&view), "view rail {view}");
+        assert!(e.click_exact(view), "view rail {view}");
         e.settle();
     }
     e.shot("inbox_views_cycle");
@@ -2332,6 +2337,7 @@ fn full_workflow_every_page_every_control() {
         harness,
         out_dir: out_root().join("screenshots"),
         db_path: evidence.db_path.clone(),
+        shot_seq: 0,
     };
     std::fs::create_dir_all(e.out_dir.clone()).expect("screenshots dir");
     std::fs::create_dir_all(out_root().join("tree-dumps")).expect("tree dumps dir");
@@ -2378,6 +2384,10 @@ fn full_workflow_every_page_every_control() {
 #[test]
 fn first_run_without_credentials_guides_the_user_to_connect() {
     let _env_guard = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    #[expect(
+        clippy::undocumented_unsafe_blocks,
+        reason = "the two environment-mutating tests serialize on ENV_LOCK"
+    )]
     unsafe {
         for key in [
             "HELPSCOUT_CLIENT_ID",
@@ -2398,6 +2408,10 @@ fn first_run_without_credentials_guides_the_user_to_connect() {
     let data_dir =
         std::env::temp_dir().join(format!("spp-e2e-firstrun-{}-{millis}", std::process::id()));
     std::fs::create_dir_all(&data_dir).expect("first-run data dir");
+    #[expect(
+        clippy::undocumented_unsafe_blocks,
+        reason = "the two environment-mutating tests serialize on ENV_LOCK"
+    )]
     unsafe {
         std::env::set_var("SPP_DATA_DIR", data_dir.display().to_string());
     }
@@ -2444,6 +2458,7 @@ fn first_run_without_credentials_guides_the_user_to_connect() {
         harness,
         out_dir,
         db_path: db_path.clone(),
+        shot_seq: 0,
     };
     e.settle();
     e.shot("first_run_empty_dashboard");

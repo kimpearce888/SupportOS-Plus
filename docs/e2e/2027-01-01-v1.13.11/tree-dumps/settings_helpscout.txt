@@ -92,8 +92,8 @@ Window
                         Label  = ""  value="Redirect URI"
                           TextRun  = ""  value="Redirect URI"
                         GenericContainer
-                          Label  = ""  value="http://127.0.0.1:41973/oauth/callback"
-                            TextRun  = ""  value="http://127.0.0.1:41973/oauth/callback"
+                          Label  = ""  value="http://127.0.0.1:37691/oauth/callback"
+                            TextRun  = ""  value="http://127.0.0.1:37691/oauth/callback"
                     GenericContainer
                       Button  = "Disconnect"
                     GenericContainer
@@ -160,7 +160,7 @@ Window
                     Label  = ""  value="one honest limit: the API never reveals a hook's stored secret, so rotating the local webhook secret needs a re-register — the check does that for you when it finds the hook stale"
                     GenericContainer
                       Label  = ""  value="Last check"
-                      Label  = ""  value="· 2027-01-01T04:46:56.121156819+00:00"
+                      Label  = ""  value="· 2027-01-01T05:40:47.476879642+00:00"
                     Label  = ""  value="no relay URL configured — polling-only: conversations and customers still arrive on the polling cadence, but beacon live chats and satisfaction ratings cannot arrive at all (Help Scout has no list endpoint for them — the webhook is the only data path); run a tunnel and save its public URL to close the gap"
                 GenericContainer
                   GenericContainer
