@@ -444,7 +444,9 @@ fn sync_problems(conn: &Connection) -> Result<SyncProblems> {
         .map(|v: String| v.replace('"', ""))
         .unwrap_or_else(|_| "NEW".to_string());
     let recent_errors: i64 = conn.query_row(
-        "SELECT COUNT(*) FROM application_errors WHERE julianday(timestamp) >= julianday('now', '-1 day')",
+        "SELECT COUNT(*) FROM application_errors
+         WHERE level IN ('error', 'warning')
+           AND julianday(timestamp) >= julianday('now', '-1 day')",
         [],
         |r| r.get(0),
     )?;

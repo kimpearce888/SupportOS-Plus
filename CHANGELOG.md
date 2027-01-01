@@ -1,3 +1,37 @@
+## [1.13.10] — 2026-12-31
+
+### Fixed
+
+- **Operations "Sync problems" no longer counts healthy activity as
+  problems.** The tile counted every row of the application event log,
+  including informational entries such as "Initial sync finished" and
+  "Webhook healed", so a perfectly healthy installation showed a warning
+  tile reading "6 Sync problems" (and the same inflated number behind the
+  drill-down). It now counts only error- and warning-level entries, which
+  is what the tile's own description promises.
+
+### Security
+
+- **`zbus` 5.19.2 → 5.19.3** (RUSTSEC-2026-0752): the affected versions can
+  deadlock a D-Bus service that registers or unregisters objects while
+  answering a call. The dependency sits on the Linux accessibility path
+  (accesskit); the fixed version no longer locks the object tree while
+  waiting for an interface.
+
+### Added
+
+- **The end-to-end suite now enforces what it used to merely claim.** The
+  workflow test previously verified screenshots and HTTP writes but never
+  checked the application's own error log; it now fails if a single
+  error-level event is logged during the pass and prints every warning for
+  review. That assertion is what surfaced the tile defect above.
+- **The real first-run experience is now tested.** A fresh installation
+  with no Help Scout credentials boots in Empty mode and is walked through
+  its first screens: the dashboard honestly reports "never synced" with
+  designed empty states, the inbox, the Help Scout settings tab and the
+  onboarding page are all reachable, and no errors are logged. The proof
+  pack gains a `first-run/` folder alongside the existing screenshots.
+
 ## [1.13.9] — 2026-12-31
 
 ### Changed
@@ -2105,6 +2139,7 @@ verified end-to-end by the tag-triggered release pipeline.
 - CI: fmt + clippy (`-D warnings`) + tests + cargo-deny on every push,
   plus a package job that builds and smoke-boots both formats.
 
+[1.13.10]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.10
 [1.13.9]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.9
 [1.13.8]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.8
 [1.13.7]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.7

@@ -12,7 +12,7 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::kittest::{AccessKitNode, NodeT};
 use serde_json::{Value, json};
 
-const SHOT_DIR: &str = "2026-12-31-v1.13.9";
+const SHOT_DIR: &str = "2026-12-31-v1.13.10";
 
 fn out_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -690,6 +690,7 @@ fn route_handler(state: Arc<MockState>) -> MockHandler {
     })
 }
 static SHOT_SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+static ENV_LOCK: Mutex<()> = Mutex::new(());
 use std::sync::atomic::Ordering;
 
 struct E2e {
@@ -2189,6 +2190,10 @@ fn dump_db_evidence(db_path: &std::path::Path) {
              ORDER BY id DESC LIMIT 20",
     );
     section(
+        "application_errors",
+        "SELECT * FROM application_errors ORDER BY id DESC LIMIT 20",
+    );
+    section(
         "sync_state",
         "SELECT key, value FROM application_settings WHERE key IN
              ('sync_state', 'provider_kind', 'last_sync_at', 'sync_running')",
@@ -2200,6 +2205,27 @@ fn dump_db_evidence(db_path: &std::path::Path) {
     );
     std::fs::write(out_root().join("db-evidence.txt"), out).expect("write db evidence");
     println!("DB EVIDENCE written");
+}
+
+fn verify_no_application_errors(db_path: &std::path::Path) {
+    let warnings = db_rows(
+        db_path,
+        "SELECT * FROM application_errors WHERE level = 'warning' ORDER BY id DESC LIMIT 20",
+    );
+    for warning in &warnings {
+        println!("APPLICATION WARNING {warning}");
+    }
+    let rows = db_rows(
+        db_path,
+        "SELECT * FROM application_errors WHERE level = 'error' ORDER BY id DESC LIMIT 20",
+    );
+    assert!(
+        rows.is_empty(),
+        "the workflow must not log application errors; found {}:\n{}",
+        rows.len(),
+        rows.join("\n")
+    );
+    println!("NO APPLICATION ERRORS");
 }
 
 fn verify_distinctness() {
@@ -2236,6 +2262,7 @@ fn verify_distinctness() {
 
 #[test]
 fn full_workflow_every_page_every_control() {
+    let _env_guard = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mock, evidence, harness) = boot_all();
     let mut e = E2e {
         harness,
@@ -2278,6 +2305,109 @@ fn full_workflow_every_page_every_control() {
     verify_webhook_selfheal(&mock, &e);
     dump_mock_hits(&mock);
     dump_db_evidence(&e.db_path);
+    verify_no_application_errors(&e.db_path);
     verify_distinctness();
     println!("E2E COMPLETE");
+}
+
+#[test]
+fn first_run_without_credentials_guides_the_user_to_connect() {
+    let _env_guard = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    unsafe {
+        for key in [
+            "HELPSCOUT_CLIENT_ID",
+            "HELPSCOUT_CLIENT_SECRET",
+            "HELPSCOUT_WEBHOOK_SECRET",
+            "HELPSCOUT_DOCS_API_KEY",
+            "HELPSCOUT_API_BASE",
+            "HELPSCOUT_DOCS_API_BASE",
+            "HELPSCOUT_REDIRECT_URI",
+        ] {
+            std::env::remove_var(key);
+        }
+    }
+    let millis = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or_default();
+    let data_dir =
+        std::env::temp_dir().join(format!("spp-e2e-firstrun-{}-{millis}", std::process::id()));
+    std::fs::create_dir_all(&data_dir).expect("first-run data dir");
+    unsafe {
+        std::env::set_var("SPP_DATA_DIR", data_dir.display().to_string());
+    }
+    let db_path = data_dir.join(spp_core::config::DB_FILE_NAME);
+    let db = spp_shell::open_db(&db_path).expect("open_db on a fresh install");
+    let bus = spp_core::event_bus::EventBus::default();
+    let boot = spp_shell::build_boot_services(&db, &bus);
+    assert_eq!(
+        boot.mode,
+        spp_shell::BootMode::Empty,
+        "a fresh install must boot in Empty mode, never pretending to be connected"
+    );
+    let vector_index = Arc::new(spp_core::vectorstore_sqlitevec::VectorIndex::new(
+        data_dir.clone(),
+        true,
+    ));
+    let workers = spp_shell::workers_host::WorkersHost::start(
+        db.clone(),
+        None,
+        Arc::clone(&boot.provider),
+        bus.clone(),
+        data_dir.clone(),
+        Some(Arc::clone(&vector_index)),
+    )
+    .expect("workers start without a provider");
+    let out_dir = out_root().join("first-run");
+    std::fs::create_dir_all(&out_dir).expect("first-run screenshots dir");
+    let harness = Harness::builder()
+        .with_size([1440.0, 900.0])
+        .build_eframe(move |cc| {
+            let options = spp_shell::ShellOptions {
+                db,
+                bus,
+                data_dir,
+                sync: None,
+                handle: Some(Arc::clone(&boot.handle)),
+                workers: Some(Arc::new(workers)),
+                vector_index: Some(Arc::clone(&vector_index)),
+            };
+            let app = spp_shell::e2e_harness::build_app(cc, options).expect("shell app boot");
+            ShellAppHolder { app }
+        });
+    let mut e = E2e {
+        harness,
+        out_dir,
+        db_path: db_path.clone(),
+    };
+    e.settle();
+    e.shot("first_run_empty_dashboard");
+    assert!(
+        e.click_exact("Inbox"),
+        "the inbox must be reachable before Help Scout is connected"
+    );
+    e.settle();
+    e.shot("first_run_empty_inbox");
+    e.goto("Settings");
+    assert!(
+        e.click_exact("Help Scout"),
+        "the Help Scout settings tab must be reachable"
+    );
+    e.settle();
+    e.shot("first_run_empty_settings_helpscout");
+    e.dump_tree("first_run_settings_helpscout");
+    e.goto("Onboarding");
+    e.settle();
+    e.shot("first_run_empty_onboarding");
+    e.dump_tree("first_run_onboarding");
+    let errors = db_rows(
+        &db_path,
+        "SELECT * FROM application_errors WHERE level = 'error'",
+    );
+    assert!(
+        errors.is_empty(),
+        "a fresh install must not log errors: {}",
+        errors.join("\n")
+    );
+    println!("FIRST RUN WITHOUT CREDENTIALS OK");
 }

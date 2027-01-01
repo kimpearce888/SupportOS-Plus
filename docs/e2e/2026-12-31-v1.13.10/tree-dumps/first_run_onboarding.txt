@@ -1,0 +1,106 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = ""  value="SupportOS+"
+            TextRun  = ""  value="SupportOS+"
+          GenericContainer
+        Button  = "search (command palette)"
+        Pane
+          GenericContainer
+            Button  = "switch to dark theme"
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = ""  value="Workspace"
+                Button  = "Dashboard"
+                Button  = "Inbox"
+                Button  = "Live chats"
+                Button  = "Operations"
+                Label  = ""  value="Customers & knowledge"
+                Button  = "Customers"
+                Button  = "Organizations"
+                Button  = "Knowledge"
+                Label  = ""  value="Insights"
+                  TextRun  = ""  value="Insights"
+                Button  = "Reports"
+                Button  = "Issue Radar"
+                Button  = "Incidents"
+                Label  = ""  value="Automation & AI"
+                  TextRun  = ""  value="Automation & AI"
+                Button  = "Custom Objects"
+                Button  = "Automation"
+                Button  = "AI Center"
+                Button  = "Outreach"
+                Label  = ""  value="System"
+                  TextRun  = ""  value="System"
+                Button  = "Notifications"
+                Button  = "Search"
+                Button  = "Support Graph"
+                Button  = "Connectors"
+                Button  = "Diagnostics"
+                Button  = "Sync Health"
+                Button  = "Settings"
+                Button  = "Onboarding"
+                Button  = "Shell"
+            ScrollBar
+    Splitter  = "Resize panel"
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = ""  value="Onboarding"
+            TextRun  = ""  value="Onboarding"
+          GenericContainer
+            Button  = "Dark"
+            Button  = "Search  ⌘K"
+            Button  = "Help Scout · never synced"
+    Pane
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Welcome to SupportOS+"
+                      TextRun  = ""  value="Welcome to SupportOS+"
+                    Label  = ""  value="Connect your Help Scout account in Settings to pull your real conversations. The app starts empty: no sample content, no stand-ins — only your real history."
+                      TextRun  = ""  value="Connect your Help Scout account in Settings to pull your real conversations. The app starts empty: no sample content, no stand-ins — only your real history."
+                  GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Setup checklist"
+                      TextRun  = ""  value="Setup checklist"
+                    Label  = ""  value="three steps and the workspace is yours"
+                      TextRun  = ""  value="three steps and the workspace is yours"
+                    GenericContainer
+                      GenericContainer
+                        Label  = ""  value="1. Connect Help Scout"
+                          TextRun  = ""  value="1. Connect Help Scout"
+                        Label  = ""  value="Add your app credentials in Settings → Help Scout."
+                          TextRun  = ""  value="Add your app credentials in Settings → Help Scout."
+                    GenericContainer
+                      GenericContainer
+                        Label  = ""  value="2. Pull your history"
+                          TextRun  = ""  value="2. Pull your history"
+                        Label  = ""  value="Run the initial sync to mirror conversations, customers and docs into this machine."
+                          TextRun  = ""  value="Run the initial sync to mirror conversations, customers and docs into this machine."
+                    GenericContainer
+                      GenericContainer
+                        Label  = ""  value="3. Finish setup"
+                          TextRun  = ""  value="3. Finish setup"
+                        Label  = ""  value="Mark onboarding complete once the first sync looks right."
+                          TextRun  = ""  value="Mark onboarding complete once the first sync looks right."
+                GenericContainer
+                  Button  = "Run initial sync"
+                  Button  = "Mark complete"
+                GenericContainer
+                  Label  = ""  value="Onboarding is not marked complete yet."
+                    TextRun  = ""  value="Onboarding is not marked complete yet."
+                  Label  = ""  value="No Help Scout credentials yet — add them in Settings → Help Scout first."
+                    TextRun  = ""  value="No Help Scout credentials yet — add them in Settings → Help Scout first."
+                GenericContainer
+                  Label  = ""  value="setup 0/3 steps complete · 0 conversations in the local mirror"
+                    TextRun  = ""  value="setup 0/3 steps complete · 0 conversations in the local mirror"

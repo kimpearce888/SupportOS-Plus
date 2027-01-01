@@ -1,0 +1,72 @@
+== counts ==
+5 | 11 | 2 | 2 | 6 | 2 | 1 | 1 | 0 | 1 | 1 | 1
+
+== outbound_jobs ==
+unsnooze | confirmed | 2 | {"conversationId":1}
+snooze | confirmed | 2 | {"conversationId":1,"snoozedUntil":"2027-01-01T04:24:21Z","unsnoozeOnCustomerReply":true}
+assign | confirmed | 2 | {"conversationId":1,"userId":null}
+update_tags | confirmed | 2 | {"conversationId":1,"tags":["login","urgent","auth"]}
+update_status | confirmed | 2 | {"conversationId":1,"status":"active"}
+update_status | confirmed | 2 | {"conversationId":1,"status":"pending"}
+create_note | confirmed | 2 | {"aiGenerated":false,"conversationId":1,"html":null,"text":"Internal note: repro steps confirmed on staging."}
+create_reply | confirmed | 2 | {"assignTo":null,"bcc":[],"cc":["billing@example.com"],"conversationId":1,"draft":false,"html":null,"statusAfter":"pending","text":"Hi there!Thanks for the report — we are on it and will update you shortly."}
+
+== recent_jobs ==
+webhook_health_check | completed | 1
+rebuild_search_index | completed | 1
+embed_conversation_chunks | completed | 1
+embed_docs_chunks | completed | 1
+rebuild_search_index | completed | 1
+embed_conversation_chunks | completed | 1
+embed_docs_chunks | completed | 1
+embed_conversation_chunks | completed | 1
+rebuild_search_index | completed | 1
+embed_conversation_chunks | completed | 1
+embed_docs_chunks | completed | 1
+rebuild_search_index | completed | 1
+
+== audit_log ==
+knowledge_imported | user | NULL
+organization_created | user | NULL
+rating_recorded | user | kept in the local mirror; Help Scout documents no rating-creation endpoint
+unsnoozed | user | snooze removed
+snoozed | user | snoozed until 2027-01-01T04:24:21Z
+conversation_assigned | user | unassigned
+status_changed | user | status set to active
+tags_updated | user | tags updated on conversation 778
+status_changed | user | status set to pending
+note_sent | user | note delivered (thread 701)
+note_added | user | NULL
+reply_sent | user | reply delivered (thread 701)
+reply_queued | user | NULL
+
+== application_errors ==
+19 | 2027-01-01 02:27:21 | webhook | Webhook healed — our webhook is pruned to a smaller event set (missing convo.ai-answers.created, convo.assigned, convo.status, convo.tags, convo.custom-fields, convo.moved, convo.note.created, convo.merged, convo.deleted, customer.deleted, organization.created, organization.updated, organization.deleted, beacon.chat.agent.replied, beacon.chat.assigned, beacon.chat.ended, tag.created, tag.updated, tag.deleted, message.survey.response.received) — re-registered as hook #701 (29 events); removed stale twin(s) #700 | NULL | NULL | info
+18 | 2027-01-01 02:27:17 | connect | Help Scout credentials activated in-session (no restart) | NULL | NULL | info
+17 | 2027-01-01 02:27:13 | sync | Incremental sync finished: 30 records processed, 0 resource(s) failed | NULL | NULL | info
+16 | 2027-01-01 02:26:56 | sync | Initial sync finished: 34 records processed, 0 resource(s) failed | NULL | NULL | info
+15 | 2027-01-01 02:26:43 | sync | Incremental sync finished: 30 records processed, 0 resource(s) failed | NULL | NULL | info
+14 | 2027-01-01 02:26:13 | sync | Incremental sync finished: 30 records processed, 0 resource(s) failed | NULL | NULL | info
+13 | 2027-01-01 02:25:43 | sync | Incremental sync finished: 30 records processed, 0 resource(s) failed | NULL | NULL | info
+12 | 2027-01-01 02:25:16 | docs | Help Center sync finished: 2 articles/collections, 0 failed | NULL | NULL | info
+11 | 2027-01-01 02:25:13 | sync | Incremental sync finished: 30 records processed, 0 resource(s) failed | NULL | NULL | info
+10 | 2027-01-01 02:24:46 | sync | Incremental sync finished: 30 records processed, 0 resource(s) failed | NULL | NULL | info
+9 | 2027-01-01 02:24:43 | sync | Incremental sync finished: 30 records processed, 0 resource(s) failed | NULL | NULL | info
+8 | 2027-01-01 02:24:13 | sync | Incremental sync finished: 30 records processed, 0 resource(s) failed | NULL | NULL | info
+7 | 2027-01-01 02:23:46 | sync | Incremental sync finished: 30 records processed, 0 resource(s) failed | NULL | NULL | info
+6 | 2027-01-01 02:23:43 | sync | Incremental sync finished: 30 records processed, 0 resource(s) failed | NULL | NULL | info
+5 | 2027-01-01 02:23:13 | sync | Incremental sync finished: 30 records processed, 0 resource(s) failed | NULL | NULL | info
+4 | 2027-01-01 02:22:46 | sync | Incremental sync finished: 30 records processed, 0 resource(s) failed | NULL | NULL | info
+3 | 2027-01-01 02:22:43 | sync | Initial sync finished: 34 records processed, 0 resource(s) failed | NULL | NULL | info
+2 | 2027-01-01 02:22:43 | helpscout | Signed in to Help Scout with the stored client credentials | NULL | NULL | info
+1 | 2027-01-01 02:22:13 | sync | Help Scout credentials activated: sync state reset (NEW → NEW) so the full account history is pulled from scratch — an earlier session with no credentials may have stamped empty watermarks | NULL | NULL | warn
+
+== sync_state ==
+provider_kind | real
+sync_state | "LIVE"
+
+== webhook_health ==
+webhook_health_last_outcome | {"checked_at":"2027-01-01T02:27:21.255523114+00:00","verdict":"reregistered","detail":"our webhook is pruned to a smaller event set (missing convo.ai-answers.created, convo.assigned, convo.status, convo.tags, convo.custom-fields, convo.moved, convo.note.created, convo.merged, convo.deleted, customer
+webhook_health_last_run | 1798770441
+webhook_public_url | https://relay.e2e.example/webhook
+
