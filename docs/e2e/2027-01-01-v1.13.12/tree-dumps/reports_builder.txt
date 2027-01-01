@@ -1,0 +1,325 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = ""  value="SupportOS+"
+            TextRun  = ""  value="SupportOS+"
+          GenericContainer
+        Button  = "search (command palette)"
+        Pane
+          GenericContainer
+            Button  = "switch to dark theme"
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = ""  value="Workspace"
+                  TextRun  = ""  value="Workspace"
+                Button  = "Dashboard"
+                Button  = "Inbox"
+                Button  = "Live chats"
+                Button  = "Operations"
+                Label  = ""  value="Customers & knowledge"
+                  TextRun  = ""  value="Customers & knowledge"
+                Button  = "Customers"
+                Button  = "Organizations"
+                Button  = "Knowledge"
+                Label  = ""  value="Insights"
+                  TextRun  = ""  value="Insights"
+                Button  = "Reports"
+                Button  = "Issue Radar"
+                Button  = "Incidents"
+                Label  = ""  value="Automation & AI"
+                  TextRun  = ""  value="Automation & AI"
+                Button  = "Custom Objects"
+                Button  = "Automation"
+                Button  = "AI Center"
+                Button  = "Outreach"
+                Label  = ""  value="System"
+                  TextRun  = ""  value="System"
+                Button  = "Notifications"
+                Button  = "Search"
+                Button  = "Support Graph"
+                Button  = "Connectors"
+                Button  = "Diagnostics"
+                Button  = "Sync Health"
+                Button  = "Settings"
+                Button  = "Onboarding"
+                Button  = "Shell"
+            ScrollBar
+    Splitter  = "Resize panel"
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = ""  value="Sync Health"
+            TextRun  = ""  value="Sync Health"
+          GenericContainer
+            Button  = "Dark"
+            Button  = "Search  ⌘K"
+            Button  = "Help Scout · synced 8s ago"
+    Pane
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Sync Health"
+                      TextRun  = ""  value="Sync Health"
+                    Label  = ""  value="engine state, checkpoints, and recent runs"
+                      TextRun  = ""  value="engine state, checkpoints, and recent runs"
+                  GenericContainer
+                Label  = ""  value="progress: threads · resource 16/16 · 23 record(s) so far"
+                  TextRun  = ""  value="progress: threads · resource 16/16 · 23 record(s) so far"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="LIVE"
+                      TextRun  = ""  value="LIVE"
+                    Label  = ""  value="Last success: 2027-01-01T14:04:57Z · just now"
+                      TextRun  = ""  value="Last success: 2027-01-01T14:04:57Z · just now"
+                    GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Engine"
+                      TextRun  = ""  value="Engine"
+                    Label  = ""  value="webhook queue: 0 total · 0 pending · 0 processed · 0 failed · 0 ignored · 0 duplicates"
+                      TextRun  = ""  value="webhook queue: 0 total · 0 pending · 0 processed · 0 failed · 0 ignored · 0 duplicates"
+                    Label  = ""  value="webhook health: not_configured · checked 2027-01-01T14:01:29.780903168+00:00 · no relay URL configured — polling-only: conversations and customers still arrive on the polling cadence, but beacon live chats and satisfaction ratings cannot arrive at all (Help Scout has no list endpoint for them — the webhook is the only data path); run a tunnel and save its public URL to close the gap"
+                      TextRun  = ""  value="webhook health: not_configured · checked 2027-01-01T14:01:29.780903168+00:00 · no relay URL configured — polling-only: conversations and customers still arrive on the polling cadence, but beacon live chats and "
+                      TextRun  = ""  value="satisfaction ratings cannot arrive at all (Help Scout has no list endpoint for them — the webhook is the only data path); run a tunnel and save its public URL to close the gap"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Provider round-trip"
+                      TextRun  = ""  value="Provider round-trip"
+                    Label  = ""  value="never pinged"
+                      TextRun  = ""  value="never pinged"
+                    Button  = "Ping now"
+                GenericContainer
+                  Button  = "Run initial sync"
+                  Button  = "Run incremental sync"
+                  Button  = "Run reconcile"
+                  GenericContainer
+                    Button  = "Cancel running sync"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Checkpoints"
+                      TextRun  = ""  value="Checkpoints"
+                    GenericContainer
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = ""  value="RESOURCE"
+                              TextRun  = ""  value="RESOURCE"
+                            Label  = ""  value="STATUS"
+                              TextRun  = ""  value="STATUS"
+                            Label  = ""  value="PROCESSED"
+                              TextRun  = ""  value="PROCESSED"
+                            Label  = ""  value="FAILED"
+                              TextRun  = ""  value="FAILED"
+                            Label  = ""  value="RETRIES"
+                              TextRun  = ""  value="RETRIES"
+                            Label  = ""  value="LAST SUCCESS"
+                              TextRun  = ""  value="LAST SUCCESS"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            GenericContainer
+                              GenericContainer
+                                GenericContainer
+                                  Label  = ""  value="account"
+                                    TextRun  = ""  value="account"
+                                  Label  = ""  value="ok"
+                                    TextRun  = ""  value="ok"
+                                  GenericContainer
+                                    Label  = ""  value="1"
+                                      TextRun  = ""  value="1"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                      TextRun  = ""  value="0"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                      TextRun  = ""  value="0"
+                                  Label  = ""  value="2027-01-01T14:01:57Z"
+                                    TextRun  = ""  value="2027-01-01T14:01:57Z"
+                                  Label  = ""  value="conversations"
+                                    TextRun  = ""  value="conversations"
+                                  Label  = ""  value="ok"
+                                    TextRun  = ""  value="ok"
+                                  GenericContainer
+                                    Label  = ""  value="5"
+                                      TextRun  = ""  value="5"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                      TextRun  = ""  value="0"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                      TextRun  = ""  value="0"
+                                  Label  = ""  value="2027-01-01T14:04:57Z"
+                                    TextRun  = ""  value="2027-01-01T14:04:57Z"
+                                  Label  = ""  value="customer_property_definitions"
+                                    TextRun  = ""  value="customer_property_"
+                                    TextRun  = ""  value="definitions"
+                                  Label  = ""  value="ok"
+                                    TextRun  = ""  value="ok"
+                                  GenericContainer
+                                    Label  = ""  value="11"
+                                      TextRun  = ""  value="11"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                      TextRun  = ""  value="0"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                      TextRun  = ""  value="0"
+                                  Label  = ""  value="2027-01-01T14:04:57Z"
+                                    TextRun  = ""  value="2027-01-01T14:04:57Z"
+                                  Label  = ""  value="customers"
+                                    TextRun  = ""  value="customers"
+                                  Label  = ""  value="ok"
+                                    TextRun  = ""  value="ok"
+                                  GenericContainer
+                                    Label  = ""  value="2"
+                                      TextRun  = ""  value="2"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                      TextRun  = ""  value="0"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                      TextRun  = ""  value="0"
+                                  Label  = ""  value="2027-01-01T14:04:57Z"
+                                    TextRun  = ""  value="2027-01-01T14:04:57Z"
+                                  Label  = ""  value="docs_articles"
+                                    TextRun  = ""  value="docs_articles"
+                                  Label  = ""  value="ok"
+                                    TextRun  = ""  value="ok"
+                                  GenericContainer
+                                    Label  = ""  value="12"
+                                      TextRun  = ""  value="12"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                      TextRun  = ""  value="0"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                      TextRun  = ""  value="0"
+                                  Label  = ""  value="2027-01-01T14:04:57Z"
+                                    TextRun  = ""  value="2027-01-01T14:04:57Z"
+                                  Label  = ""  value="docs_collections"
+                                    TextRun  = ""  value="docs_collections"
+                                  Label  = ""  value="ok"
+                                    TextRun  = ""  value="ok"
+                                  GenericContainer
+                                    Label  = ""  value="12"
+                                      TextRun  = ""  value="12"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                      TextRun  = ""  value="0"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                      TextRun  = ""  value="0"
+                                  Label  = ""  value="2027-01-01T14:04:57Z"
+                                    TextRun  = ""  value="2027-01-01T14:04:57Z"
+                                  Label  = ""  value="folders"
+                                    TextRun  = ""  value="folders"
+                                  Label  = ""  value="ok"
+                                    TextRun  = ""  value="ok"
+                                  GenericContainer
+                                    Label  = ""  value="33"
+                                      TextRun  = ""  value="33"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                      TextRun  = ""  value="0"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                      TextRun  = ""  value="0"
+                                  Label  = ""  value="2027-01-01T14:04:57Z"
+                                    TextRun  = ""  value="2027-01-01T14:04:57Z"
+                                  Label  = ""  value="inbox_fields"
+                                    TextRun  = ""  value="inbox_fields"
+                                  Label  = ""  value="ok"
+                                    TextRun  = ""  value="ok"
+                                  GenericContainer
+                                    Label  = ""  value="22"
+                                      TextRun  = ""  value="22"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                      TextRun  = ""  value="0"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                      TextRun  = ""  value="0"
+                                  Label  = ""  value="2027-01-01T14:04:57Z"
+                                    TextRun  = ""  value="2027-01-01T14:04:57Z"
+                                  Label  = ""  value="mailboxes"
+                                    TextRun  = ""  value="mailboxes"
+                                  Label  = ""  value="ok"
+                                    TextRun  = ""  value="ok"
+                                  GenericContainer
+                                    Label  = ""  value="22"
+                                      TextRun  = ""  value="22"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                      TextRun  = ""  value="0"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                      TextRun  = ""  value="0"
+                                  Label  = ""  value="2027-01-01T14:04:57Z"
+                                    TextRun  = ""  value="2027-01-01T14:04:57Z"
+                        ScrollBar
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Recent runs"
+                    GenericContainer
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            Label  = ""  value="ID"
+                            Label  = ""  value="KIND"
+                            Label  = ""  value="STATE"
+                            Label  = ""  value="STARTED"
+                            Label  = ""  value="RESOURCES"
+                            Label  = ""  value="RECORDS"
+                            Label  = ""  value="ERRORS"
+                      GenericContainer
+                        GenericContainer
+                          GenericContainer
+                            GenericContainer
+                              GenericContainer
+                                GenericContainer
+                                  GenericContainer
+                                    Label  = ""  value="12"
+                                  Label  = ""  value="incremental"
+                                  Label  = ""  value="LIVE"
+                                  GenericContainer
+                                    Label  = ""  value="2027-01-01T14:04:57Z"
+                                  GenericContainer
+                                    Label  = ""  value="0/0"
+                                  GenericContainer
+                                    Label  = ""  value="23"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                  GenericContainer
+                                    Label  = ""  value="11"
+                                  Label  = ""  value="docs"
+                                  Label  = ""  value="LIVE"
+                                  GenericContainer
+                                    Label  = ""  value="2027-01-01T14:04:21Z"
+                                  GenericContainer
+                                    Label  = ""  value="0/0"
+                                  GenericContainer
+                                    Label  = ""  value="2"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                                  GenericContainer
+                                    Label  = ""  value="10"
+                                  Label  = ""  value="incremental"
+                                  Label  = ""  value="LIVE"
+                                  GenericContainer
+                                    Label  = ""  value="2027-01-01T14:03:51Z"
+                                  GenericContainer
+                                    Label  = ""  value="0/0"
+                                  GenericContainer
+                                    Label  = ""  value="23"
+                                  GenericContainer
+                                    Label  = ""  value="0"
+                        ScrollBar
+        ScrollBar

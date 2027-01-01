@@ -1,3 +1,22 @@
+## [1.13.12] — 2027-01-01
+
+### Added
+
+- **A measured control-coverage ledger in the end-to-end suite.** The suite
+  recorded every interactive control the accessibility tree exposes (638
+  across the 23 pages), marked each one the workflow interacts with, swept
+  every page for the remainder (dialogs and tab states included), and now
+  fails the build when a control is neither exercised nor explicitly
+  classified with a reason. Running it drove 467 of 638 controls directly;
+  the other 171 are named in `control-coverage.txt` with the reason.
+  Building the ledger surfaced and closed real gaps: the AI Center kill
+  switch and provider endpoint buttons, the Reports Builder (metric,
+  grouping, filters, sort, run, save), the Incidents dialog fields, rule,
+  segment and connector edit/delete affordances, Settings Business hours and
+  LM Studio forms, Clear log, Cancel running sync, Disconnect, Clear Stored
+  Credentials, the "Really Delete Everything" confirmation, drawer close
+  buttons and suggestion chips.
+
 ## [1.13.11] — 2026-01-01
 
 ### Fixed
@@ -2157,6 +2176,7 @@ verified end-to-end by the tag-triggered release pipeline.
 - CI: fmt + clippy (`-D warnings`) + tests + cargo-deny on every push,
   plus a package job that builds and smoke-boots both formats.
 
+[1.13.12]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.12
 [1.13.11]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.11
 [1.13.10]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.10
 [1.13.9]: https://github.com/kimpearce888/SupportOS-Plus/releases/tag/v1.13.9

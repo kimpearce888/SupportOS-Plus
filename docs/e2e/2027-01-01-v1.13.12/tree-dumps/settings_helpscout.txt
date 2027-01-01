@@ -1,0 +1,171 @@
+Window
+  GenericContainer
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = ""  value="SupportOS+"
+            TextRun  = ""  value="SupportOS+"
+          GenericContainer
+        Button  = "search (command palette)"
+        Pane
+          GenericContainer
+            Button  = "switch to dark theme"
+        Pane
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                Label  = ""  value="Workspace"
+                Button  = "Dashboard"
+                Button  = "Inbox"
+                Button  = "Live chats"
+                Button  = "Operations"
+                Label  = ""  value="Customers & knowledge"
+                Button  = "Customers"
+                Button  = "Organizations"
+                Button  = "Knowledge"
+                Label  = ""  value="Insights"
+                  TextRun  = ""  value="Insights"
+                Button  = "Reports"
+                Button  = "Issue Radar"
+                Button  = "Incidents"
+                Label  = ""  value="Automation & AI"
+                  TextRun  = ""  value="Automation & AI"
+                Button  = "Custom Objects"
+                Button  = "Automation"
+                Button  = "AI Center"
+                Button  = "Outreach"
+                Label  = ""  value="System"
+                  TextRun  = ""  value="System"
+                Button  = "Notifications"
+                Button  = "Search"
+                Button  = "Support Graph"
+                Button  = "Connectors"
+                Button  = "Diagnostics"
+                Button  = "Sync Health"
+                Button  = "Settings"
+                Button  = "Onboarding"
+                Button  = "Shell"
+            ScrollBar
+    Splitter  = "Resize panel"
+    Pane
+      GenericContainer
+        GenericContainer
+          Label  = ""  value="Settings"
+            TextRun  = ""  value="Settings"
+          GenericContainer
+            Button  = "Dark"
+            Button  = "Search  ⌘K"
+            Button  = "Help Scout · synced 18s ago"
+    Pane
+      GenericContainer
+        GenericContainer
+          GenericContainer
+            GenericContainer
+              GenericContainer
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Settings"
+                      TextRun  = ""  value="Settings"
+                    Label  = ""  value="Workspace preferences, connections, and local data — everything stays on this machine"
+                      TextRun  = ""  value="Workspace preferences, connections, and local data — everything stays on this machine"
+                  GenericContainer
+                GenericContainer
+                  Tab  = "Sync & AI"
+                  Tab  = "Help Scout"
+                  Tab  = "LM Studio"
+                  Tab  = "Vector index"
+                  Tab  = "Business hours"
+                  Tab  = "Backups & export"
+                Label  = ""  value="loopback listener NOT running — webhook ingress and the OAuth callback are unavailable; check the startup log for the bind error"
+                  TextRun  = ""  value="loopback listener NOT running — webhook ingress and the OAuth callback are unavailable; check the startup log for the bind error"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Help Scout connection"
+                      TextRun  = ""  value="Help Scout connection"
+                    Label  = ""  value="Connect with client credentials (recommended — no browser, no redirect URL) or the advanced browser flow"
+                      TextRun  = ""  value="Connect with client credentials (recommended — no browser, no redirect URL) or the advanced browser flow"
+                    GenericContainer
+                      GenericContainer
+                        Label  = ""  value="Credentials stored"
+                          TextRun  = ""  value="Credentials stored"
+                        GenericContainer
+                        Label  = ""  value="Redirect URI"
+                          TextRun  = ""  value="Redirect URI"
+                        GenericContainer
+                          Label  = ""  value="http://127.0.0.1:41115/oauth/callback"
+                            TextRun  = ""  value="http://127.0.0.1:41115/oauth/callback"
+                    GenericContainer
+                      Button  = "Disconnect"
+                    GenericContainer
+                      DisclosureTriangle  = "advanced: browser authorization flow"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Connection Doctor"
+                      TextRun  = ""  value="Connection Doctor"
+                    Label  = ""  value="five checks: reach the API → sign in → read the user → list mailboxes → rate-limit budget"
+                      TextRun  = ""  value="five checks: reach the API → sign in → read the user → list mailboxes → rate-limit budget"
+                    Button  = "Run the Checks"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Help Scout credentials"
+                      TextRun  = ""  value="Help Scout credentials"
+                    Label  = ""  value="Stored encrypted on this machine. Save them and the app connects immediately — the Connection Doctor verifies the chain and the first sync starts by itself. Environment variables override these values."
+                      TextRun  = ""  value="Stored encrypted on this machine. Save them and the app connects immediately — the Connection Doctor verifies the chain and the first sync starts by itself. Environment variables override these values."
+                    GenericContainer
+                      GenericContainer
+                        Label  = ""  value="Client id"
+                          TextRun  = ""  value="Client id"
+                        GenericContainer
+                          TextInput  = "Client id"
+                            TextRun
+                        Label  = ""  value="Client secret"
+                          TextRun  = ""  value="Client secret"
+                        GenericContainer
+                          PasswordInput  = "Client secret"
+                            TextRun
+                        Label  = ""  value="Webhook secret"
+                          TextRun  = ""  value="Webhook secret"
+                        GenericContainer
+                          PasswordInput  = "Webhook secret"
+                            TextRun
+                        Label  = ""  value="Docs API key"
+                          TextRun  = ""  value="Docs API key"
+                        GenericContainer
+                          PasswordInput  = "Docs API key"
+                            TextRun
+                    GenericContainer
+                      Switch  = "switch"
+                      Label  = ""  value="Show secrets"
+                        TextRun  = ""  value="Show secrets"
+                      Button  = "Save Credentials"
+                      Button  = "Clear Stored Credentials"
+                    GenericContainer
+                      Label  = ""  value="client id:"
+                      Label  = ""  value="client secret:"
+                      Label  = ""  value="webhook secret:"
+                      Label  = ""  value="docs api key:"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Webhook relay & health"
+                    Label  = ""  value="the listener stays loopback-only by design; a user-run relay bridges the NAT, and the health check re-registers the hook when the platform silently drops it"
+                    Label  = ""  value="Public relay URL"
+                    TextInput  = "Public relay URL"
+                      TextRun
+                    GenericContainer
+                      Button  = "Save Relay URL"
+                      Button  = "Check Now"
+                    Label  = ""  value="relay options: cloudflared tunnel --url http://127.0.0.1:PORT · ngrok http 127.0.0.1:PORT · ssh -N -R 80:127.0.0.1:PORT serveo.net — the registered URL must forward to the loopback listener"
+                    Label  = ""  value="without a relay the app is polling-only: conversations and customers still arrive on the polling cadence, but beacon live chats and satisfaction ratings cannot arrive at all — Help Scout has no list endpoint for them, the webhook is the only data path"
+                    Label  = ""  value="prove the chain from outside: curl -X POST <relay>/webhook -d '{}' must answer 401 (signature check) — anything else means the relay is not reaching the app"
+                    Label  = ""  value="one honest limit: the API never reveals a hook's stored secret, so rotating the local webhook secret needs a re-register — the check does that for you when it finds the hook stale"
+                    GenericContainer
+                      Label  = ""  value="Last check"
+                      Label  = ""  value="· 2027-01-01T14:01:29.780903168+00:00"
+                    Label  = ""  value="no relay URL configured — polling-only: conversations and customers still arrive on the polling cadence, but beacon live chats and satisfaction ratings cannot arrive at all (Help Scout has no list endpoint for them — the webhook is the only data path); run a tunnel and save its public URL to close the gap"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Danger zone — Workspace data"
+                    Label  = ""  value="irreversible"
+                    Label  = ""  value="Deletes every conversation, customer, thread, rating, knowledge document, incident, report and AI record — all synced content (and anything left over from the seeded content that shipped before 1.2.0) — and arms a fresh first sync. Keeps: credentials, settings, business hours, automation rules, saved views and replies, custom object types."
+                    Button  = "Delete All Workspace Data"
+        ScrollBar
