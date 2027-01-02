@@ -2210,7 +2210,6 @@ fn open_ticket_778(e: &mut E2e) {
         e.label_on_screen("the customer describes the problem"),
         "the first customer message must be visible without scrolling"
     );
-    e.shot("ticket_778_thread_first");
 }
 
 fn phase_ticket_composer(e: &mut E2e, mock: &MockServer) {
