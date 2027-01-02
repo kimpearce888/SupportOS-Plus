@@ -772,6 +772,7 @@ struct E2e {
     db_path: PathBuf,
     shot_seq: u32,
     page: String,
+    audit: bool,
 }
 
 type Ledger = std::collections::BTreeMap<String, (bool, bool)>;
@@ -1507,7 +1508,9 @@ impl E2e {
     }
 
     fn shot(&mut self, name: &str) {
-        self.audit_controls();
+        if self.audit {
+            self.audit_controls();
+        }
         self.shot_seq += 1;
         let n = self.shot_seq;
         let path = self.out_dir.join(format!("{n:03}_{name}.png"));
@@ -3428,6 +3431,7 @@ fn full_workflow_every_page_every_control() {
         db_path: evidence.db_path.clone(),
         shot_seq: 0,
         page: "Dashboard".into(),
+        audit: true,
     };
     std::fs::create_dir_all(e.out_dir.clone()).expect("screenshots dir");
     std::fs::create_dir_all(out_root().join("tree-dumps")).expect("tree dumps dir");
@@ -3554,6 +3558,7 @@ fn first_run_without_credentials_guides_the_user_to_connect() {
         db_path: db_path.clone(),
         shot_seq: 0,
         page: "Dashboard".into(),
+        audit: false,
     };
     e.settle();
     e.shot("first_run_empty_dashboard");

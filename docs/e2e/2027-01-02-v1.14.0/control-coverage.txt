@@ -197,6 +197,7 @@ Inbox | Button | Chat only | UNTOUCHED
 Inbox | Button | Closed | touched
 Inbox | Button | Copilot | touched
 Inbox | Button | Draft reply with LM Studio | touched
+Inbox | Button | Drafting with LM Studio… | touched
 Inbox | Button | Expand | touched
 Inbox | Button | Filters | touched
 Inbox | Button | Great | touched
@@ -641,7 +642,7 @@ Custom Objects: 30 controls, 6 untouched
 Customers: 5 controls, 0 untouched
 Dashboard: 11 controls, 1 untouched
 Diagnostics: 9 controls, 3 untouched
-Inbox: 97 controls, 15 untouched
+Inbox: 98 controls, 15 untouched
 Incidents: 34 controls, 15 untouched
 Issue Radar: 18 controls, 4 untouched
 Knowledge: 36 controls, 13 untouched
@@ -659,7 +660,7 @@ Support Graph: 10 controls, 8 untouched
 Sync Health: 5 controls, 0 untouched
 
 == totals ==
-632 controls seen; 458 interacted with; 174 listed with a reason; 0 unexplained
+633 controls seen; 459 interacted with; 174 listed with a reason; 0 unexplained
 LISTED AI Center|Button|Cancel :: dialog dismiss affordance; the suite closes dialogs with Escape
 LISTED AI Center|Button|Disable AI :: global toggle clicked from a non-native page; recorded under the page the app showed at click time
 LISTED AI Center|Button|LM Studio (local) — http:// . . . : /v :: provider endpoint button whose label embeds the endpoint URL typed during the run; the provider pick is exercised

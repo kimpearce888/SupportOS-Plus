@@ -57,7 +57,7 @@ Window
           GenericContainer
             Button  = "Dark"
             Button  = "Search  ⌘K"
-            Button  = "Help Scout · synced 9s ago"
+            Button  = "Help Scout · synced 10s ago"
     Pane
       GenericContainer
         GenericContainer
@@ -77,8 +77,8 @@ Window
                   GenericContainer
                     Label  = ""  value="LIVE"
                       TextRun  = ""  value="LIVE"
-                    Label  = ""  value="Last success: 2027-01-02T06:55:57Z · just now"
-                      TextRun  = ""  value="Last success: 2027-01-02T06:55:57Z · just now"
+                    Label  = ""  value="Last success: 2027-01-02T07:53:59Z · just now"
+                      TextRun  = ""  value="Last success: 2027-01-02T07:53:59Z · just now"
                     GenericContainer
                 GenericContainer
                   GenericContainer
@@ -86,8 +86,8 @@ Window
                       TextRun  = ""  value="Engine"
                     Label  = ""  value="webhook queue: 0 total · 0 pending · 0 processed · 0 failed · 0 ignored · 0 duplicates"
                       TextRun  = ""  value="webhook queue: 0 total · 0 pending · 0 processed · 0 failed · 0 ignored · 0 duplicates"
-                    Label  = ""  value="webhook health: not_configured · checked 2027-01-02T06:52:27.452407511+00:00 · no relay URL configured — polling-only: conversations and customers still arrive on the polling cadence, but beacon live chats and satisfaction ratings cannot arrive at all (Help Scout has no list endpoint for them — the webhook is the only data path); run a tunnel and save its public URL to close the gap"
-                      TextRun  = ""  value="webhook health: not_configured · checked 2027-01-02T06:52:27.452407511+00:00 · no relay URL configured — polling-only: conversations and customers still arrive on the polling cadence, but beacon live chats and "
+                    Label  = ""  value="webhook health: not_configured · checked 2027-01-02T07:50:30.014620886+00:00 · no relay URL configured — polling-only: conversations and customers still arrive on the polling cadence, but beacon live chats and satisfaction ratings cannot arrive at all (Help Scout has no list endpoint for them — the webhook is the only data path); run a tunnel and save its public URL to close the gap"
+                      TextRun  = ""  value="webhook health: not_configured · checked 2027-01-02T07:50:30.014620886+00:00 · no relay URL configured — polling-only: conversations and customers still arrive on the polling cadence, but beacon live chats and "
                       TextRun  = ""  value="satisfaction ratings cannot arrive at all (Help Scout has no list endpoint for them — the webhook is the only data path); run a tunnel and save its public URL to close the gap"
                 GenericContainer
                   GenericContainer
@@ -141,8 +141,8 @@ Window
                                   GenericContainer
                                     Label  = ""  value="0"
                                       TextRun  = ""  value="0"
-                                  Label  = ""  value="2027-01-02T06:52:55Z"
-                                    TextRun  = ""  value="2027-01-02T06:52:55Z"
+                                  Label  = ""  value="2027-01-02T07:50:57Z"
+                                    TextRun  = ""  value="2027-01-02T07:50:57Z"
                                   Label  = ""  value="conversations"
                                     TextRun  = ""  value="conversations"
                                   Label  = ""  value="ok"
@@ -156,8 +156,8 @@ Window
                                   GenericContainer
                                     Label  = ""  value="0"
                                       TextRun  = ""  value="0"
-                                  Label  = ""  value="2027-01-02T06:55:57Z"
-                                    TextRun  = ""  value="2027-01-02T06:55:57Z"
+                                  Label  = ""  value="2027-01-02T07:53:59Z"
+                                    TextRun  = ""  value="2027-01-02T07:53:59Z"
                                   Label  = ""  value="customer_property_definitions"
                                     TextRun  = ""  value="customer_property_"
                                     TextRun  = ""  value="definitions"
@@ -172,8 +172,8 @@ Window
                                   GenericContainer
                                     Label  = ""  value="0"
                                       TextRun  = ""  value="0"
-                                  Label  = ""  value="2027-01-02T06:55:57Z"
-                                    TextRun  = ""  value="2027-01-02T06:55:57Z"
+                                  Label  = ""  value="2027-01-02T07:53:59Z"
+                                    TextRun  = ""  value="2027-01-02T07:53:59Z"
                                   Label  = ""  value="customers"
                                     TextRun  = ""  value="customers"
                                   Label  = ""  value="ok"
@@ -187,8 +187,8 @@ Window
                                   GenericContainer
                                     Label  = ""  value="0"
                                       TextRun  = ""  value="0"
-                                  Label  = ""  value="2027-01-02T06:55:57Z"
-                                    TextRun  = ""  value="2027-01-02T06:55:57Z"
+                                  Label  = ""  value="2027-01-02T07:53:59Z"
+                                    TextRun  = ""  value="2027-01-02T07:53:59Z"
                                   Label  = ""  value="docs_articles"
                                     TextRun  = ""  value="docs_articles"
                                   Label  = ""  value="ok"
@@ -202,8 +202,8 @@ Window
                                   GenericContainer
                                     Label  = ""  value="0"
                                       TextRun  = ""  value="0"
-                                  Label  = ""  value="2027-01-02T06:55:57Z"
-                                    TextRun  = ""  value="2027-01-02T06:55:57Z"
+                                  Label  = ""  value="2027-01-02T07:53:59Z"
+                                    TextRun  = ""  value="2027-01-02T07:53:59Z"
                                   Label  = ""  value="docs_collections"
                                     TextRun  = ""  value="docs_collections"
                                   Label  = ""  value="ok"
@@ -217,8 +217,8 @@ Window
                                   GenericContainer
                                     Label  = ""  value="0"
                                       TextRun  = ""  value="0"
-                                  Label  = ""  value="2027-01-02T06:55:57Z"
-                                    TextRun  = ""  value="2027-01-02T06:55:57Z"
+                                  Label  = ""  value="2027-01-02T07:53:59Z"
+                                    TextRun  = ""  value="2027-01-02T07:53:59Z"
                                   Label  = ""  value="folders"
                                     TextRun  = ""  value="folders"
                                   Label  = ""  value="ok"
@@ -232,8 +232,8 @@ Window
                                   GenericContainer
                                     Label  = ""  value="0"
                                       TextRun  = ""  value="0"
-                                  Label  = ""  value="2027-01-02T06:55:57Z"
-                                    TextRun  = ""  value="2027-01-02T06:55:57Z"
+                                  Label  = ""  value="2027-01-02T07:53:59Z"
+                                    TextRun  = ""  value="2027-01-02T07:53:59Z"
                                   Label  = ""  value="inbox_fields"
                                     TextRun  = ""  value="inbox_fields"
                                   Label  = ""  value="ok"
@@ -247,8 +247,8 @@ Window
                                   GenericContainer
                                     Label  = ""  value="0"
                                       TextRun  = ""  value="0"
-                                  Label  = ""  value="2027-01-02T06:55:57Z"
-                                    TextRun  = ""  value="2027-01-02T06:55:57Z"
+                                  Label  = ""  value="2027-01-02T07:53:59Z"
+                                    TextRun  = ""  value="2027-01-02T07:53:59Z"
                                   Label  = ""  value="mailboxes"
                                     TextRun  = ""  value="mailboxes"
                                   Label  = ""  value="ok"
@@ -262,8 +262,8 @@ Window
                                   GenericContainer
                                     Label  = ""  value="0"
                                       TextRun  = ""  value="0"
-                                  Label  = ""  value="2027-01-02T06:55:57Z"
-                                    TextRun  = ""  value="2027-01-02T06:55:57Z"
+                                  Label  = ""  value="2027-01-02T07:53:59Z"
+                                    TextRun  = ""  value="2027-01-02T07:53:59Z"
                         ScrollBar
                 GenericContainer
                   GenericContainer
@@ -290,7 +290,7 @@ Window
                                   Label  = ""  value="incremental"
                                   Label  = ""  value="LIVE"
                                   GenericContainer
-                                    Label  = ""  value="2027-01-02T06:55:57Z"
+                                    Label  = ""  value="2027-01-02T07:53:59Z"
                                   GenericContainer
                                     Label  = ""  value="0/0"
                                   GenericContainer
@@ -302,7 +302,7 @@ Window
                                   Label  = ""  value="docs"
                                   Label  = ""  value="LIVE"
                                   GenericContainer
-                                    Label  = ""  value="2027-01-02T06:55:22Z"
+                                    Label  = ""  value="2027-01-02T07:53:25Z"
                                   GenericContainer
                                     Label  = ""  value="0/0"
                                   GenericContainer
@@ -314,7 +314,7 @@ Window
                                   Label  = ""  value="incremental"
                                   Label  = ""  value="LIVE"
                                   GenericContainer
-                                    Label  = ""  value="2027-01-02T06:54:51Z"
+                                    Label  = ""  value="2027-01-02T07:52:53Z"
                                   GenericContainer
                                     Label  = ""  value="0/0"
                                   GenericContainer
