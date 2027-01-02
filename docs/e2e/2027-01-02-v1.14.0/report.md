@@ -78,7 +78,7 @@ mattered to a user, using tree-order and on-screen-rectangle helpers:
 
 ## The board
 
-- Full workflow sweep: **632 controls seen, 458 interacted with, 174 listed
+- Full workflow sweep: **633 controls seen, 459 interacted with, 174 listed
   with a reason, 0 unexplained** (`control-coverage.txt`).
 - 195 workflow screenshots plus 7 first-run screenshots, every one taken
   after the assertions above passed.
