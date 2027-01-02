@@ -3,7 +3,9 @@ use std::path::PathBuf;
 use eframe::egui;
 use spp_core::db::DbHandle;
 
-use super::{NavRequest, PageKey, human_bytes, i64_field, relative_time, str_field};
+use super::{
+    ConfirmRequest, NavRequest, PageKey, human_bytes, i64_field, relative_time, str_field,
+};
 use crate::design::{self, BadgeTone, ButtonVariant};
 use crate::icons::Icon;
 mod doctor;
@@ -394,6 +396,7 @@ enum DataOutcome {
 
 pub struct SettingsPage {
     tab: Tab,
+    pending_confirm: Option<ConfirmRequest>,
     general: Option<GeneralSettings>,
     general_persisted: Option<GeneralSettings>,
     stale: bool,
@@ -444,6 +447,7 @@ impl SettingsPage {
     pub fn new() -> Self {
         Self {
             tab: Tab::General,
+            pending_confirm: None,
             general: None,
             general_persisted: None,
             stale: false,
@@ -1155,6 +1159,9 @@ impl SettingsPage {
         }
         ui.add_space(4.0);
 
+        if let Some(request) = self.pending_confirm.take() {
+            return Some(NavRequest::Confirm(request));
+        }
         match self.tab {
             Tab::General => {
                 self.general_ui(ui, db);
@@ -1367,41 +1374,15 @@ impl SettingsPage {
                         &mut general.attachment_auto_download,
                     ),
                 ] {
-                    ui.horizontal(|ui| {
-                        ui.set_min_width(ui.available_width());
-                        ui.label(
-                            egui::RichText::new(label)
-                                .size(design::scale::text::BODY)
-                                .color(design::tokens(ui).foreground),
-                        );
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let next = design::switch(ui, *value);
-                            if next != *value {
-                                *value = next;
-                            }
-                        });
-                    });
+                    settings_toggle_row(ui, label, value);
                     ui.add_space(4.0);
                 }
-                ui.horizontal(|ui| {
-                    ui.set_min_width(ui.available_width());
-                    ui.label(
-                        egui::RichText::new("AI evaluation mode")
-                            .size(design::scale::text::BODY)
-                            .color(design::tokens(ui).foreground),
-                    )
+                settings_toggle_row(ui, "AI evaluation mode", &mut general.ai_evaluation_mode)
                     .on_hover_text(
                         "while ON, notes, replies, status changes and assignments are \
                          never sent to Help Scout; saving applies it immediately, without \
                          a restart",
                     );
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let next = design::switch(ui, general.ai_evaluation_mode);
-                        if next != general.ai_evaluation_mode {
-                            general.ai_evaluation_mode = next;
-                        }
-                    });
-                });
                 if general.ai_evaluation_mode {
                     design::callout(
                         ui,
@@ -1872,9 +1853,41 @@ impl SettingsPage {
     }
 
     fn backups_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        self.sample_data_card(ui, db);
+        ui.add_space(10.0);
         self.backups_export_card(ui, db);
         ui.add_space(10.0);
         self.backups_restore_card(ui, db);
+    }
+
+    fn sample_data_card(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        let loaded = db.with_read(spp_core::sample::is_loaded);
+        let count = db.with_read(spp_core::sample::conversation_count);
+        design::card_titled_wide(ui, "Sample data", None, |ui| {
+            if loaded {
+                design::hint_text(
+                    ui,
+                    &format!(
+                        "{count} sample conversation{} from the sample workspace are in the \
+                         local mirror (tagged “sample”). Remove them before relying on the \
+                         mirror for real Help Scout history, or keep both — they never mix: \
+                         sample records live in a reserved id band and are deleted exactly.",
+                        if count == 1 { "" } else { "s" }
+                    ),
+                );
+                ui.add_space(6.0);
+                if design::button(ui, "Remove sample data", ButtonVariant::Outline).clicked() {
+                    self.pending_confirm = Some(ConfirmRequest::remove_sample_workspace());
+                }
+            } else {
+                design::hint_text(
+                    ui,
+                    "Not loaded. The sample workspace fills the app with clearly-labeled \
+                     sample conversations so you can evaluate every feature without a \
+                     Help Scout account — load it from Onboarding.",
+                );
+            }
+        });
     }
 
     fn backups_export_card(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
@@ -2024,6 +2037,24 @@ impl Default for SettingsPage {
 #[must_use]
 pub(crate) fn minutes_label(minutes: i64) -> String {
     format!("{:02}:{:02}", minutes / 60, minutes % 60)
+}
+
+fn settings_toggle_row(ui: &mut egui::Ui, label: &str, value: &mut bool) -> egui::Response {
+    ui.horizontal(|ui| {
+        ui.set_max_width(560.0);
+        ui.label(
+            egui::RichText::new(label)
+                .size(design::scale::text::BODY)
+                .color(design::tokens(ui).foreground),
+        );
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let next = design::switch(ui, *value);
+            if next != *value {
+                *value = next;
+            }
+        });
+    })
+    .response
 }
 
 #[cfg(test)]

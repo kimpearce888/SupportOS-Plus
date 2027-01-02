@@ -1,34 +1,37 @@
 use super::*;
 
-#[must_use]
+pub(crate) fn all_data_pages() -> Vec<PageKey> {
+    vec![
+        PageKey::Inbox,
+        PageKey::LiveChats,
+        PageKey::Dashboard,
+        PageKey::Operations,
+        PageKey::Reports,
+        PageKey::SyncHealth,
+        PageKey::Notifications,
+        PageKey::Knowledge,
+        PageKey::Customers,
+        PageKey::Organizations,
+        PageKey::Search,
+        PageKey::IssueRadar,
+        PageKey::Incidents,
+        PageKey::CustomObjects,
+        PageKey::SupportGraph,
+        PageKey::AiCenter,
+        PageKey::Onboarding,
+        PageKey::Automation,
+        PageKey::Settings,
+        PageKey::Connectors,
+        PageKey::Outreach,
+    ]
+}
+
 pub(crate) fn invalidated_pages(event: &ServerEvent) -> Vec<PageKey> {
     match event {
         ServerEvent::RatingReceived(_) => {
             vec![PageKey::Dashboard, PageKey::Customers, PageKey::Reports]
         }
-        ServerEvent::SyncCompleted(_) => vec![
-            PageKey::Inbox,
-            PageKey::LiveChats,
-            PageKey::Dashboard,
-            PageKey::Operations,
-            PageKey::Reports,
-            PageKey::SyncHealth,
-            PageKey::Notifications,
-            PageKey::Knowledge,
-            PageKey::Customers,
-            PageKey::Organizations,
-            PageKey::Search,
-            PageKey::IssueRadar,
-            PageKey::Incidents,
-            PageKey::CustomObjects,
-            PageKey::SupportGraph,
-            PageKey::AiCenter,
-            PageKey::Onboarding,
-            PageKey::Automation,
-            PageKey::Settings,
-            PageKey::Connectors,
-            PageKey::Outreach,
-        ],
+        ServerEvent::SyncCompleted(_) => all_data_pages(),
         ServerEvent::ConversationUpdated(_) => vec![
             PageKey::Inbox,
             PageKey::LiveChats,

@@ -662,6 +662,78 @@ pub fn chip_with_icon(ui: &mut egui::Ui, selected: bool, icon: Icon, text: &str)
     chip_impl(ui, selected, text, Some(icon))
 }
 
+pub(crate) fn segmented_wrapped(
+    ui: &mut egui::Ui,
+    id_salt: &str,
+    options: &[&str],
+    active: usize,
+) -> Option<usize> {
+    let mut clicked = None;
+    ui.push_id(id_salt, |ui| {
+        egui::Frame::new()
+            .fill(tokens(ui).muted)
+            .corner_radius(egui::CornerRadius::same(scale::radius::CONTROL))
+            .inner_margin(egui::Margin::same(2))
+            .show(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    for (i, opt) in options.iter().enumerate() {
+                        let on = i == active;
+                        let rich =
+                            egui::RichText::new(*opt)
+                                .size(scale::text::CONTROL)
+                                .color(if on {
+                                    tokens(ui).foreground
+                                } else {
+                                    tokens(ui).muted_foreground
+                                });
+                        let rich = if on { rich.strong() } else { rich };
+                        let galley = egui::WidgetText::from(rich).into_galley(
+                            ui,
+                            Some(egui::TextWrapMode::Extend),
+                            f32::INFINITY,
+                            egui::TextStyle::Button,
+                        );
+                        let size = egui::vec2(galley.size().x + 22.0, scale::CONTROL_H);
+                        let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
+                        if on {
+                            let r = egui::CornerRadius::same(scale::radius::CONTROL - 2);
+                            ui.painter().rect_filled(rect, r, tokens(ui).card);
+                            if ui.visuals().dark_mode {
+                                ui.painter().rect_stroke(
+                                    rect,
+                                    r,
+                                    egui::Stroke::new(1.0, tokens(ui).border),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
+                        }
+                        ui.painter().galley(
+                            egui::pos2(
+                                rect.center().x - galley.size().x / 2.0,
+                                rect.center().y - galley.size().y / 2.0,
+                            ),
+                            galley,
+                            tokens(ui).foreground,
+                        );
+                        focus_feedback(ui, &resp);
+                        resp.widget_info(|| {
+                            egui::WidgetInfo::selected(
+                                egui::Role::RadioButton,
+                                ui.is_enabled(),
+                                on,
+                                (*opt).to_owned(),
+                            )
+                        });
+                        if resp.clicked() {
+                            clicked = Some(i);
+                        }
+                    }
+                });
+            });
+    });
+    clicked
+}
+
 pub(crate) fn segmented(
     ui: &mut egui::Ui,
     id_salt: &str,

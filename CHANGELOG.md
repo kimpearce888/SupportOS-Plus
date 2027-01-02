@@ -1,3 +1,97 @@
+## [1.14.0] — 2027-01-02
+
+### Added
+
+- **The sample workspace — the app now functions on first launch without a
+  Help Scout account.** Until 1.13.12 a fresh install was a dead shell: the
+  inbox read "Help Scout is not connected — nothing can sync", the dashboard
+  showed all zeros, and every other page was an empty state, because the
+  mirror only fills through a real Help Scout connection. Onboarding, the
+  empty inbox and — new in this release — the empty dashboard now offer
+  **"Explore with sample data"**: one confirmed click writes a
+  clearly-labeled sample workspace into the local mirror — 16 conversations
+  with full threads across three mailboxes (a mix of active, pending, closed
+  and spam, plus a snoozed ticket, with priorities, workflow states and
+  tags), 10 customers in 4 organizations, satisfaction ratings, 2 beacon
+  chats, saved replies, 6 knowledge documents and notifications. Every page
+  computes over it exactly as it would over real history: dashboard cards
+  and the per-day chart plot, SLA and the report tabs fill, Issue Radar
+  clusters, search returns threads, the reader shows a full ticket with
+  actions that work. Removal is one confirmed click from Onboarding or
+  Settings → Backups & export and deletes the sample band exactly —
+  including any replies or notes queued against sample tickets — so nothing
+  ever posts a sample conversation to a real Help Scout account. Locked in
+  by unit tests (load/remove/reload, no future timestamps, queued-reply
+  cleanup) and kittest suites that drive the lifecycle through the UI.
+- **The empty dashboard guides the first run.** A fresh install lands on
+  the dashboard, which until now showed twelve zero tiles and an empty
+  chart with no pointer to either way forward. It now renders a welcome
+  card with the two real actions — **Explore with sample data** (confirmed
+  in place) and **Connect Help Scout** (opens the onboarding checklist) —
+  and switches to the metric grid as soon as the mirror holds data. The
+  end-to-end suite drives this exact path: fresh data directory, welcome
+  card asserted, sample workspace loaded through the confirm dialog, 16
+  conversations verified in the database, metric grid asserted afterwards.
+- **Behavior assertions in the end-to-end suite.** The workflow suite now
+  asserts outcomes, not only that controls could be clicked: opening ticket
+  #778 must render the customer's message on the first screen and before
+  the details card; the customer 360 view must not expose raw JSON; the raw
+  profile must open on request; the guided sample flow must land in a
+  populated dashboard. Tree-order and on-screen-rect helpers back these
+  checks, so a regression that pushes the thread below the fold or leaks a
+  serialized blob fails the build.
+
+### Fixed
+
+- **Opening a conversation now shows the messages, not the paperwork.**
+  The reader stacked an eight-row "Conversation" card (status, assignee,
+  priority, workflow state, tags, recipients, custom fields, snooze, rating)
+  above the thread, so on a 1440×900 window the customer's messages started
+  below the visible area — an agent opened a ticket and saw no messages at
+  all. The three controls an agent reaches for on every ticket (status,
+  assignee, priority) stay in a compact strip at the top; the thread renders
+  immediately after it; everything else moved into a "Conversation details"
+  card below the thread.
+- **The customer 360 view no longer dumps raw JSON.** The "Interaction
+  profile" card printed nested profile objects with `Value::to_string`,
+  producing a column of unformatted `{"baseline":{"conversation_count":3,…}}`
+  text in a 200-pixel column. Profile dimensions now render as labeled
+  badges, scalar fields as readable key-value rows, nested structures as a
+  short summary, and the full profile sits behind an explicit "Raw profile
+  (JSON)" disclosure for debugging. The drawer also moved from two cramped
+  194-pixel columns to a single readable column.
+- **Settings switches sit next to their labels.** Toggle rows spanned the
+  full card width, leaving each switch roughly a thousand pixels from the
+  label it belonged to; rows are now capped at 560 pixels so the control
+  stays with its text.
+- **An empty date range says so instead of looking dead.** When the
+  selected range contains no conversations but the mirror holds data
+  outside it, the dashboard and the reports overview now state how many
+  conversations exist and suggest widening the range, instead of showing a
+  wall of zeros next to non-zero backlog counters.
+- **Settings → Help Scout no longer shows a red error banner on a fresh
+  install.** The loopback listener state was rendered as an error even when
+  nothing depended on it yet (no credentials saved), which read as a broken
+  program on first launch. Without credentials it is now a calm hint that
+  the listener starts serving webhook ingress and the OAuth callback as
+  soon as credentials are saved; the red banner remains for configured
+  accounts where it is actionable.
+- **The ticket workflow-state chips wrap instead of clipping.** In a narrow
+  reader panel the six states ("waiting-engineering", "ready-verify", …)
+  were truncated mid-label on a single line; the row now wraps.
+- **The inbox search placeholder no longer clips** to "search conver…" in
+  the narrow list rail; the field is honest about being a search box at any
+  width.
+- **Error toasts for non-delete confirmations name the right verb.** The
+  confirmation handler phrased every failure as "Could not delete the …"
+  (even for disabling AI or loading the demo workspace); it now phrases
+  load/remove/cancel correctly.
+- **The sandbox bootstrap installs the software Vulkan driver into a
+  persistent, git-ignored `.toolchain/` directory instead of `/tmp`.**
+  `/tmp` was wiped mid-session once, which silently broke every kittest
+  suite with an opaque "No adapter found" until re-extraction; the pinned
+  trixie lavapipe now survives recycles next to the repo.
+
 ## [1.13.12] — 2027-01-01
 
 ### Added

@@ -170,7 +170,7 @@ impl InboxPage {
                     let search_w = (ui.available_width() - row_rest).clamp(120.0, 240.0);
                     let response = ui.add_sized(
                         [search_w, 32.0],
-                        egui::TextEdit::singleline(&mut search).hint_text("search conversations…"),
+                        egui::TextEdit::singleline(&mut search).hint_text("search…"),
                     );
                     if response.changed() {
                         self.search_edit = search;
@@ -323,13 +323,43 @@ impl InboxPage {
             .id_salt("inbox-list-scroll")
             .show(ui, |ui| {
                 if self.list.is_empty() {
-                    design::empty_state_slim(
-                        ui,
-                        Icon::Inbox,
-                        "No conversations here",
-                        "Adjust the filters or run a sync — conversations arrive from \
-                         Help Scout.",
-                    );
+                    if self.sample_loaded || self.hs_configured {
+                        design::empty_state_slim(
+                            ui,
+                            Icon::Inbox,
+                            "No conversations here",
+                            "Adjust the filters or run a sync — conversations arrive from \
+                             Help Scout.",
+                        );
+                    } else {
+                        design::empty_state_slim(
+                            ui,
+                            Icon::Inbox,
+                            "No conversations here yet",
+                            "Nothing can arrive until Help Scout connects. Want to try \
+                             the app first? Load the clearly-labeled sample workspace — \
+                             it fills every page with sample conversations you can read, \
+                             tag and reply to, and removes in one click.",
+                        );
+                        ui.add_space(6.0);
+                        ui.horizontal(|ui| {
+                            if design::button(
+                                ui,
+                                "Explore with sample data",
+                                ButtonVariant::Secondary,
+                            )
+                            .on_hover_text(
+                                "loads the clearly-labeled sample workspace after one \
+                                 confirm — every page fills with readable sample data",
+                            )
+                            .clicked()
+                            {
+                                self.pending_nav = Some(NavRequest::Confirm(
+                                    crate::pages::ConfirmRequest::load_sample_workspace(),
+                                ));
+                            }
+                        });
+                    }
                 }
                 for item in self.list.clone() {
                     let selected = self.selected == Some(item.id);
@@ -453,7 +483,7 @@ impl InboxPage {
             .id_salt("inbox-reader-scroll")
             .auto_shrink([false; 2])
             .show(ui, |ui| {
-                self.action_bar_ui(ui, db, bus, &detail);
+                self.action_core_strip_ui(ui, db, bus, &detail);
                 ui.add_space(design::scale::space::SP2);
                 self.triage_ui(ui, db);
                 if !self.briefing.is_empty() {
@@ -461,6 +491,8 @@ impl InboxPage {
                     ui.add_space(design::scale::space::SP2);
                 }
                 self.thread_ui(ui, db, bus, &detail);
+                ui.add_space(design::scale::space::SP2);
+                self.action_details_ui(ui, db, bus, &detail);
                 ui.add_space(design::scale::space::SP2);
                 self.state_history_ui(ui, db, &detail);
                 if let Some(qa) = self.qa_review.clone() {
@@ -560,20 +592,31 @@ impl InboxPage {
         let _ = head;
     }
 
-    fn action_bar_ui(
+    fn action_core_strip_ui(
         &mut self,
         ui: &mut egui::Ui,
         db: &DbHandle,
         bus: &EventBus,
         detail: &ConversationDetail,
     ) {
-        design::card_titled(ui, "Conversation", None, |ui| {
+        design::card(ui, |ui| {
             self.action_status_row(ui, db, bus, detail);
             ui.add_space(design::scale::space::SP2);
             self.action_assignee_row(ui, db, bus, detail);
             ui.add_space(design::scale::space::SP2);
             self.action_priority_row(ui, db, bus, detail);
-            ui.add_space(design::scale::space::SP2);
+            self.action_status_message_ui(ui);
+        });
+    }
+
+    fn action_details_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        bus: &EventBus,
+        detail: &ConversationDetail,
+    ) {
+        design::card_titled(ui, "Conversation details", None, |ui| {
             self.action_state_row(ui, db, bus, detail);
             ui.add_space(design::scale::space::SP2);
             self.action_tags_row(ui, db, bus, detail);
@@ -584,8 +627,6 @@ impl InboxPage {
             self.action_snooze_row(ui, db, bus, detail);
             ui.add_space(design::scale::space::SP2);
             self.action_rating_row(ui, db, bus, detail);
-            ui.add_space(design::scale::space::SP2);
-            self.action_status_message_ui(ui);
         });
     }
 
@@ -670,14 +711,15 @@ impl InboxPage {
         bus: &EventBus,
         detail: &ConversationDetail,
     ) {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             row_label(ui, "State");
             let states = spp_core::ticket_states::TICKET_WORKFLOW_STATES;
             let active_idx = states
                 .iter()
                 .position(|s| Some(*s) == detail.workflow_state.as_deref())
                 .unwrap_or(usize::MAX);
-            if let Some(i) = design::segmented(ui, "inbox-workflow-state", &states, active_idx)
+            if let Some(i) =
+                design::segmented_wrapped(ui, "inbox-workflow-state", &states, active_idx)
                 && detail.workflow_state.as_deref() != Some(states[i])
             {
                 self.set_workflow_state(db, bus, states[i]);

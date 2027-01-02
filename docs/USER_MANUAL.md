@@ -1,6 +1,6 @@
 # SupportOS+ — User Manual
 
-**Version 1.13.12** · For everyday computer users — no technical knowledge required.
+**Version 1.14.0** · For everyday computer users — no technical knowledge required.
 
 SupportOS+ is a desktop program for Linux that connects to your **Help Scout** help desk and puts your whole support operation on your own computer: your conversations, your customers, your help-center articles, your reports — plus optional AI helpers that run on your machine.
 
@@ -44,7 +44,7 @@ SupportOS+ is a **single window** that sits on your Linux desktop and works with
 Three principles the program follows:
 
 1. **Your data stays with you.** Everything is stored in one folder on your computer. The program never sends analytics or "telemetry" anywhere.
-2. **The app starts empty.** It has no sample or demo content. After you connect Help Scout, it pulls in **only your real history**.
+2. **The app starts empty.** Until you connect Help Scout, nothing is assumed. You can explore first with a clearly-labeled, one-click-removable **sample workspace** (see [The first launch](#4-the-first-launch)); after you connect Help Scout, it pulls in **only your real history**.
 3. **You stay in charge.** Dangerous actions always ask "Are you sure?" first, and AI features are switched off by default for anything that writes to customers (automatic notes, automatic drafts, automatic sending are all **off** until you turn them on).
 
 SupportOS+ is a **mirror**: most things you see are a local copy of what is in Help Scout. When you reply or change something, the app saves it immediately on your computer and then delivers it to Help Scout in the background (within seconds), showing you a status line so you always know whether it arrived.
@@ -68,28 +68,28 @@ You do **not** need: Docker, a server, a database program, programming tools, or
 ## 3. Installing SupportOS+
 
 Both installers come from the GitHub releases page of the project:
-`https://github.com/kimpearce888/SupportOS-Plus/releases` — look for the newest version (for this manual: **v1.13.12**).
+`https://github.com/kimpearce888/SupportOS-Plus/releases` — look for the newest version (for this manual: **v1.14.0**).
 
 You will see two files:
 
 | File | Best for |
 |---|---|
-| `supportos-plus_1.13.12_amd64.deb` | Debian, Ubuntu, Linux Mint, Pop!_OS, elementary and other Debian-family systems. Installs like a normal program and adds "SupportOS+" to your applications menu. |
-| `SupportOS-Plus-1.13.12-x86_64.AppImage` | Any other Linux. One single file — no installation, just run it. |
+| `supportos-plus_1.14.0_amd64.deb` | Debian, Ubuntu, Linux Mint, Pop!_OS, elementary and other Debian-family systems. Installs like a normal program and adds "SupportOS+" to your applications menu. |
+| `SupportOS-Plus-1.14.0-x86_64.AppImage` | Any other Linux. One single file — no installation, just run it. |
 
 Releases from v1.11.0 also provide the same two files for arm64 computers, named `supportos-plus_<version>_arm64.deb` and `SupportOS-Plus-<version>-aarch64.AppImage`; the release page lists exactly what each version contains.
 
 ### Option A — install the .deb (recommended on Debian/Ubuntu/Mint)
 
-1. Download `supportos-plus_1.13.12_amd64.deb`.
+1. Download `supportos-plus_1.14.0_amd64.deb`.
 2. Double-click the downloaded file. Your software installer opens (called "Software Install", "Package Installer" or similar). Click **Install** and enter your password if asked.
    - The installer pulls in everything the program needs (its listed system dependencies) automatically — you never have to install anything by hand.
-   - Comfortable with the terminal instead? `sudo apt install ./supportos-plus_1.13.12_amd64.deb` does the same.
+   - Comfortable with the terminal instead? `sudo apt install ./supportos-plus_1.14.0_amd64.deb` does the same.
 3. After installing, find **SupportOS+** in your applications menu and click it.
 
 ### Option B — run the AppImage (no installation)
 
-1. Download `SupportOS-Plus-1.13.12-x86_64.AppImage` into any folder (for example `Applications` in your home folder).
+1. Download `SupportOS-Plus-1.14.0-x86_64.AppImage` into any folder (for example `Applications` in your home folder).
 2. Allow it to run: right-click the file → **Properties** → **Permissions** → switch on **Allow executing file as program** (wording varies slightly by system).
 3. Double-click the file. The program starts.
 
@@ -115,7 +115,7 @@ Start SupportOS+ from the menu (or by double-clicking the AppImage). A window ti
 
 Two things to know on day one:
 
-- **The app starts deliberately empty.** The welcome page says it directly: *"Connect your Help Scout account in Settings to pull your real conversations. The app starts empty: no sample content, no stand-ins — only your real history."*
+- **The app starts deliberately empty, but you never face a dead shell.** The welcome page now offers two paths: connect Help Scout for your real history, or press **"Explore with sample data"** — one confirmed click fills every page with a clearly-labeled sample workspace (16 conversations with full threads, 10 customers, 4 organizations, knowledge documents, live chats, ratings and notifications, everything tagged `sample`). Every feature computes over it exactly as it would over real data: the dashboard plots, the twelve report tabs fill, Issue Radar clusters, search returns threads. Removal is one click from Onboarding or **Settings → Backups & export → Sample data**; sample records live in a reserved id band that can never collide with your real Help Scout data, and replies you queue against sample tickets are removed with the workspace so nothing is ever delivered to Help Scout.
 - **Only one copy can run at a time.** If you start a second copy while one is open, the second one refuses to start with the message *"another SupportOS+ instance is already running"*. This protects your data — close the first window first if you want to restart.
 
 If something prevents the program from starting at all (for example a broken database), it shows a dialog titled **"SupportOS+ failed to start"** with a short reason, and writes the details to a log file (see [Troubleshooting](#12-troubleshooting--why-doesnt-it)).
@@ -126,7 +126,7 @@ If something prevents the program from starting at all (for example a broken dat
 
 ### The sidebar (left edge)
 
-A narrow bar with the brand **"SupportOS+"** and its version (for example `v1.13.12`), a search row, and all pages grouped under five headings:
+A narrow bar with the brand **"SupportOS+"** and its version (for example `v1.14.0`), a search row, and all pages grouped under five headings:
 
 | Group | Pages |
 |---|---|
@@ -807,7 +807,7 @@ The control panel, in six tabs. Every value is stored locally; nothing is sent a
 
 ### 8.22 Onboarding
 
-**What it's for** — the first-run checklist. Header: **"Welcome to SupportOS+"** with the *"app starts empty… only your real history"* message. The **"Setup status"** card shows: the current step (`welcome`/`complete`), whether onboarding is marked complete, the number of conversations synced, whether **Help Scout credentials** are saved, and the **sync state** (`new` = nothing yet, `registered` = a sync ran, `receiving` = webhook events are arriving). Buttons: **"Run initial sync"** and **"Mark complete"**. Hints guide you: *"No Help Scout credentials yet — add them in Settings → Help Scout first."*
+**What it's for** — the first-run checklist. Header: **"Welcome to SupportOS+"** with the *"app starts empty… only your real history"* message. The **"Setup status"** card shows: the current step (`welcome`/`complete`), whether onboarding is marked complete, the number of conversations synced, whether **Help Scout credentials** are saved, and the **sync state** (`new` = nothing yet, `registered` = a sync ran, `receiving` = webhook events are arriving). Buttons: **"Run initial sync"**, **"Mark complete"**, and the **Sample data** card with **"Explore with sample data"** (or **"Remove sample data"** once loaded, plus the live count of sample conversations). Hints guide you: *"No Help Scout credentials yet — add them in Settings → Help Scout first."*
 
 ---
 

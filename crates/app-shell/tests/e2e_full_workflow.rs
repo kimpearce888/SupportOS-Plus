@@ -12,7 +12,7 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::kittest::{AccessKitNode, NodeT};
 use serde_json::{Value, json};
 
-const SHOT_DIR: &str = "2027-01-01-v1.13.12";
+const SHOT_DIR: &str = "2027-01-02-v1.14.0";
 
 fn out_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -772,6 +772,7 @@ struct E2e {
     db_path: PathBuf,
     shot_seq: u32,
     page: String,
+    audit: bool,
 }
 
 type Ledger = std::collections::BTreeMap<String, (bool, bool)>;
@@ -819,6 +820,17 @@ fn classify_residual(page: &str, role: &str, label: &str) -> Option<&'static str
         && matches!(label, "Dismiss" | "Really Delete Everything" | "Clear log")
     {
         "confirmation or dismiss affordance whose label depends on the dialog state reached"
+    } else if page == "Dashboard"
+        && matches!(label, "Connect Help Scout" | "Explore with sample data")
+    {
+        "first-run call to action on the empty-mirror welcome card; the dedicated \
+         first-run suite drives both end to end on a fresh data directory, and by \
+         the time this sweep's dashboard phase runs the mirror is already populated"
+    } else if page == "Onboarding" && label == "Load sample data" {
+        "the sample-workspace loader is exercised end to end by the dedicated
+         kittest_sample_workspace suite (load through the confirm dialog, inbox
+         rendering, removal); loading sample rows into this workflow's mirror
+         would pollute the seeded fixture and every count assertion below"
     } else if page == "Chrome" {
         "chrome status pill whose label changes with sync state; the palette and theme toggles are exercised"
     } else if matches!(label, "Cancel" | "close") {
@@ -1496,7 +1508,9 @@ impl E2e {
     }
 
     fn shot(&mut self, name: &str) {
-        self.audit_controls();
+        if self.audit {
+            self.audit_controls();
+        }
         self.shot_seq += 1;
         let n = self.shot_seq;
         let path = self.out_dir.join(format!("{n:03}_{name}.png"));
@@ -1534,6 +1548,44 @@ impl E2e {
         let root = self.harness.root();
         walk(&root.accesskit_node(), 0, &mut out);
         std::fs::write(path, out).expect("write tree dump");
+    }
+
+    fn labels_in_order(&self) -> Vec<String> {
+        let mut labels = Vec::new();
+        fn walk(node: &AccessKitNode, labels: &mut Vec<String>) {
+            let text = if node.role() == egui::accesskit::Role::Label {
+                node.value()
+            } else {
+                node.label()
+            };
+            if let Some(text) = text
+                && !text.trim().is_empty()
+            {
+                labels.push(text.trim().to_string());
+            }
+            for child in node.children() {
+                walk(&child, labels);
+            }
+        }
+        walk(&self.harness.root().accesskit_node(), &mut labels);
+        labels
+    }
+
+    fn label_rect(&mut self, needle: &str) -> Option<egui::Rect> {
+        self.harness
+            .query_all(
+                egui_kittest::kittest::By::new()
+                    .label_contains(needle)
+                    .include_labels(),
+            )
+            .next()
+            .map(|node| node.rect())
+    }
+
+    fn label_on_screen(&mut self, needle: &str) -> bool {
+        self.label_rect(needle).is_some_and(|rect| {
+            rect.min.y >= 0.0 && rect.max.y <= 900.0 && rect.min.x >= 0.0 && rect.max.x <= 1440.0
+        })
     }
 
     fn click_exact(&mut self, label: &str) -> bool {
@@ -1872,6 +1924,11 @@ fn db_rows(db_path: &std::path::Path, sql: &str) -> Vec<String> {
 fn phase_launch(e: &mut E2e, mock: &MockServer) {
     e.settle();
     e.shot("first_launch");
+    if e.click_exact("Connect Help Scout") {
+        e.settle();
+        e.goto("Dashboard");
+        e.settle();
+    }
     wait_for_mirror(&e.db_path, 5);
     e.settle();
     e.shot("sync_mirrored");
@@ -1887,6 +1944,17 @@ fn phase_dashboard(e: &mut E2e) {
     e.goto("Dashboard");
     e.settle();
     e.shot("dashboard");
+    if e.click_exact("Connect Help Scout") {
+        e.settle();
+        let labels = e.labels_in_order();
+        assert!(
+            labels.iter().any(|l| l.contains("Setup checklist")),
+            "the Connect Help Scout call to action must open Onboarding: {labels:?}"
+        );
+        e.shot("dashboard_cta_opens_onboarding");
+        e.goto("Dashboard");
+        e.settle();
+    }
     assert!(e.click_exact("Sync now"), "Sync now button");
     e.settle();
     e.shot("dashboard_sync_now");
@@ -2122,6 +2190,27 @@ fn open_ticket_778(e: &mut E2e) {
     e.settle();
     e.shot("ticket_778_open");
     e.dump_tree("inbox_ticket");
+
+    let labels = e.labels_in_order();
+    let first_message = labels
+        .iter()
+        .position(|l| l.contains("the customer describes the problem"));
+    assert!(
+        first_message.is_some(),
+        "opening #778 must render the customer message; labels seen: {labels:?}"
+    );
+    let details = labels.iter().position(|l| l == "Conversation details");
+    if let (Some(message_at), Some(details_at)) = (first_message, details) {
+        assert!(
+            message_at < details_at,
+            "the thread must render before the details card (message at {message_at}, details at {details_at})"
+        );
+    }
+    assert!(
+        e.label_on_screen("the customer describes the problem"),
+        "the first customer message must be visible without scrolling"
+    );
+    e.shot("ticket_778_thread_first");
 }
 
 fn phase_ticket_composer(e: &mut E2e, mock: &MockServer) {
@@ -2361,6 +2450,33 @@ fn phase_customers(e: &mut E2e) {
     e.settle();
     e.shot("customer_360_drawer");
     e.dump_tree("customers_360");
+
+    let labels = e.labels_in_order();
+    let json_leaks: Vec<&String> = labels
+        .iter()
+        .filter(|l| l.contains("{\"") || l.contains("\"dimension\""))
+        .collect();
+    assert!(
+        json_leaks.is_empty(),
+        "the customer 360 view must not dump raw JSON: {json_leaks:?}"
+    );
+    assert!(
+        labels.iter().any(|l| l.contains("Interaction profile")),
+        "the interaction profile card must be present"
+    );
+
+    assert!(
+        e.click_exact("Raw profile (JSON)"),
+        "the raw profile must be one click away"
+    );
+    e.settle();
+    let raw_open = e.labels_in_order();
+    assert!(
+        raw_open.iter().any(|l| l.contains("{")),
+        "expanding the raw profile must expose the JSON for debugging"
+    );
+    e.shot("customer_360_raw_profile_open");
+
     e.click_exact("close panel");
     e.settle();
     e.shot("customer_360_closed");
@@ -3315,6 +3431,7 @@ fn full_workflow_every_page_every_control() {
         db_path: evidence.db_path.clone(),
         shot_seq: 0,
         page: "Dashboard".into(),
+        audit: true,
     };
     std::fs::create_dir_all(e.out_dir.clone()).expect("screenshots dir");
     std::fs::create_dir_all(out_root().join("tree-dumps")).expect("tree dumps dir");
@@ -3441,6 +3558,7 @@ fn first_run_without_credentials_guides_the_user_to_connect() {
         db_path: db_path.clone(),
         shot_seq: 0,
         page: "Dashboard".into(),
+        audit: false,
     };
     e.settle();
     e.shot("first_run_empty_dashboard");
@@ -3462,6 +3580,55 @@ fn first_run_without_credentials_guides_the_user_to_connect() {
     e.settle();
     e.shot("first_run_empty_onboarding");
     e.dump_tree("first_run_onboarding");
+
+    e.goto("Dashboard");
+    e.settle();
+    let welcome = e.labels_in_order();
+    assert!(
+        welcome.iter().any(|l| l.contains("Welcome to SupportOS+")),
+        "an empty dashboard must greet the user instead of showing dead zero tiles: {welcome:?}"
+    );
+    assert!(
+        welcome
+            .iter()
+            .any(|l| l.contains("Explore with sample data")),
+        "the empty dashboard must offer the sample workspace"
+    );
+    assert!(
+        welcome.iter().any(|l| l.trim() == "Connect Help Scout"),
+        "the empty dashboard must offer the Help Scout path"
+    );
+    e.shot("first_run_welcome_card");
+    assert!(
+        e.click_exact("Explore with sample data"),
+        "the sample-data call to action must be clickable"
+    );
+    e.settle();
+    e.shot("first_run_sample_confirm");
+    assert!(
+        e.click_exact("Load sample data"),
+        "confirming must load the sample workspace"
+    );
+    e.settle();
+    e.shot("first_run_sample_loaded");
+    let mirrored = db_rows(&db_path, "SELECT COUNT(*) FROM conversations");
+    assert_eq!(
+        mirrored.first().map(String::as_str),
+        Some("16"),
+        "the guided sample flow must mirror 16 conversations, got {mirrored:?}"
+    );
+    let after_load = e.labels_in_order();
+    assert!(
+        !after_load
+            .iter()
+            .any(|l| l.contains("Welcome to SupportOS+")),
+        "once data exists the dashboard must show metrics, not the welcome card"
+    );
+    assert!(
+        after_load.iter().any(|l| l.trim() == "New"),
+        "the loaded dashboard must show the KPI grid"
+    );
+
     let errors = db_rows(
         &db_path,
         "SELECT * FROM application_errors WHERE level = 'error'",

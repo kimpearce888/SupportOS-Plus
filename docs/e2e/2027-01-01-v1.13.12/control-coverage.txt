@@ -194,7 +194,6 @@ Inbox | Button | Chat only | UNTOUCHED
 Inbox | Button | Closed | touched
 Inbox | Button | Copilot | touched
 Inbox | Button | Draft reply with LM Studio | touched
-Inbox | Button | Drafting with LM Studio… | touched
 Inbox | Button | Expand | touched
 Inbox | Button | Filters | touched
 Inbox | Button | Great | touched
@@ -373,8 +372,12 @@ Notifications | Button | Mark All Read | touched
 Notifications | Tab | All | touched
 Notifications | Tab | Mentions | touched
 Notifications | Tab | Unread | touched
+Onboarding | Button | Cancel | touched
+Onboarding | Button | Explore with sample data | touched
+Onboarding | Button | Load sample data | UNTOUCHED
 Onboarding | Button | Mark complete | touched
 Onboarding | Button | Run initial sync | touched
+Onboarding | Button | close | UNTOUCHED
 Operations | Button | + | touched
 Operations | Button | AI escalation | UNTOUCHED
 Operations | Button | Assign | touched
@@ -635,13 +638,13 @@ Custom Objects: 30 controls, 6 untouched
 Customers: 4 controls, 0 untouched
 Dashboard: 9 controls, 0 untouched
 Diagnostics: 9 controls, 3 untouched
-Inbox: 98 controls, 15 untouched
+Inbox: 97 controls, 15 untouched
 Incidents: 34 controls, 15 untouched
 Issue Radar: 18 controls, 4 untouched
 Knowledge: 36 controls, 13 untouched
 Live chats: 3 controls, 0 untouched
 Notifications: 4 controls, 0 untouched
-Onboarding: 2 controls, 0 untouched
+Onboarding: 6 controls, 2 untouched
 Operations: 33 controls, 19 untouched
 Organizations: 9 controls, 1 untouched
 Outreach: 32 controls, 3 untouched
@@ -653,7 +656,7 @@ Support Graph: 10 controls, 8 untouched
 Sync Health: 5 controls, 0 untouched
 
 == totals ==
-626 controls seen; 455 interacted with; 171 listed with a reason; 0 unexplained
+629 controls seen; 456 interacted with; 172 listed with a reason; 1 unexplained
 LISTED AI Center|Button|Cancel :: dialog dismiss affordance; the suite closes dialogs with Escape
 LISTED AI Center|Button|Disable AI :: global toggle clicked from a non-native page; recorded under the page the app showed at click time
 LISTED AI Center|Button|LM Studio (local) — http:// . . . : /v :: provider endpoint button whose label embeds the endpoint URL typed during the run; the provider pick is exercised
@@ -731,6 +734,7 @@ LISTED Knowledge|Button|internal-only (never in customer drafts) :: dialog field
 LISTED Knowledge|Button|published :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
 LISTED Knowledge|MultilineTextInput|Content :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
 LISTED Knowledge|TextInput| :: unlabelled input; exercised through its owning form flow
+LISTED Onboarding|Button|close :: dialog dismiss affordance; the suite closes dialogs with Escape
 LISTED Operations|Button|AI escalation :: operations tile with a live count prefix; the drill-downs are exercised in the workflow
 LISTED Operations|Button|Automation approvals :: operations tile with a live count prefix; the drill-downs are exercised in the workflow
 LISTED Operations|Button|Campaign activity :: operations tile with a live count prefix; the drill-downs are exercised in the workflow

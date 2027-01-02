@@ -66,8 +66,8 @@ Window
                   GenericContainer
                     Label  = ""  value="Welcome to SupportOS+"
                       TextRun  = ""  value="Welcome to SupportOS+"
-                    Label  = ""  value="Connect your Help Scout account in Settings to pull your real conversations. The app starts empty: no sample content, no stand-ins — only your real history."
-                      TextRun  = ""  value="Connect your Help Scout account in Settings to pull your real conversations. The app starts empty: no sample content, no stand-ins — only your real history."
+                    Label  = ""  value="Connect your Help Scout account in Settings to pull your real conversations. No account yet? Load the sample workspace below and every page comes alive with clearly-labeled sample data — removable anytime."
+                      TextRun  = ""  value="Connect your Help Scout account in Settings to pull your real conversations. No account yet? Load the sample workspace below and every page comes alive with clearly-labeled sample data — removable anytime."
                   GenericContainer
                 GenericContainer
                   GenericContainer
@@ -96,6 +96,16 @@ Window
                 GenericContainer
                   Button  = "Run initial sync"
                   Button  = "Mark complete"
+                GenericContainer
+                  GenericContainer
+                    Label  = ""  value="Sample data"
+                      TextRun  = ""  value="Sample data"
+                    Label  = ""  value="try every page without a Help Scout account"
+                      TextRun  = ""  value="try every page without a Help Scout account"
+                    Label  = ""  value="Loads 16 sample conversations with full threads, 10 customers, 4 organizations, knowledge documents, live chats, ratings and notifications into the local mirror. Everything is tagged “sample” and removable in one click — connecting Help Scout later is unaffected."
+                      TextRun  = ""  value="Loads 16 sample conversations with full threads, 10 customers, 4 organizations, knowledge documents, live chats, ratings and notifications into the local mirror. Everything is tagged “sample” and removable in one "
+                      TextRun  = ""  value="click — connecting Help Scout later is unaffected."
+                    Button  = "Explore with sample data"
                 GenericContainer
                   Label  = ""  value="Onboarding is not marked complete yet."
                     TextRun  = ""  value="Onboarding is not marked complete yet."

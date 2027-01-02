@@ -68,6 +68,7 @@ pub struct ReportsPage {
     days: i64,
     today: Option<jiff::Timestamp>,
     overview: Option<DashboardData>,
+    mirror_conversations: i64,
     sla: Option<SlaReport>,
     why_contacting: Vec<serde_json::Value>,
     top_questions: Vec<serde_json::Value>,
@@ -139,6 +140,7 @@ impl ReportsPage {
             days: 30,
             today: None,
             overview: None,
+            mirror_conversations: 0,
             sla: None,
             why_contacting: Vec::new(),
             top_questions: Vec::new(),
@@ -276,6 +278,14 @@ impl ReportsPage {
         self.radar = radar;
         self.quality = quality;
         self.quality_rows = quality_rows;
+        self.mirror_conversations = db.with_read(|conn| {
+            conn.query_row(
+                "SELECT COUNT(*) FROM conversations WHERE deleted_at IS NULL",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(0)
+        });
     }
 
     fn reload_reports_cache(&mut self, db: &DbHandle) {
@@ -511,6 +521,12 @@ impl ReportsPage {
                 }
             });
         ui.add_space(4.0);
+        if data.new_conversations == 0 && data.replies_sent == 0 && self.mirror_conversations > 0 {
+            design::hint_text(
+                ui,
+                &crate::pages::dashboard::empty_range_hint(self.mirror_conversations),
+            );
+        }
         ui.label(
             egui::RichText::new(
                 "Ratings come from the satisfaction webhook; Help Scout's own \

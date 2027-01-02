@@ -55,7 +55,7 @@ Window
           GenericContainer
             Button  = "Dark"
             Button  = "Search  ⌘K"
-            Button  = "Help Scout · synced 10s ago"
+            Button  = "Help Scout · synced 11s ago"
     Pane
       GenericContainer
         GenericContainer
@@ -87,58 +87,58 @@ Window
                       GenericContainer
                         GenericContainer
                           GenericContainer
-                            Label  = ""  value="2027-01-01 18:37:05"
-                              TextRun  = ""  value="2027-01-01 18:37:05"
+                            Label  = ""  value="2027-01-02 03:42:51"
+                              TextRun  = ""  value="2027-01-02 03:42:51"
                             Label  = ""  value="Incremental sync finished: 23 records processed, 0 resource(s) failed"
                               TextRun  = ""  value="Incremental sync finished: 23 records processed, 0 resource(s) failed"
                           GenericContainer
-                            Label  = ""  value="2027-01-01 18:37:04"
-                              TextRun  = ""  value="2027-01-01 18:37:04"
+                            Label  = ""  value="2027-01-02 03:42:50"
+                              TextRun  = ""  value="2027-01-02 03:42:50"
                             Label  = ""  value="Initial sync finished: 34 records processed, 0 resource(s) failed"
                               TextRun  = ""  value="Initial sync finished: 34 records processed, 0 resource(s) failed"
                           GenericContainer
-                            Label  = ""  value="2027-01-01 18:36:29"
-                              TextRun  = ""  value="2027-01-01 18:36:29"
+                            Label  = ""  value="2027-01-02 03:42:16"
+                              TextRun  = ""  value="2027-01-02 03:42:16"
                             Label  = ""  value="Incremental sync finished: 23 records processed, 0 resource(s) failed"
                               TextRun  = ""  value="Incremental sync finished: 23 records processed, 0 resource(s) failed"
                           GenericContainer
-                            Label  = ""  value="2027-01-01 18:35:29"
-                              TextRun  = ""  value="2027-01-01 18:35:29"
+                            Label  = ""  value="2027-01-02 03:41:16"
+                              TextRun  = ""  value="2027-01-02 03:41:16"
                             Label  = ""  value="Incremental sync finished: 23 records processed, 0 resource(s) failed"
                               TextRun  = ""  value="Incremental sync finished: 23 records processed, 0 resource(s) failed"
                           GenericContainer
-                            Label  = ""  value="2027-01-01 18:34:53"
-                              TextRun  = ""  value="2027-01-01 18:34:53"
+                            Label  = ""  value="2027-01-02 03:40:39"
+                              TextRun  = ""  value="2027-01-02 03:40:39"
                             Label  = ""  value="Help Center sync finished: 2 articles/collections, 0 failed"
                               TextRun  = ""  value="Help Center sync finished: 2 articles/collections, 0 failed"
                           GenericContainer
-                            Label  = ""  value="2027-01-01 18:34:29"
-                              TextRun  = ""  value="2027-01-01 18:34:29"
+                            Label  = ""  value="2027-01-02 03:40:16"
+                              TextRun  = ""  value="2027-01-02 03:40:16"
                             Label  = ""  value="Incremental sync finished: 23 records processed, 0 resource(s) failed"
                               TextRun  = ""  value="Incremental sync finished: 23 records processed, 0 resource(s) failed"
                           GenericContainer
-                            Label  = ""  value="2027-01-01 18:34:23"
-                              TextRun  = ""  value="2027-01-01 18:34:23"
+                            Label  = ""  value="2027-01-02 03:40:10"
+                              TextRun  = ""  value="2027-01-02 03:40:10"
                             Label  = ""  value="Incremental sync finished: 23 records processed, 0 resource(s) failed"
                               TextRun  = ""  value="Incremental sync finished: 23 records processed, 0 resource(s) failed"
                           GenericContainer
-                            Label  = ""  value="2027-01-01 18:34:17"
-                              TextRun  = ""  value="2027-01-01 18:34:17"
+                            Label  = ""  value="2027-01-02 03:40:04"
+                              TextRun  = ""  value="2027-01-02 03:40:04"
                             Label  = ""  value="Incremental sync finished: 23 records processed, 0 resource(s) failed"
                               TextRun  = ""  value="Incremental sync finished: 23 records processed, 0 resource(s) failed"
                           GenericContainer
-                            Label  = ""  value="2027-01-01 18:33:59"
-                              TextRun  = ""  value="2027-01-01 18:33:59"
+                            Label  = ""  value="2027-01-02 03:39:46"
+                              TextRun  = ""  value="2027-01-02 03:39:46"
                             Label  = ""  value="Incremental sync finished: 23 records processed, 0 resource(s) failed"
                               TextRun  = ""  value="Incremental sync finished: 23 records processed, 0 resource(s) failed"
                           GenericContainer
-                            Label  = ""  value="2027-01-01 18:33:29"
+                            Label  = ""  value="2027-01-02 03:39:16"
                             Label  = ""  value="Incremental sync finished: 23 records processed, 0 resource(s) failed"
                           GenericContainer
-                            Label  = ""  value="2027-01-01 18:33:29"
+                            Label  = ""  value="2027-01-02 03:39:16"
                             Label  = ""  value="Incremental sync finished: 23 records processed, 0 resource(s) failed"
                           GenericContainer
-                            Label  = ""  value="2027-01-01 18:33:17"
+                            Label  = ""  value="2027-01-02 03:39:04"
                             Label  = ""  value="Incremental sync finished: 23 records processed, 0 resource(s) failed"
                     ScrollBar
                 GenericContainer
@@ -167,38 +167,38 @@ Window
                             GenericContainer
                               GenericContainer
                                 GenericContainer
-                                  Label  = ""  value="2027-01-01 18:34:52"
-                                    TextRun  = ""  value="2027-01-01 18:34:52"
+                                  Label  = ""  value="2027-01-02 03:40:38"
+                                    TextRun  = ""  value="2027-01-02 03:40:38"
                                   Label  = ""  value="knowledge_imported"
                                     TextRun  = ""  value="knowledge_imported"
                                   Label  = ""  value="—"
                                     TextRun  = ""  value="—"
-                                  Label  = ""  value="2027-01-01 18:34:40"
-                                    TextRun  = ""  value="2027-01-01 18:34:40"
+                                  Label  = ""  value="2027-01-02 03:40:26"
+                                    TextRun  = ""  value="2027-01-02 03:40:26"
                                   Label  = ""  value="organization_created"
                                     TextRun  = ""  value="organization_created"
                                   Label  = ""  value="—"
                                     TextRun  = ""  value="—"
-                                  Label  = ""  value="2027-01-01 18:34:27"
-                                    TextRun  = ""  value="2027-01-01 18:34:27"
+                                  Label  = ""  value="2027-01-02 03:40:14"
+                                    TextRun  = ""  value="2027-01-02 03:40:14"
                                   Label  = ""  value="rating_recorded"
                                     TextRun  = ""  value="rating_recorded"
                                   Label  = ""  value="1"
                                     TextRun  = ""  value="1"
-                                  Label  = ""  value="2027-01-01 18:34:23"
-                                    TextRun  = ""  value="2027-01-01 18:34:23"
+                                  Label  = ""  value="2027-01-02 03:40:10"
+                                    TextRun  = ""  value="2027-01-02 03:40:10"
                                   Label  = ""  value="unsnoozed"
                                     TextRun  = ""  value="unsnoozed"
                                   Label  = ""  value="1"
                                     TextRun  = ""  value="1"
-                                  Label  = ""  value="2027-01-01 18:34:17"
-                                    TextRun  = ""  value="2027-01-01 18:34:17"
+                                  Label  = ""  value="2027-01-02 03:40:04"
+                                    TextRun  = ""  value="2027-01-02 03:40:04"
                                   Label  = ""  value="conversation_assigned"
                                     TextRun  = ""  value="conversation_assigned"
                                   Label  = ""  value="1"
                                     TextRun  = ""  value="1"
-                                  Label  = ""  value="2027-01-01 18:34:17"
-                                    TextRun  = ""  value="2027-01-01 18:34:17"
+                                  Label  = ""  value="2027-01-02 03:40:04"
+                                    TextRun  = ""  value="2027-01-02 03:40:04"
                                   Label  = ""  value="snoozed"
                                     TextRun  = ""  value="snoozed"
                                   Label  = ""  value="1"
@@ -248,21 +248,21 @@ Window
                                     Label  = ""  value="0"
                                   GenericContainer
                                     Label  = ""  value="0"
-                                  Label  = ""  value="2027-01-01 18:37:06"
+                                  Label  = ""  value="2027-01-02 03:42:53"
                                   Label  = ""  value="15"
                                   Label  = ""  value="incremental"
                                   GenericContainer
                                     Label  = ""  value="23"
                                   GenericContainer
                                     Label  = ""  value="0"
-                                  Label  = ""  value="2027-01-01 18:37:05"
+                                  Label  = ""  value="2027-01-02 03:42:51"
                                   Label  = ""  value="14"
                                   Label  = ""  value="initial"
                                   GenericContainer
                                     Label  = ""  value="34"
                                   GenericContainer
                                     Label  = ""  value="0"
-                                  Label  = ""  value="2027-01-01 18:37:04"
+                                  Label  = ""  value="2027-01-02 03:42:50"
                         ScrollBar
                 GenericContainer
                   GenericContainer
