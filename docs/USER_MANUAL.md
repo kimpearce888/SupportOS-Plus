@@ -74,22 +74,22 @@ You will see two files:
 
 | File | Best for |
 |---|---|
-| `supportos-plus_1.13.12_amd64.deb` | Debian, Ubuntu, Linux Mint, Pop!_OS, elementary and other Debian-family systems. Installs like a normal program and adds "SupportOS+" to your applications menu. |
-| `SupportOS-Plus-1.13.12-x86_64.AppImage` | Any other Linux. One single file — no installation, just run it. |
+| `supportos-plus_1.14.0_amd64.deb` | Debian, Ubuntu, Linux Mint, Pop!_OS, elementary and other Debian-family systems. Installs like a normal program and adds "SupportOS+" to your applications menu. |
+| `SupportOS-Plus-1.14.0-x86_64.AppImage` | Any other Linux. One single file — no installation, just run it. |
 
 Releases from v1.11.0 also provide the same two files for arm64 computers, named `supportos-plus_<version>_arm64.deb` and `SupportOS-Plus-<version>-aarch64.AppImage`; the release page lists exactly what each version contains.
 
 ### Option A — install the .deb (recommended on Debian/Ubuntu/Mint)
 
-1. Download `supportos-plus_1.13.12_amd64.deb`.
+1. Download `supportos-plus_1.14.0_amd64.deb`.
 2. Double-click the downloaded file. Your software installer opens (called "Software Install", "Package Installer" or similar). Click **Install** and enter your password if asked.
    - The installer pulls in everything the program needs (its listed system dependencies) automatically — you never have to install anything by hand.
-   - Comfortable with the terminal instead? `sudo apt install ./supportos-plus_1.13.12_amd64.deb` does the same.
+   - Comfortable with the terminal instead? `sudo apt install ./supportos-plus_1.14.0_amd64.deb` does the same.
 3. After installing, find **SupportOS+** in your applications menu and click it.
 
 ### Option B — run the AppImage (no installation)
 
-1. Download `SupportOS-Plus-1.13.12-x86_64.AppImage` into any folder (for example `Applications` in your home folder).
+1. Download `SupportOS-Plus-1.14.0-x86_64.AppImage` into any folder (for example `Applications` in your home folder).
 2. Allow it to run: right-click the file → **Properties** → **Permissions** → switch on **Allow executing file as program** (wording varies slightly by system).
 3. Double-click the file. The program starts.
 
@@ -126,7 +126,7 @@ If something prevents the program from starting at all (for example a broken dat
 
 ### The sidebar (left edge)
 
-A narrow bar with the brand **"SupportOS+"** and its version (for example `v1.13.12`), a search row, and all pages grouped under five headings:
+A narrow bar with the brand **"SupportOS+"** and its version (for example `v1.14.0`), a search row, and all pages grouped under five headings:
 
 | Group | Pages |
 |---|---|
