@@ -3,7 +3,9 @@ use std::path::PathBuf;
 use eframe::egui;
 use spp_core::db::DbHandle;
 
-use super::{NavRequest, PageKey, human_bytes, i64_field, relative_time, str_field};
+use super::{
+    ConfirmRequest, NavRequest, PageKey, human_bytes, i64_field, relative_time, str_field,
+};
 use crate::design::{self, BadgeTone, ButtonVariant};
 use crate::icons::Icon;
 mod doctor;
@@ -394,6 +396,7 @@ enum DataOutcome {
 
 pub struct SettingsPage {
     tab: Tab,
+    pending_confirm: Option<ConfirmRequest>,
     general: Option<GeneralSettings>,
     general_persisted: Option<GeneralSettings>,
     stale: bool,
@@ -444,6 +447,7 @@ impl SettingsPage {
     pub fn new() -> Self {
         Self {
             tab: Tab::General,
+            pending_confirm: None,
             general: None,
             general_persisted: None,
             stale: false,
@@ -1155,6 +1159,9 @@ impl SettingsPage {
         }
         ui.add_space(4.0);
 
+        if let Some(request) = self.pending_confirm.take() {
+            return Some(NavRequest::Confirm(request));
+        }
         match self.tab {
             Tab::General => {
                 self.general_ui(ui, db);
@@ -1872,9 +1879,41 @@ impl SettingsPage {
     }
 
     fn backups_ui(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        self.sample_data_card(ui, db);
+        ui.add_space(10.0);
         self.backups_export_card(ui, db);
         ui.add_space(10.0);
         self.backups_restore_card(ui, db);
+    }
+
+    fn sample_data_card(&mut self, ui: &mut egui::Ui, db: &DbHandle) {
+        let loaded = db.with_read(spp_core::sample::is_loaded);
+        let count = db.with_read(spp_core::sample::conversation_count);
+        design::card_titled_wide(ui, "Sample data", None, |ui| {
+            if loaded {
+                design::hint_text(
+                    ui,
+                    &format!(
+                        "{count} sample conversation{} from the sample workspace are in the \
+                         local mirror (tagged “sample”). Remove them before relying on the \
+                         mirror for real Help Scout history, or keep both — they never mix: \
+                         sample records live in a reserved id band and are deleted exactly.",
+                        if count == 1 { "" } else { "s" }
+                    ),
+                );
+                ui.add_space(6.0);
+                if design::button(ui, "Remove sample data", ButtonVariant::Outline).clicked() {
+                    self.pending_confirm = Some(ConfirmRequest::remove_sample_workspace());
+                }
+            } else {
+                design::hint_text(
+                    ui,
+                    "Not loaded. The sample workspace fills the app with clearly-labeled \
+                     sample conversations so you can evaluate every feature without a \
+                     Help Scout account — load it from Onboarding.",
+                );
+            }
+        });
     }
 
     fn backups_export_card(&mut self, ui: &mut egui::Ui, db: &DbHandle) {

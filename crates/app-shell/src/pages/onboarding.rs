@@ -7,6 +7,7 @@ use spp_core::sync_engine::SyncEngine;
 
 use crate::design::{self, ButtonVariant};
 use crate::pages::sync_health::SyncAction;
+use crate::pages::{ConfirmRequest, NavRequest};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct OnboardingStatus {
@@ -15,6 +16,8 @@ pub(crate) struct OnboardingStatus {
     pub conversations: i64,
     pub hs_configured: bool,
     pub sync_state: String,
+    pub sample_loaded: bool,
+    pub sample_conversations: i64,
 }
 
 #[must_use]
@@ -52,12 +55,15 @@ pub(crate) fn load_status(conn: &Connection) -> OnboardingStatus {
         conversations: conv_count,
         hs_configured: credentials_configured || token_count > 0,
         sync_state: sync_state.into(),
+        sample_loaded: spp_core::sample::is_loaded(conn),
+        sample_conversations: spp_core::sample::conversation_count(conn),
     }
 }
 
 pub struct OnboardingPage {
     status: Option<OnboardingStatus>,
     message: Option<String>,
+    pending_confirm: Option<ConfirmRequest>,
 }
 
 impl OnboardingPage {
@@ -66,10 +72,11 @@ impl OnboardingPage {
         Self {
             status: None,
             message: None,
+            pending_confirm: None,
         }
     }
 
-    pub(crate) fn invalidate(&mut self) {
+    pub fn invalidate(&mut self) {
         self.status = None;
     }
 
@@ -88,7 +95,12 @@ impl OnboardingPage {
         self.reload(db);
     }
 
-    pub fn ui(&mut self, ui: &mut egui::Ui, db: &DbHandle, engine: Option<&Arc<SyncEngine>>) {
+    pub fn ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        engine: Option<&Arc<SyncEngine>>,
+    ) -> Option<NavRequest> {
         if self.status.is_none() {
             self.reload(db);
         }
@@ -98,8 +110,9 @@ impl OnboardingPage {
             "Welcome to SupportOS+",
             Some(
                 "Connect your Help Scout account in Settings to pull your \
-                 real conversations. The app starts empty: no sample \
-                 content, no stand-ins — only your real history.",
+                 real conversations. No account yet? Load the sample workspace below \
+                 and every page comes alive with clearly-labeled sample data — \
+                 removable anytime.",
             ),
             |_| {},
         );
@@ -115,6 +128,7 @@ impl OnboardingPage {
         }
 
         self.onboarding_action_row_ui(ui, db, engine);
+        self.sample_workspace_card_ui(ui, &status);
         if !status.completed || !status.hs_configured {
             onboarding_warnings_ui(ui, &status);
         }
@@ -129,6 +143,66 @@ impl OnboardingPage {
                 status.conversations,
                 if status.conversations == 1 { "" } else { "s" }
             ),
+        );
+        if let Some(request) = self.pending_confirm.take() {
+            return Some(NavRequest::Confirm(request));
+        }
+        None
+    }
+
+    fn request_confirm(&mut self, request: ConfirmRequest) {
+        self.pending_confirm = Some(request);
+    }
+
+    fn sample_workspace_card_ui(&mut self, ui: &mut egui::Ui, status: &OnboardingStatus) {
+        design::card_titled(
+            ui,
+            "Sample data",
+            Some("try every page without a Help Scout account"),
+            |ui| {
+                let t = design::tokens(ui);
+                if status.sample_loaded {
+                    ui.label(
+                        egui::RichText::new(format!(
+                            "Sample data is loaded: {} sample conversation{} in the \
+                             local mirror, tagged “sample”. Every page computes over \
+                             them exactly as it would over real history. Connect \
+                             Help Scout whenever you are ready; remove the sample data \
+                             here or in Settings → Backups & export.",
+                            status.sample_conversations,
+                            if status.sample_conversations == 1 {
+                                ""
+                            } else {
+                                "s"
+                            }
+                        ))
+                        .size(design::scale::text::SMALL)
+                        .color(t.muted_foreground),
+                    );
+                    ui.add_space(8.0);
+                    if design::button(ui, "Remove sample data", ButtonVariant::Outline).clicked() {
+                        self.request_confirm(ConfirmRequest::remove_sample_workspace());
+                    }
+                } else {
+                    ui.label(
+                        egui::RichText::new(
+                            "Loads 16 sample conversations with full threads, 10 customers, \
+                             4 organizations, knowledge documents, live chats, ratings and \
+                             notifications into the local mirror. Everything is tagged \
+                             “sample” and removable in one click — connecting Help Scout \
+                             later is unaffected.",
+                        )
+                        .size(design::scale::text::SMALL)
+                        .color(t.muted_foreground),
+                    );
+                    ui.add_space(8.0);
+                    if design::button(ui, "Explore with sample data", ButtonVariant::Secondary)
+                        .clicked()
+                    {
+                        self.request_confirm(ConfirmRequest::load_sample_workspace());
+                    }
+                }
+            },
         );
     }
 

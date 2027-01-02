@@ -268,12 +268,13 @@ Window
                               TextRun  = ""  value="State"
                         GenericContainer
                           GenericContainer
-                            RadioButton  = "new"
-                            RadioButton  = "investigating"
-                            RadioButton  = "waiting-customer"
-                            RadioButton  = "waiting-engineering"
-                            RadioButton  = "ready-verify"
-                            RadioButton  = "resolved"
+                            GenericContainer
+                              RadioButton  = "new"
+                              RadioButton  = "investigating"
+                              RadioButton  = "waiting-customer"
+                              RadioButton  = "waiting-engineering"
+                              RadioButton  = "ready-verify"
+                              RadioButton  = "resolved"
                       GenericContainer
                         GenericContainer
                           GenericContainer
@@ -304,7 +305,6 @@ Window
                         GenericContainer
                           GenericContainer
                             Label  = ""  value="Rating"
-                              TextRun  = ""  value="Rating"
                         Button  = "Great"
                         Button  = "Okay"
                         Button  = "Not Good"

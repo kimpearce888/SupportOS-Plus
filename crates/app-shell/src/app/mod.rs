@@ -281,9 +281,16 @@ impl ShellApp {
         let (label, verb, outcome) = self.confirmed_outcome(action);
         match outcome {
             Ok(()) => self.toasts.success(format!("{label} {verb}")),
-            Err(e) => self
-                .toasts
-                .error(format!("Could not delete the {label}: {e}")),
+            Err(e) => {
+                let phrase = match verb {
+                    "deleted" => format!("delete the {label}"),
+                    "loaded" => format!("load the {label}"),
+                    "removed" => format!("remove the {label}"),
+                    "cancelled" => format!("cancel the {label}"),
+                    _ => format!("update the {label}"),
+                };
+                self.toasts.error(format!("Could not {phrase}: {e}"));
+            }
         }
     }
 
@@ -365,7 +372,37 @@ impl ShellApp {
                 self.operations
                     .delete_saved_reply(&self.db, mailbox_remote_id, remote_id),
             ),
+            DestructiveAction::LoadSampleWorkspace => {
+                ("sample workspace", "loaded", self.load_sample_workspace())
+            }
+            DestructiveAction::RemoveSampleWorkspace => (
+                "sample workspace",
+                "removed",
+                self.remove_sample_workspace(),
+            ),
         }
+    }
+
+    fn load_sample_workspace(&mut self) -> spp_core::Result<()> {
+        let stats = self.db.with_write(|conn| spp_core::sample::load(conn))?;
+        self.apply_invalidations(&crate::pages::all_data_pages());
+        self.unread_notifications = Self::unread_seed(&self.db);
+        tracing::info!(
+            conversations = stats.conversations,
+            customers = stats.customers,
+            documents = stats.documents,
+            chats = stats.chats,
+            threads = stats.threads,
+            "sample workspace loaded into the local mirror"
+        );
+        Ok(())
+    }
+
+    fn remove_sample_workspace(&mut self) -> spp_core::Result<()> {
+        self.db.with_write(|conn| spp_core::sample::remove(conn))?;
+        self.apply_invalidations(&crate::pages::all_data_pages());
+        self.unread_notifications = Self::unread_seed(&self.db);
+        Ok(())
     }
 
     fn delete_automation_rule(&mut self, id: i64) -> spp_core::Result<()> {
@@ -710,6 +747,10 @@ impl ShellApp {
         let age = self
             .db
             .with_read(spp_core::sync_engine::last_sync_age_seconds);
+        let sample = self.db.with_read(spp_core::sample::is_loaded);
+        if sample && age.is_none() {
+            return (design::BadgeTone::Ai, "sample data · local only".into());
+        }
         match age {
             None => (
                 design::BadgeTone::Neutral,
@@ -902,7 +943,7 @@ impl ShellApp {
             PageKey::Inbox => {
                 design::host_inbox_page(ui, |ui| {
                     self.inbox.ui(ui, &self.db, bus, sync);
-                    None
+                    self.inbox.take_nav()
                 })
                 .inner
             }
@@ -966,11 +1007,7 @@ impl ShellApp {
                 .inner
             }
             PageKey::Onboarding => {
-                design::host_standard_page(ui, |ui| {
-                    self.onboarding.ui(ui, &self.db, sync);
-                    None
-                })
-                .inner
+                design::host_standard_page(ui, |ui| self.onboarding.ui(ui, &self.db, sync)).inner
             }
             PageKey::Organizations => {
                 design::host_standard_page(ui, |ui| self.organizations.ui(ui, &self.db, sync)).inner

@@ -44,3 +44,4 @@ crates/app-shell/tests/snapshots/*.old.png
 *.mp4
 *.jsonl
 *.csv
+.toolchain/

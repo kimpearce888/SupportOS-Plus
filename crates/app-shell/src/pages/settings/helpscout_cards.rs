@@ -18,7 +18,18 @@ impl SettingsPage {
                     "loopback listener answering on :{port} (webhook ingress + OAuth callback)"
                 ),
             ),
-            Err(problem) => design::error_text(ui, &problem),
+            Err(problem) => {
+                if status.configured || status.credentials {
+                    design::error_text(ui, &problem);
+                } else {
+                    design::hint_text(
+                        ui,
+                        "nothing depends on the loopback listener yet — it starts \
+                         serving webhook ingress and the OAuth callback as soon as \
+                         Help Scout credentials are saved",
+                    );
+                }
+            }
         }
         ui.add_space(4.0);
         self.hs_connection_card_ui(ui, db, &status, route);

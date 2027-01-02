@@ -96,8 +96,8 @@ Window
                         Label  = ""  value="Redirect URI"
                           TextRun  = ""  value="Redirect URI"
                         GenericContainer
-                          Label  = ""  value="http://127.0.0.1:39313/oauth/callback"
-                            TextRun  = ""  value="http://127.0.0.1:39313/oauth/callback"
+                          Label  = ""  value="http://127.0.0.1:33625/oauth/callback"
+                            TextRun  = ""  value="http://127.0.0.1:33625/oauth/callback"
                     GenericContainer
                       Button  = "Connect with Client Credentials (Recommended)"
                     GenericContainer
@@ -114,8 +114,8 @@ Window
                       GenericContainer
                         Label  = ""  value="! warning — reach the Help Scout API"
                           TextRun  = ""  value="! warning — reach the Help Scout API"
-                        Label  = ""  value="http://127.0.0.1:39313 answered HTTP 200 (reachable; 401 was expected). Continue and watch the later steps — an unusual response from the API host may explain them."
-                          TextRun  = ""  value="http://127.0.0.1:39313 answered HTTP 200 (reachable; 401 was expected). Continue and watch the later steps — an unusual response from the API host may explain them."
+                        Label  = ""  value="http://127.0.0.1:33625 answered HTTP 200 (reachable; 401 was expected). Continue and watch the later steps — an unusual response from the API host may explain them."
+                          TextRun  = ""  value="http://127.0.0.1:33625 answered HTTP 200 (reachable; 401 was expected). Continue and watch the later steps — an unusual response from the API host may explain them."
                         Label  = ""  value="✓ ok — sign in with client credentials"
                           TextRun  = ""  value="✓ ok — sign in with client credentials"
                         Label  = ""  value="Help Scout accepted the client id/secret and issued an access token. "
@@ -183,7 +183,7 @@ Window
                     Label  = ""  value="one honest limit: the API never reveals a hook's stored secret, so rotating the local webhook secret needs a re-register — the check does that for you when it finds the hook stale"
                     GenericContainer
                       Label  = ""  value="Last check"
-                      Label  = ""  value="· 2027-01-01T18:37:29.415641543+00:00"
+                      Label  = ""  value="· 2027-01-02T03:43:14.127303063+00:00"
                     Label  = ""  value="our webhook is pruned to a smaller event set (missing convo.ai-answers.created, convo.assigned, convo.status, convo.tags, convo.custom-fields, convo.moved, convo.note.created, convo.merged, convo.deleted, customer.deleted, organization.created, organization.updated, organization.deleted, beacon.chat.agent.replied, beacon.chat.assigned, beacon.chat.ended, tag.created, tag.updated, tag.deleted, message.survey.response.received) — re-registered as hook #701 (29 events); removed stale twin(s) #700"
                 GenericContainer
                   GenericContainer

@@ -70,6 +70,40 @@ pub enum DestructiveAction {
     DeleteKnownIssue {
         id: i64,
     },
+    LoadSampleWorkspace,
+    RemoveSampleWorkspace,
+}
+
+impl ConfirmRequest {
+    pub(crate) fn load_sample_workspace() -> Self {
+        Self {
+            title: "Load the sample workspace?".into(),
+            message: "A clearly-labeled sample workspace — 16 conversations with full \
+                      threads, 10 customers, 4 organizations, knowledge documents, live \
+                      chats, ratings and notifications — is written into the local mirror \
+                      so every page comes alive without a Help Scout account. It is \
+                      removable anytime from Onboarding or Settings, and connecting Help \
+                      Scout later is unaffected."
+                .into(),
+            confirm_label: "Load sample data".into(),
+            danger: false,
+            action: DestructiveAction::LoadSampleWorkspace,
+        }
+    }
+
+    pub(crate) fn remove_sample_workspace() -> Self {
+        Self {
+            title: "Remove the sample workspace?".into(),
+            message: "Every sample conversation, thread, customer, organization, knowledge \
+                      document, chat and notification is deleted from the local mirror, \
+                      together with replies or notes you queued against sample tickets. \
+                      Your real Help Scout data is untouched. This cannot be undone."
+                .into(),
+            confirm_label: "Remove sample data".into(),
+            danger: true,
+            action: DestructiveAction::RemoveSampleWorkspace,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -410,6 +444,7 @@ mod json_fields;
 mod queries;
 
 pub(crate) use json_fields::{i64_field, opt_str_field, str_field};
+pub(crate) use queries::all_data_pages;
 pub(crate) use queries::invalidated_pages;
 
 pub(crate) fn relative_time(created_at: &str) -> String {

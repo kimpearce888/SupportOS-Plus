@@ -77,6 +77,7 @@ pub mod reports_api;
 pub(crate) mod response_state_sql;
 pub mod richtext;
 pub(crate) mod rrf;
+pub mod sample;
 #[cfg(all(target_os = "linux", feature = "sandbox"))]
 pub(crate) mod sandbox;
 pub mod saved_views;
@@ -119,6 +120,8 @@ mod it_loopback;
 mod it_sync;
 #[cfg(test)]
 mod mockserver;
+#[cfg(test)]
+mod sample_tests;
 #[cfg(test)]
 mod testkit;
 

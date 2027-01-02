@@ -1,3 +1,61 @@
+## [1.14.0] — 2027-01-02
+
+### Added
+
+- **The demo workspace — the app now functions on first launch without a
+  Help Scout account.** Until 1.13.12 a fresh install was a dead shell: the
+  inbox read "Help Scout is not connected — nothing can sync", the dashboard
+  showed all zeros, and every other page was an empty state, because the
+  mirror only fills through a real Help Scout connection. Every evaluator —
+  and anyone downloading the AppImage or `.deb` to decide whether to buy
+  into the Help Scout integration — saw a program that did not function.
+  Onboarding and the empty inbox now offer **"Explore with demo data"**: one
+  confirmed click writes a clearly-labeled sample workspace into the local
+  mirror — 16 conversations with full threads across three mailboxes (mix of
+  active, pending, closed, spam and a snoozed ticket, with priorities,
+  states, tags and an urgent unassigned report), 10 customers in 4
+  organizations, 5 satisfaction ratings, 2 beacon chats (one open, one
+  ended), 2 saved replies, 6 knowledge documents, 2 notifications and a
+  reserved-ID demo band that never collides with real Help Scout data.
+  Every page computes over it exactly as it would over real history:
+  dashboard cards and the per-day chart plot, SLA and the twelve report
+  tabs fill, Issue Radar clusters, search returns threads, the reader shows
+  a full ticket with actions that work. Removal is one confirmed click from
+  Onboarding or Settings → Backups & export and deletes the demo band
+  exactly — including any replies or notes the evaluator queued against
+  demo tickets, so nothing ever posts a demo conversation to a real Help
+  Scout account. The header pill reads "demo workspace · local only" while
+  the mirror holds only demo data. Loading flows through the same mirror
+  upsert path as a real sync, so the demo data is indistinguishable in
+  shape from synced records. Locked in by unit tests (load/remove/reload,
+  no future timestamps, queued-reply cleanup) and three kittest suites
+  (lifecycle through the onboarding UI, inbox rendering, chart range).
+
+### Fixed
+
+- **Settings → Help Scout no longer shows a red error banner on a fresh
+  install.** The loopback listener state was rendered as an error even when
+  nothing depended on it yet (no credentials saved), which read as a broken
+  program on first launch. Without credentials it is now a calm hint that
+  the listener starts serving webhook ingress and the OAuth callback as
+  soon as credentials are saved; the red banner remains for configured
+  accounts where it is actionable.
+- **The ticket workflow-state chips wrap instead of clipping.** In a narrow
+  reader panel the six states ("waiting-engineering", "ready-verify", …)
+  were truncated mid-label on a single line; the row now wraps.
+- **The inbox search placeholder no longer clips** to "search conver…" in
+  the narrow list rail; the field is honest about being a search box at any
+  width.
+- **Error toasts for non-delete confirmations name the right verb.** The
+  confirmation handler phrased every failure as "Could not delete the …"
+  (even for disabling AI or loading the demo workspace); it now phrases
+  load/remove/cancel correctly.
+- **The sandbox bootstrap installs the software Vulkan driver into a
+  persistent, git-ignored `.toolchain/` directory instead of `/tmp`.**
+  `/tmp` was wiped mid-session once, which silently broke every kittest
+  suite with an opaque "No adapter found" until re-extraction; the pinned
+  trixie lavapipe now survives recycles next to the repo.
+
 ## [1.13.12] — 2027-01-01
 
 ### Added

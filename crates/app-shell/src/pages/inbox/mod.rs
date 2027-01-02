@@ -1,3 +1,4 @@
+use crate::pages::{NavRequest, PageKey};
 use eframe::egui;
 use rusqlite::Connection;
 use serde_json::json;
@@ -243,6 +244,9 @@ fn emit_updated(bus: &EventBus, conversation_id: i64, number: i64) {
 
 pub struct InboxPage {
     pub bar: FilterBar,
+    pending_nav: Option<NavRequest>,
+    sample_loaded: bool,
+    hs_configured: bool,
     view_pick: ViewFilter,
     mailbox_pick: Option<i64>,
     channel_pick: Option<String>,
@@ -417,7 +421,14 @@ impl InboxPage {
             pending_save_view: false,
             rating_pick: String::new(),
             rating_comment: String::new(),
+            pending_nav: None,
+            sample_loaded: false,
+            hs_configured: false,
         }
+    }
+
+    pub(crate) fn take_nav(&mut self) -> Option<NavRequest> {
+        self.pending_nav.take()
     }
 
     pub(crate) fn set_vector_index(
@@ -451,19 +462,24 @@ impl InboxPage {
     }
 
     fn reload_refs(&mut self, db: &DbHandle) {
-        let (users, mailboxes, tags, directory, saved_replies) = db.with_read(|conn| {
-            let directory = Directory::from_core(
-                &spp_core::mentions::build_mention_directory(conn).unwrap_or_default(),
-            );
-            let saved_replies = saved_reply_list(conn);
-            (
-                assignable_users(conn),
-                crate::pages::dashboard::mailboxes(conn),
-                tag_names(conn),
-                directory,
-                saved_replies,
-            )
-        });
+        let (users, mailboxes, tags, directory, saved_replies, sample, connected) =
+            db.with_read(|conn| {
+                let directory = Directory::from_core(
+                    &spp_core::mentions::build_mention_directory(conn).unwrap_or_default(),
+                );
+                let saved_replies = saved_reply_list(conn);
+                (
+                    assignable_users(conn),
+                    crate::pages::dashboard::mailboxes(conn),
+                    tag_names(conn),
+                    directory,
+                    saved_replies,
+                    spp_core::sample::is_loaded(conn),
+                    provider_connected(conn),
+                )
+            });
+        self.sample_loaded = sample;
+        self.hs_configured = connected;
         self.users = users;
         self.mailboxes = mailboxes;
         self.refs_loaded = true;

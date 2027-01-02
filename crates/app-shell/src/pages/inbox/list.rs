@@ -170,7 +170,7 @@ impl InboxPage {
                     let search_w = (ui.available_width() - row_rest).clamp(120.0, 240.0);
                     let response = ui.add_sized(
                         [search_w, 32.0],
-                        egui::TextEdit::singleline(&mut search).hint_text("search conversations…"),
+                        egui::TextEdit::singleline(&mut search).hint_text("search…"),
                     );
                     if response.changed() {
                         self.search_edit = search;
@@ -323,13 +323,41 @@ impl InboxPage {
             .id_salt("inbox-list-scroll")
             .show(ui, |ui| {
                 if self.list.is_empty() {
-                    design::empty_state_slim(
-                        ui,
-                        Icon::Inbox,
-                        "No conversations here",
-                        "Adjust the filters or run a sync — conversations arrive from \
-                         Help Scout.",
-                    );
+                    if self.sample_loaded || self.hs_configured {
+                        design::empty_state_slim(
+                            ui,
+                            Icon::Inbox,
+                            "No conversations here",
+                            "Adjust the filters or run a sync — conversations arrive from \
+                             Help Scout.",
+                        );
+                    } else {
+                        design::empty_state_slim(
+                            ui,
+                            Icon::Inbox,
+                            "No conversations here yet",
+                            "Nothing can arrive until Help Scout connects. Want to try \
+                             the app first? Load the clearly-labeled sample workspace — \
+                             it fills every page with sample conversations you can read, \
+                             tag and reply to, and removes in one click.",
+                        );
+                        ui.add_space(6.0);
+                        ui.horizontal(|ui| {
+                            if design::button(
+                                ui,
+                                "Explore with sample data",
+                                ButtonVariant::Secondary,
+                            )
+                            .clicked()
+                            {
+                                self.pending_nav = Some(NavRequest::Page(PageKey::Onboarding));
+                            }
+                            design::hint_text(
+                                ui,
+                                "opens Onboarding, where the sample data loads after one confirm",
+                            );
+                        });
+                    }
                 }
                 for item in self.list.clone() {
                     let selected = self.selected == Some(item.id);
@@ -670,14 +698,15 @@ impl InboxPage {
         bus: &EventBus,
         detail: &ConversationDetail,
     ) {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             row_label(ui, "State");
             let states = spp_core::ticket_states::TICKET_WORKFLOW_STATES;
             let active_idx = states
                 .iter()
                 .position(|s| Some(*s) == detail.workflow_state.as_deref())
                 .unwrap_or(usize::MAX);
-            if let Some(i) = design::segmented(ui, "inbox-workflow-state", &states, active_idx)
+            if let Some(i) =
+                design::segmented_wrapped(ui, "inbox-workflow-state", &states, active_idx)
                 && detail.workflow_state.as_deref() != Some(states[i])
             {
                 self.set_workflow_state(db, bus, states[i]);

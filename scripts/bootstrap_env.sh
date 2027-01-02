@@ -56,33 +56,40 @@ if ! command -v gh >/dev/null 2>&1; then
   rm -rf /tmp/gh.tgz "/tmp/gh_${GH_VER}_linux_amd64"
 fi
 
+MESA_DIR="$HOME/my-project/.toolchain/mesa"
+
 # --- 4. Vulkan software driver (lavapipe) for wgpu/kittest rendering ----------
-# No root available: extract Debian trixie mesa-vulkan-drivers into /tmp/mesa.
+# No root available: extract Debian trixie mesa-vulkan-drivers into
+# $MESA_DIR (inside the repo dir, git-ignored) so it survives sandbox
+# recycles. /tmp is volatile and once wiped mid-session, breaking e2e.
 # Pin 25.0.7-2+deb13u1: it links libLLVM.so.19.1 which is already on the system
 # image; sid builds (26.x) need libLLVM.so.22.1 + glibc 2.44 and do NOT work.
-if [ ! -e /tmp/mesa/root/usr/share/vulkan/icd.d/lvp_icd.json ] && ! ls /usr/share/vulkan/icd.d/lvp_icd*.json >/dev/null 2>&1; then
-  log "extracting lavapipe from Debian debs"
-  mkdir -p /tmp/mesa && cd /tmp/mesa
+MESA_DIR="$HOME/my-project/.toolchain/mesa"
+ICD="$MESA_DIR/root/usr/share/vulkan/icd.d/lvp_icd.json"
+if [ ! -e "$ICD" ] && ! ls /usr/share/vulkan/icd.d/lvp_icd*.json >/dev/null 2>&1; then
+  log "extracting lavapipe from Debian debs into $MESA_DIR"
+  mkdir -p "$MESA_DIR" && cd "$MESA_DIR"
   curl -sL "http://deb.debian.org/debian/pool/main/m/mesa/mesa-vulkan-drivers_25.0.7-2+deb13u1_amd64.deb" -o mvd.deb
   dpkg-deb -x mvd.deb root && rm mvd.deb
   cd - >/dev/null
-  python3 - "$HOME" <<'PY'
+  MESA_ROOT="$MESA_DIR/root" python3 - <<'PY'
 import json, os
-p = "/tmp/mesa/root/usr/share/vulkan/icd.d/lvp_icd.json"
+root = os.environ["MESA_ROOT"]
+p = root + "/usr/share/vulkan/icd.d/lvp_icd.json"
 d = json.load(open(p))
-d["ICD"]["library_path"] = "/tmp/mesa/root/usr/lib/x86_64-linux-gnu/libvulkan_lvp.so"
+d["ICD"]["library_path"] = root + "/usr/lib/x86_64-linux-gnu/libvulkan_lvp.so"
 json.dump(d, open(p, "w"), indent=2)
 PY
 fi
 if ls /usr/share/vulkan/icd.d/lvp_icd*.json >/dev/null 2>&1; then
   export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd*.json
   export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd*.json
-elif [ -e /tmp/mesa/root/usr/share/vulkan/icd.d/lvp_icd.json ]; then
-  export VK_DRIVER_FILES=/tmp/mesa/root/usr/share/vulkan/icd.d/lvp_icd.json
-  export VK_ICD_FILENAMES=/tmp/mesa/root/usr/share/vulkan/icd.d/lvp_icd.json
-  export LD_LIBRARY_PATH=/tmp/mesa/root/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}
+elif [ -e "$ICD" ]; then
+  export VK_DRIVER_FILES="$ICD"
+  export VK_ICD_FILENAMES="$ICD"
+  export LD_LIBRARY_PATH="$MESA_DIR/root/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
 else
-  log "WARNING: no lavapipe found"
+  log "WARNING: no lavapipe found — kittest suites will fail; re-run this script"
 fi
 export WGPU_BACKEND=vulkan
 log "vulkan icd: ${VK_DRIVER_FILES:-system}"

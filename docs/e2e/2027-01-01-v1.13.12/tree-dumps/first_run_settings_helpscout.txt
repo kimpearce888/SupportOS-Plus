@@ -76,8 +76,8 @@ Window
                   Tab  = "Vector index"
                   Tab  = "Business hours"
                   Tab  = "Backups & export"
-                Label  = ""  value="loopback listener NOT running — webhook ingress and the OAuth callback are unavailable; check the startup log for the bind error"
-                  TextRun  = ""  value="loopback listener NOT running — webhook ingress and the OAuth callback are unavailable; check the startup log for the bind error"
+                Label  = ""  value="nothing depends on the loopback listener yet — it starts serving webhook ingress and the OAuth callback as soon as Help Scout credentials are saved"
+                  TextRun  = ""  value="nothing depends on the loopback listener yet — it starts serving webhook ingress and the OAuth callback as soon as Help Scout credentials are saved"
                 GenericContainer
                   GenericContainer
                     Label  = ""  value="Help Scout connection"

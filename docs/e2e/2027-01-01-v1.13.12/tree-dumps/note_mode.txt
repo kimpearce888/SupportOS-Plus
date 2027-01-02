@@ -57,7 +57,7 @@ Window
           GenericContainer
             Button  = "Dark"
             Button  = "Search  ⌘K"
-            Button  = "Help Scout · synced 5s ago"
+            Button  = "Help Scout · synced 4s ago"
     Pane
       GenericContainer
         Pane
@@ -243,12 +243,13 @@ Window
                               TextRun  = ""  value="State"
                         GenericContainer
                           GenericContainer
-                            RadioButton  = "new"
-                            RadioButton  = "investigating"
-                            RadioButton  = "waiting-customer"
-                            RadioButton  = "waiting-engineering"
-                            RadioButton  = "ready-verify"
-                            RadioButton  = "resolved"
+                            GenericContainer
+                              RadioButton  = "new"
+                              RadioButton  = "investigating"
+                              RadioButton  = "waiting-customer"
+                              RadioButton  = "waiting-engineering"
+                              RadioButton  = "ready-verify"
+                              RadioButton  = "resolved"
                       GenericContainer
                         GenericContainer
                           GenericContainer
@@ -290,7 +291,6 @@ Window
                       Label  = ""  value="Reply accepted — delivering to Help Scout (watch the status line)."
                         TextRun  = ""  value="Reply accepted — delivering to Help Scout (watch the status line)."
                       Label  = ""  value="Reply delivered to Help Scout ✓"
-                        TextRun  = ""  value="Reply delivered to Help Scout ✓"
                   GenericContainer
                     GenericContainer
                       Label  = ""  value="2026-12-01"

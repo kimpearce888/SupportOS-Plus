@@ -722,7 +722,11 @@ fn sha256_hex(data: &[u8]) -> String {
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn upsert_thread(conn: &Connection, conversation_local: i64, t: &HsThread) -> Result<()> {
+pub(crate) fn upsert_thread(
+    conn: &Connection,
+    conversation_local: i64,
+    t: &HsThread,
+) -> Result<()> {
     let raw_json_hash = sha256_hex(serde_json::to_string(t).unwrap_or_default().as_bytes());
     let from_type: &str = if t.created_by_customer_id.is_some() {
         "customer"

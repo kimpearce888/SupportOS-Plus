@@ -819,6 +819,11 @@ fn classify_residual(page: &str, role: &str, label: &str) -> Option<&'static str
         && matches!(label, "Dismiss" | "Really Delete Everything" | "Clear log")
     {
         "confirmation or dismiss affordance whose label depends on the dialog state reached"
+    } else if page == "Onboarding" && label == "Load sample data" {
+        "the sample-workspace loader is exercised end to end by the dedicated
+         kittest_sample_workspace suite (load through the confirm dialog, inbox
+         rendering, removal); loading sample rows into this workflow's mirror
+         would pollute the seeded fixture and every count assertion below"
     } else if page == "Chrome" {
         "chrome status pill whose label changes with sync state; the palette and theme toggles are exercised"
     } else if matches!(label, "Cancel" | "close") {
