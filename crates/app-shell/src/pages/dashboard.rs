@@ -503,6 +503,37 @@ pub(crate) fn radar_alerts(conn: &Connection) -> Vec<serde_json::Value> {
     spp_core::analytics::issue_radar_impl(conn)
 }
 
+fn mirror_conversation_count(conn: &Connection) -> i64 {
+    conn.query_row(
+        "SELECT COUNT(*) FROM conversations WHERE deleted_at IS NULL",
+        [],
+        |r| r.get(0),
+    )
+    .unwrap_or(0)
+}
+
+fn provider_connected(conn: &Connection) -> bool {
+    spp_core::settings::get_string(conn, "provider_kind")
+        .ok()
+        .flatten()
+        .map(|v| v != "empty")
+        .unwrap_or(true)
+}
+
+#[must_use]
+pub(crate) fn empty_range_hint(mirror_conversations: i64) -> String {
+    let plural_s = if mirror_conversations == 1 { "" } else { "s" };
+    let exists = if mirror_conversations == 1 {
+        "exists"
+    } else {
+        "exist"
+    };
+    format!(
+        "No conversations were created in this range — {mirror_conversations} \
+         conversation{plural_s} {exists} in the local mirror. Widen the range to see them."
+    )
+}
+
 #[must_use]
 pub(crate) fn daily_new_points(data: &DashboardData) -> Vec<[f64; 2]> {
     data.daily_new
@@ -520,6 +551,8 @@ pub struct DashboardPage {
     data: Option<DashboardData>,
     radar: Vec<serde_json::Value>,
     error: Option<String>,
+    mirror_conversations: i64,
+    provider_connected: bool,
 }
 
 impl DashboardPage {
@@ -538,6 +571,8 @@ impl DashboardPage {
             data: None,
             radar: Vec::new(),
             error: None,
+            mirror_conversations: 0,
+            provider_connected: false,
         }
     }
 
@@ -553,16 +588,21 @@ impl DashboardPage {
     }
 
     fn reload(&mut self, db: &DbHandle) {
-        let (mailboxes, data, radar) = db.with_read(|conn| {
-            (
-                mailboxes(conn),
-                load_dashboard(conn, &self.scope),
-                radar_alerts(conn),
-            )
-        });
+        let (mailboxes, data, radar, mirror_conversations, provider_connected) =
+            db.with_read(|conn| {
+                (
+                    mailboxes(conn),
+                    load_dashboard(conn, &self.scope),
+                    radar_alerts(conn),
+                    mirror_conversation_count(conn),
+                    provider_connected(conn),
+                )
+            });
         self.mailboxes = mailboxes;
         self.data = Some(data);
         self.radar = radar;
+        self.mirror_conversations = mirror_conversations;
+        self.provider_connected = provider_connected;
         self.error = None;
     }
 
@@ -571,7 +611,7 @@ impl DashboardPage {
         ui: &mut egui::Ui,
         db: &DbHandle,
         engine: Option<&std::sync::Arc<spp_core::sync_engine::SyncEngine>>,
-    ) {
+    ) -> Option<super::NavRequest> {
         if self.data.is_none() {
             self.reload(db);
         }
@@ -590,6 +630,10 @@ impl DashboardPage {
             },
         );
 
+        if self.mirror_conversations == 0 {
+            return self.first_run_ui(ui);
+        }
+
         self.filters_card(ui, db);
 
         if let Some(err) = &self.error {
@@ -600,18 +644,85 @@ impl DashboardPage {
             Some(d) => d,
             None => {
                 ui.spinner();
-                return;
+                return None;
             }
         };
 
         let width = ui.available_width();
         let gap = 10.0;
         kpi_grid(ui, data, width, gap);
+        if data.new_conversations == 0 && data.replies_sent == 0 {
+            design::hint_text(ui, &empty_range_hint(self.mirror_conversations));
+            ui.add_space(6.0);
+        }
         trend_panels(ui, &self.radar, data, width, gap);
         breakdown_rows(ui, data, width, gap);
         channel_metrics_table(ui, &data.channel_metrics);
         ui.add_space(gap);
         comparison_table(ui, &data.mailbox_comparison);
+        None
+    }
+
+    fn first_run_ui(&mut self, ui: &mut egui::Ui) -> Option<super::NavRequest> {
+        let mut nav = None;
+        design::card(ui, |ui| {
+            let t = design::tokens(ui);
+            ui.add_space(design::scale::space::SP3);
+            ui.horizontal(|ui| {
+                Icon::Dashboard.show(ui, 26.0, t.muted_foreground);
+                ui.add_space(design::scale::space::SP2);
+                ui.label(
+                    egui::RichText::new("Welcome to SupportOS+")
+                        .size(design::scale::text::SECTION_BIG)
+                        .strong()
+                        .color(t.foreground),
+                );
+            });
+            ui.add_space(design::scale::space::SP2);
+            ui.label(
+                egui::RichText::new(
+                    "Nothing is mirrored on this machine yet. Explore every page with \
+                     clearly-labeled sample data, or connect Help Scout to pull your real \
+                     conversations — both take about a minute.",
+                )
+                .color(t.muted_foreground),
+            );
+            ui.add_space(design::scale::space::SP3);
+            ui.horizontal(|ui| {
+                if design::button(
+                    ui,
+                    "Explore with sample data",
+                    design::ButtonVariant::Primary,
+                )
+                .on_hover_text(
+                    "loads 16 sample conversations with full threads, customers, \
+                     organizations, knowledge, live chats, ratings and notifications",
+                )
+                .clicked()
+                {
+                    nav = Some(super::NavRequest::Confirm(
+                        super::ConfirmRequest::load_sample_workspace(),
+                    ));
+                }
+                ui.add_space(design::scale::space::SP2);
+                if design::button(ui, "Connect Help Scout", design::ButtonVariant::Outline)
+                    .on_hover_text("opens the onboarding checklist")
+                    .clicked()
+                {
+                    nav = Some(super::NavRequest::Page(super::PageKey::Onboarding));
+                }
+            });
+            if self.provider_connected {
+                ui.add_space(design::scale::space::SP2);
+                design::hint_text(
+                    ui,
+                    "Help Scout credentials are stored — run a sync to pull your first \
+                     conversations.",
+                );
+            }
+            ui.add_space(design::scale::space::SP3);
+        });
+        nav
     }
 
     fn filters_card(&mut self, ui: &mut egui::Ui, db: &DbHandle) {

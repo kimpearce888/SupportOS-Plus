@@ -708,20 +708,17 @@ impl CustomersPage {
                 });
                 design::divider(ui);
 
-                ui.columns(2, |cols| {
-                    health_and_counts(&mut cols[0], &health, &kind_counts);
-                    milestones_ui(&mut cols[0], &milestones);
-                    interaction_summary(
-                        &mut cols[1],
-                        interaction.as_ref(),
-                        recommendation.as_ref(),
-                    );
-                    if let Some(nav) = conversations_ui(&mut cols[1], &conversations)
-                        && panel_nav.is_none()
-                    {
-                        panel_nav = Some(nav);
-                    }
-                });
+                health_and_counts(ui, &health, &kind_counts);
+                ui.add_space(design::scale::space::SP2);
+                interaction_summary(ui, interaction.as_ref(), recommendation.as_ref());
+                ui.add_space(design::scale::space::SP2);
+                if let Some(nav) = conversations_ui(ui, &conversations)
+                    && panel_nav.is_none()
+                {
+                    panel_nav = Some(nav);
+                }
+                ui.add_space(design::scale::space::SP2);
+                milestones_ui(ui, &milestones);
                 ui.add_space(design::scale::space::SP2);
                 timeline_ui(ui, &timeline);
                 self.overrides_card_ui(ui, db);
@@ -886,6 +883,59 @@ fn health_and_counts(ui: &mut egui::Ui, health: &Option<Value>, counts: &[(Strin
     });
 }
 
+fn profile_value_text(value: &Value) -> String {
+    const SUMMARY_CHARS: usize = 160;
+    match value {
+        Value::Null => "—".to_string(),
+        Value::String(s) => s.clone(),
+        Value::Bool(b) => b.to_string(),
+        Value::Number(n) => n.to_string(),
+        Value::Array(items) if items.is_empty() => "—".to_string(),
+        Value::Array(items) => {
+            let parts: Vec<String> = items.iter().map(profile_value_text).collect();
+            format!("[{}]", parts.join(", "))
+        }
+        Value::Object(map) => {
+            let parts: Vec<String> = map
+                .iter()
+                .map(|(k, v)| format!("{}: {}", humanize_key(k), profile_value_text(v)))
+                .collect();
+            let joined = parts.join(", ");
+            if joined.chars().count() > SUMMARY_CHARS {
+                let cut: String = joined.chars().take(SUMMARY_CHARS).collect();
+                format!("{cut}…")
+            } else {
+                joined
+            }
+        }
+    }
+}
+
+fn humanize_key(key: &str) -> String {
+    let with_spaces = key.replace('_', " ");
+    let mut chars = with_spaces.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+        None => String::new(),
+    }
+}
+
+fn profile_kv_row(ui: &mut egui::Ui, key: &str, value: &Value) {
+    let t = design::tokens(ui);
+    ui.horizontal_wrapped(|ui| {
+        ui.label(
+            egui::RichText::new(format!("{}:", humanize_key(key)))
+                .size(design::scale::text::CONTROL)
+                .color(t.muted_foreground),
+        );
+        ui.label(
+            egui::RichText::new(profile_value_text(value))
+                .size(design::scale::text::CONTROL)
+                .color(t.foreground),
+        );
+    });
+}
+
 fn interaction_summary(
     ui: &mut egui::Ui,
     interaction: Option<&Value>,
@@ -893,7 +943,7 @@ fn interaction_summary(
 ) {
     let t = design::tokens(ui);
     design::card(ui, |ui| {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             Icon::Sparkles.show(ui, 16.0, t.muted_foreground);
             design::section_title(ui, "Interaction profile");
             design::badge(ui, "AI", BadgeTone::Ai);
@@ -915,6 +965,7 @@ fn interaction_summary(
                 );
             }
         });
+        ui.add_space(design::scale::space::SP1);
         let Some(profile) = interaction else {
             design::hint_text(ui, "(no AI profile yet)");
             if let Some(rec) = recommendation {
@@ -923,35 +974,45 @@ fn interaction_summary(
             return;
         };
         if let Some(map) = profile.get("dimensions").and_then(Value::as_object) {
-            for (dimension, value) in map {
-                ui.label(
-                    egui::RichText::new(format!(
-                        "{dimension}: {}",
-                        value.as_str().unwrap_or(&value.to_string())
-                    ))
-                    .size(design::scale::text::CONTROL)
-                    .color(t.foreground),
-                );
-            }
-        } else if let Some(map) = profile.as_object() {
+            ui.horizontal_wrapped(|ui| {
+                for (dimension, value) in map {
+                    let value = profile_value_text(value);
+                    if value.is_empty() || value == "—" {
+                        continue;
+                    }
+                    let label = humanize_key(dimension);
+                    design::badge(ui, &format!("{label}: {value}"), BadgeTone::Info);
+                }
+            });
+            ui.add_space(design::scale::space::SP2);
+        }
+        if let Some(map) = profile.as_object() {
             for (key, value) in map {
                 if key == "dimensions" {
                     continue;
                 }
-                ui.label(
-                    egui::RichText::new(format!(
-                        "{key}: {}",
-                        value.as_str().unwrap_or(&value.to_string())
-                    ))
-                    .size(design::scale::text::CONTROL)
-                    .color(t.foreground),
-                );
+                profile_kv_row(ui, key, value);
             }
         }
         if let Some(rec) = recommendation {
             ui.add_space(6.0);
             design::divider(ui);
             recommendation_block(ui, rec);
+        }
+        let raw = serde_json::to_string_pretty(profile).unwrap_or_default();
+        if !raw.is_empty() {
+            ui.add_space(design::scale::space::SP1);
+            egui::CollapsingHeader::new("Raw profile (JSON)")
+                .id_salt(("customer-raw-profile", raw.len()))
+                .default_open(false)
+                .show(ui, |ui| {
+                    egui::ScrollArea::both()
+                        .id_salt("customer-raw-profile-scroll")
+                        .max_height(180.0)
+                        .show(ui, |ui| {
+                            ui.monospace(egui::RichText::new(&raw).size(11.0));
+                        });
+                });
         }
     });
 }
@@ -963,8 +1024,9 @@ fn recommendation_block(ui: &mut egui::Ui, rec: &Value) {
         for (key, value) in approach {
             ui.label(
                 egui::RichText::new(format!(
-                    "{key}: {}",
-                    value.as_str().unwrap_or(&value.to_string())
+                    "{}: {}",
+                    humanize_key(key),
+                    profile_value_text(value)
                 ))
                 .size(design::scale::text::CONTROL)
                 .color(t.foreground),
@@ -977,8 +1039,9 @@ fn recommendation_block(ui: &mut egui::Ui, rec: &Value) {
             }
             ui.label(
                 egui::RichText::new(format!(
-                    "{key}: {}",
-                    value.as_str().unwrap_or(&value.to_string())
+                    "{}: {}",
+                    humanize_key(key),
+                    profile_value_text(value)
                 ))
                 .size(design::scale::text::CONTROL)
                 .color(t.foreground),

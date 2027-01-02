@@ -1,0 +1,3717 @@
+{
+  "hits": [
+    {
+      "body": "grant_type=client_credentials&client_id=cid-e2e-full&client_secret=secret-e2e-full",
+      "method": "POST",
+      "path": "/v2/oauth2/token",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users/me",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/system-users",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams/61/members",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/tags",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customer-properties",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/5",
+      "query": "includeProperties=true"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/customers",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/900/emails",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/900/phones",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/900/chats",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/900/websites",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/900/social-profiles",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/901/emails",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/901/phones",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/901/chats",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/901/websites",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/901/social-profiles",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/workflows",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations",
+      "query": "status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/779/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/780/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/781/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/782/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/categories",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/articles",
+      "query": "page=1&pageSize=100&status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/articles/art-1",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users/42/status",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users/43/status",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/tags",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams/61/members",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/workflows",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customer-properties",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/5",
+      "query": "includeProperties=true"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/categories",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/articles",
+      "query": "page=1&pageSize=100&status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/articles/art-1",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/customers",
+      "query": "modifiedSince=2027-01-02T06%3A42%3A55Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations",
+      "query": "status=all&modifiedSince=2027-01-02T06%3A42%3A55Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/tags",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams/61/members",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/workflows",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customer-properties",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/5",
+      "query": "includeProperties=true"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/categories",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/articles",
+      "query": "page=1&pageSize=100&status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/articles/art-1",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/customers",
+      "query": "modifiedSince=2027-01-02T06%3A42%3A58Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations",
+      "query": "status=all&modifiedSince=2027-01-02T06%3A42%3A58Z"
+    },
+    {
+      "body": "{\"cc\":[\"billing@example.com\"],\"customer\":{\"id\":900},\"draft\":false,\"status\":\"pending\",\"text\":\"Hi there!Thanks for the report — we are on it and will update you shortly.\"}",
+      "method": "POST",
+      "path": "/v2/conversations/778/reply",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/tags",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams/61/members",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/workflows",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customer-properties",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/5",
+      "query": "includeProperties=true"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/categories",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/articles",
+      "query": "page=1&pageSize=100&status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/articles/art-1",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/customers",
+      "query": "modifiedSince=2027-01-02T06%3A43%3A25Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations",
+      "query": "status=all&modifiedSince=2027-01-02T06%3A43%3A25Z"
+    },
+    {
+      "body": "{\"text\":\"Internal note: repro steps confirmed on staging.\"}",
+      "method": "POST",
+      "path": "/v2/conversations/778/notes",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/tags",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams/61/members",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/workflows",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customer-properties",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/5",
+      "query": "includeProperties=true"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/categories",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/articles",
+      "query": "page=1&pageSize=100&status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/articles/art-1",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/customers",
+      "query": "modifiedSince=2027-01-02T06%3A43%3A45Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations",
+      "query": "status=all&modifiedSince=2027-01-02T06%3A43%3A45Z"
+    },
+    {
+      "body": "{\"op\":\"replace\",\"path\":\"/status\",\"value\":\"pending\"}",
+      "method": "PATCH",
+      "path": "/v2/conversations/778",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/tags",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams/61/members",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/workflows",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customer-properties",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/5",
+      "query": "includeProperties=true"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/categories",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/articles",
+      "query": "page=1&pageSize=100&status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/articles/art-1",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/customers",
+      "query": "modifiedSince=2027-01-02T06%3A43%3A55Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations",
+      "query": "status=all&modifiedSince=2027-01-02T06%3A43%3A55Z"
+    },
+    {
+      "body": "{\"op\":\"replace\",\"path\":\"/status\",\"value\":\"active\"}",
+      "method": "PATCH",
+      "path": "/v2/conversations/778",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/tags",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams/61/members",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/workflows",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customer-properties",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/5",
+      "query": "includeProperties=true"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/categories",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/articles",
+      "query": "page=1&pageSize=100&status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/articles/art-1",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/customers",
+      "query": "modifiedSince=2027-01-02T06%3A43%3A57Z"
+    },
+    {
+      "body": "{\"tags\":[\"login\",\"urgent\",\"auth\"]}",
+      "method": "PUT",
+      "path": "/v2/conversations/778/tags",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations",
+      "query": "status=all&modifiedSince=2027-01-02T06%3A43%3A57Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/tags",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams/61/members",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/workflows",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customer-properties",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "{\"snoozedUntil\":\"2027-01-02T08:54:33Z\",\"unsnoozeOnCustomerReply\":true}",
+      "method": "PUT",
+      "path": "/v2/conversations/778/snooze",
+      "query": ""
+    },
+    {
+      "body": "{\"op\":\"remove\",\"path\":\"/assignTo\"}",
+      "method": "PATCH",
+      "path": "/v2/conversations/778",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/5",
+      "query": "includeProperties=true"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/categories",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/articles",
+      "query": "page=1&pageSize=100&status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/articles/art-1",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/customers",
+      "query": "modifiedSince=2027-01-02T06%3A44%3A01Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations",
+      "query": "status=all&modifiedSince=2027-01-02T06%3A44%3A25Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/tags",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams/61/members",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/workflows",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "DELETE",
+      "path": "/v2/conversations/778/snooze",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customer-properties",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/5",
+      "query": "includeProperties=true"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/categories",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/articles",
+      "query": "page=1&pageSize=100&status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/articles/art-1",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/customers",
+      "query": "modifiedSince=2027-01-02T06%3A44%3A45Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations",
+      "query": "status=all&modifiedSince=2027-01-02T06%3A44%3A45Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/tags",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams/61/members",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/workflows",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customer-properties",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/5",
+      "query": "includeProperties=true"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/categories",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/articles",
+      "query": "page=1&pageSize=100&status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/articles/art-1",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/customers",
+      "query": "modifiedSince=2027-01-02T06%3A44%3A51Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations",
+      "query": "status=all&modifiedSince=2027-01-02T06%3A44%3A51Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/categories",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/articles",
+      "query": "page=1&pageSize=100&status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/articles/art-1",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/tags",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams/61/members",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/workflows",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customer-properties",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/5",
+      "query": "includeProperties=true"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/categories",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/articles",
+      "query": "page=1&pageSize=100&status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/articles/art-1",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/customers",
+      "query": "modifiedSince=2027-01-02T06%3A44%3A57Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations",
+      "query": "status=all&modifiedSince=2027-01-02T06%3A44%3A57Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/tags",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams/61/members",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/workflows",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customer-properties",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/5",
+      "query": "includeProperties=true"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/categories",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/articles",
+      "query": "page=1&pageSize=100&status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/articles/art-1",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/customers",
+      "query": "modifiedSince=2027-01-02T06%3A45%3A57Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations",
+      "query": "status=all&modifiedSince=2027-01-02T06%3A45%3A57Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users/me",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users/me",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/system-users",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams/61/members",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/tags",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customer-properties",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/5",
+      "query": "includeProperties=true"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/customers",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/900/emails",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/900/phones",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/900/chats",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/900/websites",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/900/social-profiles",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/901/emails",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/901/phones",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/901/chats",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/901/websites",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/901/social-profiles",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/workflows",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations",
+      "query": "status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/779/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/780/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/781/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/782/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/categories",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/articles",
+      "query": "page=1&pageSize=100&status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/articles/art-1",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users/42/status",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users/43/status",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/tags",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams/61/members",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/workflows",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customer-properties",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/5",
+      "query": "includeProperties=true"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/categories",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/articles",
+      "query": "page=1&pageSize=100&status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/articles/art-1",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/customers",
+      "query": "modifiedSince=2027-01-02T06%3A47%3A34Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations",
+      "query": "status=all&modifiedSince=2027-01-02T06%3A47%3A34Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations",
+      "query": "status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users/me",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "grant_type=client_credentials&client_id=cid-e2e-full&client_secret=secret-e2e-full",
+      "method": "POST",
+      "path": "/v2/oauth2/token",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users/me",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/tags",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams/61/members",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/workflows",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customer-properties",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/5",
+      "query": "includeProperties=true"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/categories",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/articles",
+      "query": "page=1&pageSize=100&status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/articles/art-1",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/customers",
+      "query": "modifiedSince=2027-01-02T06%3A47%3A35Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations",
+      "query": "status=all&modifiedSince=2027-01-02T06%3A47%3A35Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/tags",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams/61/members",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/workflows",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customer-properties",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/5",
+      "query": "includeProperties=true"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/categories",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/articles",
+      "query": "page=1&pageSize=100&status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/articles/art-1",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/customers",
+      "query": "modifiedSince=2027-01-02T06%3A47%3A56Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations",
+      "query": "status=all&modifiedSince=2027-01-02T06%3A47%3A56Z"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/webhooks",
+      "query": "page=1"
+    },
+    {
+      "body": "{\"events\":[\"convo.created\",\"convo.ai-answers.created\",\"convo.assigned\",\"convo.status\",\"convo.tags\",\"convo.custom-fields\",\"convo.moved\",\"convo.customer.reply.created\",\"convo.agent.reply.created\",\"convo.note.created\",\"convo.merged\",\"convo.deleted\",\"customer.created\",\"customer.updated\",\"customer.deleted\",\"organization.created\",\"organization.updated\",\"organization.deleted\",\"satisfaction.ratings\",\"beacon.chat.created\",\"beacon.chat.customer.replied\",\"beacon.chat.agent.replied\",\"beacon.chat.assigned\",\"beacon.chat.ended\",\"tag.created\",\"tag.updated\",\"tag.deleted\",\"message.survey.response.received\",\"user.status.changed\"],\"label\":\"SupportOS-Plus\",\"payloadVersion\":\"V3\",\"secret\":\"whsec-rotated-e2e\",\"url\":\"https://relay.e2e.example/webhook\"}",
+      "method": "POST",
+      "path": "/v2/webhooks",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "DELETE",
+      "path": "/v2/webhooks/700",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users/me",
+      "query": ""
+    },
+    {
+      "body": "grant_type=client_credentials&client_id=cid-e2e-full&client_secret=secret-e2e-full",
+      "method": "POST",
+      "path": "/v2/oauth2/token",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users/me",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users/me",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/system-users",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/teams/61/members",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/folders",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/tags",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/fields",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customer-properties",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/properties",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/organizations/5",
+      "query": "includeProperties=true"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/customers",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/900/emails",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/900/phones",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/900/chats",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/900/websites",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/900/social-profiles",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/901/emails",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/901/phones",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/901/chats",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/901/websites",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/customers/901/social-profiles",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/1/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/51",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/mailboxes/2/saved-replies/52",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/workflows",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations",
+      "query": "status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/778/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/779/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/780/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/781/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v3/conversations/782/threads",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/categories",
+      "query": "page=1"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/collections/col-1/articles",
+      "query": "page=1&pageSize=100&status=all"
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v1/articles/art-1",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users/42/status",
+      "query": ""
+    },
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/v2/users/43/status",
+      "query": ""
+    }
+  ],
+  "routes": [
+    "DELETE /v2/conversations/778/snooze x1",
+    "DELETE /v2/webhooks/700 x1",
+    "GET /v1/articles/art-1 x18",
+    "GET /v1/collections x18",
+    "GET /v1/collections/col-1/articles x18",
+    "GET /v1/collections/col-1/categories x18",
+    "GET /v2/customer-properties x17",
+    "GET /v2/customers/900/chats x3",
+    "GET /v2/customers/900/emails x3",
+    "GET /v2/customers/900/phones x3",
+    "GET /v2/customers/900/social-profiles x3",
+    "GET /v2/customers/900/websites x3",
+    "GET /v2/customers/901/chats x3",
+    "GET /v2/customers/901/emails x3",
+    "GET /v2/customers/901/phones x3",
+    "GET /v2/customers/901/social-profiles x3",
+    "GET /v2/customers/901/websites x3",
+    "GET /v2/mailboxes x70",
+    "GET /v2/mailboxes/1/fields x17",
+    "GET /v2/mailboxes/1/folders x17",
+    "GET /v2/mailboxes/1/saved-replies x17",
+    "GET /v2/mailboxes/1/saved-replies/51 x17",
+    "GET /v2/mailboxes/1/saved-replies/52 x17",
+    "GET /v2/mailboxes/2/fields x17",
+    "GET /v2/mailboxes/2/folders x17",
+    "GET /v2/mailboxes/2/saved-replies x17",
+    "GET /v2/mailboxes/2/saved-replies/51 x17",
+    "GET /v2/mailboxes/2/saved-replies/52 x17",
+    "GET /v2/organizations x17",
+    "GET /v2/organizations/5 x17",
+    "GET /v2/organizations/properties x34",
+    "GET /v2/tags x17",
+    "GET /v2/teams x17",
+    "GET /v2/teams/61/members x17",
+    "GET /v2/users x17",
+    "GET /v2/users/42/status x3",
+    "GET /v2/users/43/status x3",
+    "GET /v2/users/me x8",
+    "GET /v2/webhooks x1",
+    "GET /v2/workflows x17",
+    "GET /v3/conversations x18",
+    "GET /v3/conversations/778 x8",
+    "GET /v3/conversations/778/threads x11",
+    "GET /v3/conversations/779/threads x3",
+    "GET /v3/conversations/780/threads x3",
+    "GET /v3/conversations/781/threads x3",
+    "GET /v3/conversations/782/threads x3",
+    "GET /v3/customers x17",
+    "GET /v3/system-users x3",
+    "PATCH /v2/conversations/778 x3",
+    "POST /v2/conversations/778/notes x1",
+    "POST /v2/conversations/778/reply x1",
+    "POST /v2/oauth2/token x3",
+    "POST /v2/webhooks x1",
+    "PUT /v2/conversations/778/snooze x1",
+    "PUT /v2/conversations/778/tags x1"
+  ],
+  "total": 609
+}

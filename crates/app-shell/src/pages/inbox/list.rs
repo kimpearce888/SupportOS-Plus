@@ -348,14 +348,16 @@ impl InboxPage {
                                 "Explore with sample data",
                                 ButtonVariant::Secondary,
                             )
+                            .on_hover_text(
+                                "loads the clearly-labeled sample workspace after one \
+                                 confirm — every page fills with readable sample data",
+                            )
                             .clicked()
                             {
-                                self.pending_nav = Some(NavRequest::Page(PageKey::Onboarding));
+                                self.pending_nav = Some(NavRequest::Confirm(
+                                    crate::pages::ConfirmRequest::load_sample_workspace(),
+                                ));
                             }
-                            design::hint_text(
-                                ui,
-                                "opens Onboarding, where the sample data loads after one confirm",
-                            );
                         });
                     }
                 }
@@ -481,7 +483,7 @@ impl InboxPage {
             .id_salt("inbox-reader-scroll")
             .auto_shrink([false; 2])
             .show(ui, |ui| {
-                self.action_bar_ui(ui, db, bus, &detail);
+                self.action_core_strip_ui(ui, db, bus, &detail);
                 ui.add_space(design::scale::space::SP2);
                 self.triage_ui(ui, db);
                 if !self.briefing.is_empty() {
@@ -489,6 +491,8 @@ impl InboxPage {
                     ui.add_space(design::scale::space::SP2);
                 }
                 self.thread_ui(ui, db, bus, &detail);
+                ui.add_space(design::scale::space::SP2);
+                self.action_details_ui(ui, db, bus, &detail);
                 ui.add_space(design::scale::space::SP2);
                 self.state_history_ui(ui, db, &detail);
                 if let Some(qa) = self.qa_review.clone() {
@@ -588,20 +592,31 @@ impl InboxPage {
         let _ = head;
     }
 
-    fn action_bar_ui(
+    fn action_core_strip_ui(
         &mut self,
         ui: &mut egui::Ui,
         db: &DbHandle,
         bus: &EventBus,
         detail: &ConversationDetail,
     ) {
-        design::card_titled(ui, "Conversation", None, |ui| {
+        design::card(ui, |ui| {
             self.action_status_row(ui, db, bus, detail);
             ui.add_space(design::scale::space::SP2);
             self.action_assignee_row(ui, db, bus, detail);
             ui.add_space(design::scale::space::SP2);
             self.action_priority_row(ui, db, bus, detail);
-            ui.add_space(design::scale::space::SP2);
+            self.action_status_message_ui(ui);
+        });
+    }
+
+    fn action_details_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        db: &DbHandle,
+        bus: &EventBus,
+        detail: &ConversationDetail,
+    ) {
+        design::card_titled(ui, "Conversation details", None, |ui| {
             self.action_state_row(ui, db, bus, detail);
             ui.add_space(design::scale::space::SP2);
             self.action_tags_row(ui, db, bus, detail);
@@ -612,8 +627,6 @@ impl InboxPage {
             self.action_snooze_row(ui, db, bus, detail);
             ui.add_space(design::scale::space::SP2);
             self.action_rating_row(ui, db, bus, detail);
-            ui.add_space(design::scale::space::SP2);
-            self.action_status_message_ui(ui);
         });
     }
 

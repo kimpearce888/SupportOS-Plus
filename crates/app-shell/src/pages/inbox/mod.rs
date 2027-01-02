@@ -1,4 +1,4 @@
-use crate::pages::{NavRequest, PageKey};
+use crate::pages::NavRequest;
 use eframe::egui;
 use rusqlite::Connection;
 use serde_json::json;

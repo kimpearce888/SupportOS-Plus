@@ -1374,41 +1374,15 @@ impl SettingsPage {
                         &mut general.attachment_auto_download,
                     ),
                 ] {
-                    ui.horizontal(|ui| {
-                        ui.set_min_width(ui.available_width());
-                        ui.label(
-                            egui::RichText::new(label)
-                                .size(design::scale::text::BODY)
-                                .color(design::tokens(ui).foreground),
-                        );
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let next = design::switch(ui, *value);
-                            if next != *value {
-                                *value = next;
-                            }
-                        });
-                    });
+                    settings_toggle_row(ui, label, value);
                     ui.add_space(4.0);
                 }
-                ui.horizontal(|ui| {
-                    ui.set_min_width(ui.available_width());
-                    ui.label(
-                        egui::RichText::new("AI evaluation mode")
-                            .size(design::scale::text::BODY)
-                            .color(design::tokens(ui).foreground),
-                    )
+                settings_toggle_row(ui, "AI evaluation mode", &mut general.ai_evaluation_mode)
                     .on_hover_text(
                         "while ON, notes, replies, status changes and assignments are \
                          never sent to Help Scout; saving applies it immediately, without \
                          a restart",
                     );
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let next = design::switch(ui, general.ai_evaluation_mode);
-                        if next != general.ai_evaluation_mode {
-                            general.ai_evaluation_mode = next;
-                        }
-                    });
-                });
                 if general.ai_evaluation_mode {
                     design::callout(
                         ui,
@@ -2063,6 +2037,24 @@ impl Default for SettingsPage {
 #[must_use]
 pub(crate) fn minutes_label(minutes: i64) -> String {
     format!("{:02}:{:02}", minutes / 60, minutes % 60)
+}
+
+fn settings_toggle_row(ui: &mut egui::Ui, label: &str, value: &mut bool) -> egui::Response {
+    ui.horizontal(|ui| {
+        ui.set_max_width(560.0);
+        ui.label(
+            egui::RichText::new(label)
+                .size(design::scale::text::BODY)
+                .color(design::tokens(ui).foreground),
+        );
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let next = design::switch(ui, *value);
+            if next != *value {
+                *value = next;
+            }
+        });
+    })
+    .response
 }
 
 #[cfg(test)]

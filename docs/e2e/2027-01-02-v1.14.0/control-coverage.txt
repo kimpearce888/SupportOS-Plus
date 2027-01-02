@@ -1,0 +1,839 @@
+page | role | control | status
+AI Center | Button | (unset) | touched
+AI Center | Button | Cancel | UNTOUCHED
+AI Center | Button | Disable AI | UNTOUCHED
+AI Center | Button | Global Kill Switch: AI Is On — Click to Disable All AI | touched
+AI Center | Button | LM Studio | touched
+AI Center | Button | LM Studio (local) — http:// . . . : /v | UNTOUCHED
+AI Center | Button | New chat | touched
+AI Center | Button | None (no AI provider) | touched
+AI Center | Button | Ollama (local, optional) — http:// . . . : /v | UNTOUCHED
+AI Center | Button | Probe | touched
+AI Center | Button | Run golden set now | touched
+AI Center | Button | Save Key | touched
+AI Center | Button | Save provider record | touched
+AI Center | Button | Send | touched
+AI Center | Button | Set Key | touched
+AI Center | Button | Test Connection | touched
+AI Center | Button | close | UNTOUCHED
+AI Center | Button | endpoint for agent: (unset) | touched
+AI Center | Button | endpoint for classify: (unset) | touched
+AI Center | Button | endpoint for classify: LM Studio (local) | touched
+AI Center | Button | endpoint for draft: (unset) | touched
+AI Center | Button | endpoint for embed: (unset) | touched
+AI Center | Button | endpoint for embed: LM Studio (local) | touched
+AI Center | Button | endpoint for summarize: (unset) | touched
+AI Center | CheckBox | ai_note | touched
+AI Center | CheckBox | article_drafting | touched
+AI Center | CheckBox | attributes | touched
+AI Center | CheckBox | copilot | touched
+AI Center | CheckBox | draft | touched
+AI Center | CheckBox | draft_coaching | touched
+AI Center | CheckBox | gap_detection | touched
+AI Center | CheckBox | golden_eval | touched
+AI Center | CheckBox | interaction_intelligence | touched
+AI Center | CheckBox | issue_clustering | touched
+AI Center | CheckBox | memory_extraction | touched
+AI Center | CheckBox | post_resolution_qa | touched
+AI Center | CheckBox | retrieval | touched
+AI Center | CheckBox | ticket_analysis | touched
+AI Center | CheckBox | translation | touched
+AI Center | CheckBox | weekly_digest | touched
+AI Center | Label |  | touched
+AI Center | PasswordInput |  | UNTOUCHED
+AI Center | Tab | Analytics | touched
+AI Center | Tab | Attributes | touched
+AI Center | Tab | Copilot | touched
+AI Center | Tab | Health | touched
+AI Center | Tab | Jobs | touched
+AI Center | Tab | Usage | touched
+AI Center | TextInput |  | touched
+AI Center | TextInput | model for agent | touched
+AI Center | TextInput | model for classify | touched
+AI Center | TextInput | model for draft | touched
+AI Center | TextInput | model for embed | touched
+AI Center | TextInput | model for summarize | touched
+Automation | Button | Add tag | touched
+Automation | Button | Assign | touched
+Automation | Button | Cancel | touched
+Automation | Button | Change status | touched
+Automation | Button | Create Rule | touched
+Automation | Button | Customer reply | touched
+Automation | Button | Delete | UNTOUCHED
+Automation | Button | Edit | touched
+Automation | Button | New Rule | touched
+Automation | Button | New conversation | touched
+Automation | Button | Save Changes | UNTOUCHED
+Automation | Button | Send note | touched
+Automation | Button | disabled | touched
+Automation | Button | enabled | touched
+Automation | ComboBox | pick a user… | UNTOUCHED
+Automation | RadioButton | active | UNTOUCHED
+Automation | RadioButton | closed | UNTOUCHED
+Automation | RadioButton | pending | UNTOUCHED
+Automation | RadioButton | spam | UNTOUCHED
+Automation | TextInput |  | touched
+Chrome | Button | AI Center | touched
+Chrome | Button | Automation | touched
+Chrome | Button | Connectors | touched
+Chrome | Button | Custom Objects | touched
+Chrome | Button | Customers | touched
+Chrome | Button | Dark | touched
+Chrome | Button | Dashboard | touched
+Chrome | Button | Diagnostics | touched
+Chrome | Button | Help Scout status pill | touched
+Chrome | Button | Inbox | touched
+Chrome | Button | Incidents | touched
+Chrome | Button | Issue Radar | touched
+Chrome | Button | Knowledge | touched
+Chrome | Button | Light | touched
+Chrome | Button | Live chats | touched
+Chrome | Button | Notifications | touched
+Chrome | Button | Onboarding | touched
+Chrome | Button | Operations | touched
+Chrome | Button | Organizations | touched
+Chrome | Button | Outreach | touched
+Chrome | Button | Reports | touched
+Chrome | Button | Search | touched
+Chrome | Button | Search ⌘K | touched
+Chrome | Button | Settings | touched
+Chrome | Button | Shell | touched
+Chrome | Button | Support Graph | touched
+Chrome | Button | Sync Health | touched
+Chrome | Button | search (command palette) | touched
+Chrome | Button | switch to dark theme | touched
+Chrome | Button | switch to light theme | touched
+Chrome | TextInput | Search | UNTOUCHED
+Connectors | Button | Cancel | UNTOUCHED
+Connectors | Button | Create | touched
+Connectors | Button | Delete | UNTOUCHED
+Connectors | Button | Disable AI | UNTOUCHED
+Connectors | Button | Edit | touched
+Connectors | Button | New Connector | touched
+Connectors | Button | Save Changes | touched
+Connectors | Button | Warehouse CSV | touched
+Connectors | Button | bearer | touched
+Connectors | Button | close | UNTOUCHED
+Connectors | Button | csv | touched
+Connectors | Button | header | touched
+Connectors | Button | http | touched
+Connectors | Button | none | touched
+Connectors | Button | refresh | touched
+Connectors | CheckBox | AI tools may query | touched
+Connectors | PasswordInput | Bearer token | UNTOUCHED
+Connectors | PasswordInput | Header value | UNTOUCHED
+Connectors | TextInput |  | touched
+Connectors | TextInput | File (data dir) | touched
+Connectors | TextInput | Header name | UNTOUCHED
+Connectors | TextInput | Name | touched
+Connectors | TextInput | Refresh seconds | touched
+Connectors | TextInput | Url | touched
+Custom Objects | Button | + add field | touched
+Custom Objects | Button | Cancel | UNTOUCHED
+Custom Objects | Button | Create Object | touched
+Custom Objects | Button | Create Type | touched
+Custom Objects | Button | Delete | UNTOUCHED
+Custom Objects | Button | Disable AI | UNTOUCHED
+Custom Objects | Button | Edit | touched
+Custom Objects | Button | Equipment ( ) | touched
+Custom Objects | Button | New Type | touched
+Custom Objects | Button | Remove | touched
+Custom Objects | Button | Save Changes | touched
+Custom Objects | Button | boolean | touched
+Custom Objects | Button | close | UNTOUCHED
+Custom Objects | Button | date | touched
+Custom Objects | Button | long_text | touched
+Custom Objects | Button | number | touched
+Custom Objects | Button | select | touched
+Custom Objects | Button | text | touched
+Custom Objects | CheckBox | Required | touched
+Custom Objects | ComboBox | customer | touched
+Custom Objects | TextInput |  | touched
+Custom Objects | TextInput | Description | touched
+Custom Objects | TextInput | Key | touched
+Custom Objects | TextInput | Label | touched
+Custom Objects | TextInput | Name | touched
+Custom Objects | TextInput | Title | touched
+Custom Objects | TextInput | asset_tag: | UNTOUCHED
+Custom Objects | TextInput | select options (comma-separated) | UNTOUCHED
+Custom Objects | TextInput | serial: | touched
+Custom Objects | TextInput | the row id to link — e.g. the customer id; leave empty for no link | touched
+Customers | Button | Open | touched
+Customers | Button | Sync now | touched
+Customers | Button | close panel | touched
+Customers | DisclosureTriangle | Raw profile (JSON) | touched
+Customers | TextInput |  | touched
+Dashboard | Button | All | touched
+Dashboard | Button | All channels | touched
+Dashboard | Button | Billing | touched
+Dashboard | Button | Chat (Beacon) | touched
+Dashboard | Button | Connect Help Scout | touched
+Dashboard | Button | Email | touched
+Dashboard | Button | Explore with sample data | UNTOUCHED
+Dashboard | Button | Support | touched
+Dashboard | Button | Sync now | touched
+Dashboard | Button | days | touched
+Dashboard | Button | year | touched
+Diagnostics | Button | All | touched
+Diagnostics | Button | Cancel | UNTOUCHED
+Diagnostics | Button | Clear Log | touched
+Diagnostics | Button | Clear log | UNTOUCHED
+Diagnostics | Button | Errors | touched
+Diagnostics | Button | Info | touched
+Diagnostics | Button | Refresh | touched
+Diagnostics | Button | Warnings | touched
+Diagnostics | Button | close | UNTOUCHED
+Inbox | Button | </> | touched
+Inbox | Button | AI Draft | touched
+Inbox | Button | Active | touched
+Inbox | Button | Ada Lovelace | UNTOUCHED
+Inbox | Button | Add | touched
+Inbox | Button | All | touched
+Inbox | Button | Apply | touched
+Inbox | Button | Ask | touched
+Inbox | Button | Assign | touched
+Inbox | Button | B | touched
+Inbox | Button | Chat only | UNTOUCHED
+Inbox | Button | Closed | touched
+Inbox | Button | Copilot | touched
+Inbox | Button | Draft reply with LM Studio | touched
+Inbox | Button | Expand | touched
+Inbox | Button | Filters | touched
+Inbox | Button | Great | touched
+Inbox | Button | Hello | touched
+Inbox | Button | Hide Filters | touched
+Inbox | Button | I | touched
+Inbox | Button | Insert into reply | touched
+Inbox | Button | Kim Pearce | UNTOUCHED
+Inbox | Button | Not Good | UNTOUCHED
+Inbox | Button | Okay | UNTOUCHED
+Inbox | Button | Pending | touched
+Inbox | Button | Record | touched
+Inbox | Button | Reset | touched
+Inbox | Button | Review Draft | touched
+Inbox | Button | Rich text | touched
+Inbox | Button | Save fields | touched
+Inbox | Button | Save view | touched
+Inbox | Button | Saved Replies | touched
+Inbox | Button | Send | UNTOUCHED
+Inbox | Button | Send Note | UNTOUCHED
+Inbox | Button | Shorten | UNTOUCHED
+Inbox | Button | Sync now | touched
+Inbox | Button | Syncing… | touched
+Inbox | Button | Translate | UNTOUCHED
+Inbox | Button | Unassigned | UNTOUCHED
+Inbox | Button | Unsnooze | touched
+Inbox | Button | Warmer | UNTOUCHED
+Inbox | Button | What information has already been … | touched
+Inbox | Button | What is this customer asking? | touched
+Inbox | Button | What should I check before replyin… | touched
+Inbox | Button | Why is this ticket currently consi… | touched
+Inbox | Button | billing | touched
+Inbox | Button | billing-open | UNTOUCHED
+Inbox | Button | clear the operations filter | UNTOUCHED
+Inbox | Button | close the copilot panel | touched
+Inbox | Button | d | touched
+Inbox | Button | h | touched
+Inbox | Button | in d | touched
+Inbox | Button | in h | touched
+Inbox | Button | link | touched
+Inbox | Button | login | touched
+Inbox | Button | refresh this conversation from Help Scout | touched
+Inbox | Button | refund | touched
+Inbox | Button | tomorrow | touched
+Inbox | Button | urgent | touched
+Inbox | Button | × | touched
+Inbox | Button | • List | touched
+Inbox | ComboBox | Ada Lovelace | touched
+Inbox | ComboBox | All channels | touched
+Inbox | ComboBox | All mailboxes | touched
+Inbox | ComboBox | Any tag | touched
+Inbox | ComboBox | Kim Pearce | touched
+Inbox | ComboBox | Unassigned | UNTOUCHED
+Inbox | ComboBox | es | UNTOUCHED
+Inbox | ComboBox | pick… | touched
+Inbox | Label |  | touched
+Inbox | ListItem | # Billing address update | touched
+Inbox | ListItem | # Chat: login loop | touched
+Inbox | ListItem | # Export broken | touched
+Inbox | ListItem | # Login broken | touched
+Inbox | ListItem | # Refund for duplicate charge | touched
+Inbox | ListItem | Active ( ) | touched
+Inbox | ListItem | All ( ) | touched
+Inbox | ListItem | Closed ( ) | touched
+Inbox | ListItem | Pending ( ) | touched
+Inbox | MultilineTextInput |  | touched
+Inbox | RadioButton | Note | touched
+Inbox | RadioButton | Reply | touched
+Inbox | RadioButton | active | touched
+Inbox | RadioButton | closed | touched
+Inbox | RadioButton | high | touched
+Inbox | RadioButton | investigating | touched
+Inbox | RadioButton | low | touched
+Inbox | RadioButton | new | touched
+Inbox | RadioButton | normal | touched
+Inbox | RadioButton | pending | touched
+Inbox | RadioButton | ready-verify | touched
+Inbox | RadioButton | resolved | touched
+Inbox | RadioButton | spam | touched
+Inbox | RadioButton | urgent | touched
+Inbox | RadioButton | waiting-customer | touched
+Inbox | RadioButton | waiting-engineering | touched
+Inbox | TextInput |  | touched
+Incidents | Button | Add Note | UNTOUCHED
+Incidents | Button | Any | touched
+Incidents | Button | Apply | touched
+Incidents | Button | Clear Filters | touched
+Incidents | Button | Create Incident | touched
+Incidents | Button | Delete Incident | UNTOUCHED
+Incidents | Button | Link | UNTOUCHED
+Incidents | Button | New Incident | touched
+Incidents | Button | Open | touched
+Incidents | Button | Save | touched
+Incidents | Button | Set Owner | touched
+Incidents | Button | close panel | touched
+Incidents | Button | fix_in_progress | touched
+Incidents | Button | identified | UNTOUCHED
+Incidents | Button | investigating | UNTOUCHED
+Incidents | Button | monitoring | UNTOUCHED
+Incidents | Button | resolved | UNTOUCHED
+Incidents | Button | sev | UNTOUCHED
+Incidents | Button | severity: Any | touched
+Incidents | Button | status: Any | touched
+Incidents | Button | status: fix_in_progress | touched
+Incidents | CheckBox | Open only | touched
+Incidents | ComboBox |  | touched
+Incidents | ComboBox | Unassigned | UNTOUCHED
+Incidents | Label |  | touched
+Incidents | MultilineTextInput |  | touched
+Incidents | RadioButton | fix_in_progress | UNTOUCHED
+Incidents | RadioButton | identified | UNTOUCHED
+Incidents | RadioButton | investigating | UNTOUCHED
+Incidents | RadioButton | monitoring | UNTOUCHED
+Incidents | RadioButton | resolved | UNTOUCHED
+Incidents | RadioButton | sev | UNTOUCHED
+Incidents | TextInput |  | touched
+Incidents | TextInput | comma-separated local conversation ids | touched
+Issue Radar | Button | Cluster now | touched
+Issue Radar | Button | Create | touched
+Issue Radar | Button | Detect gaps now | touched
+Issue Radar | Button | New known issue | touched
+Issue Radar | Button | Reload clusters | touched
+Issue Radar | Button | fix_in_progress | touched
+Issue Radar | Button | identified | UNTOUCHED
+Issue Radar | Button | investigating | UNTOUCHED
+Issue Radar | Button | resolved | UNTOUCHED
+Issue Radar | Button | status: fix_in_progress | touched
+Issue Radar | Button | status: investigating | touched
+Issue Radar | MultilineTextInput |  | UNTOUCHED
+Issue Radar | Tab | Alerts | touched
+Issue Radar | Tab | Clusters | touched
+Issue Radar | Tab | Gaps | touched
+Issue Radar | Tab | Known issues | touched
+Issue Radar | TextInput |  | touched
+Issue Radar | TextInput | comma-separated local conversation ids | touched
+Knowledge | Button | All | touched
+Knowledge | Button | Any | touched
+Knowledge | Button | Apply | touched
+Knowledge | Button | Cancel | touched
+Knowledge | Button | Delete | UNTOUCHED
+Knowledge | Button | Docs | UNTOUCHED
+Knowledge | Button | Edit | touched
+Knowledge | Button | Import Documents | UNTOUCHED
+Knowledge | Button | Import document | touched
+Knowledge | Button | Mark Reviewed | touched
+Knowledge | Button | More | touched
+Knowledge | Button | Re-index | UNTOUCHED
+Knowledge | Button | Read | touched
+Knowledge | Button | Reconcile all docs | touched
+Knowledge | Button | Refresh | UNTOUCHED
+Knowledge | Button | Save Changes | UNTOUCHED
+Knowledge | Button | Sync Help Center now | touched
+Knowledge | Button | Verify | UNTOUCHED
+Knowledge | Button | collection: All | touched
+Knowledge | Button | customer-safe (may support customer drafts) | touched
+Knowledge | Button | draft | UNTOUCHED
+Knowledge | Button | internal | UNTOUCHED
+Knowledge | Button | internal-only (never in customer drafts) | UNTOUCHED
+Knowledge | Button | published | UNTOUCHED
+Knowledge | Button | status: Any | touched
+Knowledge | Button | ← back to list | touched
+Knowledge | MultilineTextInput | Content | UNTOUCHED
+Knowledge | MultilineTextInput | Content (Markdown) | touched
+Knowledge | Tab | Article drafts | touched
+Knowledge | Tab | Documents | touched
+Knowledge | Tab | Freshness | touched
+Knowledge | Tab | Help center | touched
+Knowledge | Tab | Sources | touched
+Knowledge | TextInput |  | UNTOUCHED
+Knowledge | TextInput | Source name | touched
+Knowledge | TextInput | Title | touched
+Live chats | Button | Ended chats | touched
+Live chats | Button | Open Settings | touched
+Live chats | Button | Open chats | touched
+Notifications | Button | Mark All Read | touched
+Notifications | Tab | All | touched
+Notifications | Tab | Mentions | touched
+Notifications | Tab | Unread | touched
+Onboarding | Button | Cancel | touched
+Onboarding | Button | Explore with sample data | touched
+Onboarding | Button | Load sample data | UNTOUCHED
+Onboarding | Button | Mark complete | touched
+Onboarding | Button | Run initial sync | touched
+Onboarding | Button | close | UNTOUCHED
+Operations | Button | + | touched
+Operations | Button | AI escalation | UNTOUCHED
+Operations | Button | Assign | touched
+Operations | Button | Automation approvals | UNTOUCHED
+Operations | Button | Billing | touched
+Operations | Button | Campaign activity | UNTOUCHED
+Operations | Button | Cancel | touched
+Operations | Button | Customer waiting | UNTOUCHED
+Operations | Button | Delete | UNTOUCHED
+Operations | Button | Edit | touched
+Operations | Button | Failed jobs | UNTOUCHED
+Operations | Button | Fetch live routing | touched
+Operations | Button | High effort | UNTOUCHED
+Operations | Button | Issue spike | UNTOUCHED
+Operations | Button | Known issue | UNTOUCHED
+Operations | Button | Needs first response | touched
+Operations | Button | New Saved Reply | touched
+Operations | Button | Repeated issue | UNTOUCHED
+Operations | Button | SLA at risk | UNTOUCHED
+Operations | Button | SLA breached | UNTOUCHED
+Operations | Button | Save to Help Scout | UNTOUCHED
+Operations | Button | Support | touched
+Operations | Button | Sync problems | touched
+Operations | Button | Unassigned | UNTOUCHED
+Operations | Button | Urgent | UNTOUCHED
+Operations | Button | Waiting over threshold | UNTOUCHED
+Operations | Button | − | touched
+Operations | MultilineTextInput |  | UNTOUCHED
+Operations | Tab | Library | touched
+Operations | Tab | Tiles | touched
+Operations | Tab | Workload | touched
+Operations | TextInput |  | UNTOUCHED
+Operations | TextInput | Conversation # | UNTOUCHED
+Organizations | Button | Create Organization | touched
+Organizations | Button | Delete | UNTOUCHED
+Organizations | Button | Edit | touched
+Organizations | Button | Filter | touched
+Organizations | Button | Open | touched
+Organizations | Button | Sync now | touched
+Organizations | Button | close panel | touched
+Organizations | TextInput |  | touched
+Organizations | TextInput | comma-separated domains | touched
+Outreach | Button | # Billing contacts | touched
+Outreach | Button | Add | touched
+Outreach | Button | Billing refresh campaign — Your February billing summary | touched
+Outreach | Button | Cancel | touched
+Outreach | Button | Cancel sends | touched
+Outreach | Button | Create Campaign | touched
+Outreach | Button | Create Segment | touched
+Outreach | Button | Delete | UNTOUCHED
+Outreach | Button | Edit | touched
+Outreach | Button | New Campaign | touched
+Outreach | Button | New Segment | touched
+Outreach | Button | Preview | touched
+Outreach | Button | Save Changes | UNTOUCHED
+Outreach | Button | Support | touched
+Outreach | Button | cancel remaining | touched
+Outreach | Button | close | UNTOUCHED
+Outreach | Button | pause | touched
+Outreach | Button | queue | touched
+Outreach | Button | resume | touched
+Outreach | Button | retry failed | touched
+Outreach | ComboBox | Customer | touched
+Outreach | ComboBox | Mailbox | touched
+Outreach | ComboBox | Segment | touched
+Outreach | MultilineTextInput | Body | touched
+Outreach | MultilineTextInput | Criteria (JSON) | touched
+Outreach | Tab | Campaigns | touched
+Outreach | Tab | Do not contact | touched
+Outreach | Tab | Segments | touched
+Outreach | TextInput | Description | touched
+Outreach | TextInput | Name | touched
+Outreach | TextInput | Reason | touched
+Outreach | TextInput | Subject | touched
+Reports | Button | Ada Lovelace | touched
+Reports | Button | Assignee | touched
+Reports | Button | Billing | touched
+Reports | Button | Cancel running sync | UNTOUCHED
+Reports | Button | Channel | UNTOUCHED
+Reports | Button | Channels — Chat report | touched
+Reports | Button | Channels — Email report | UNTOUCHED
+Reports | Button | Channels — Phone report | UNTOUCHED
+Reports | Button | Company — Company drilldown | UNTOUCHED
+Reports | Button | Company — Company overall | UNTOUCHED
+Reports | Button | Company — Customers helped | UNTOUCHED
+Reports | Button | Conversations — Busy times | UNTOUCHED
+Reports | Button | Conversations — Conversations drilldown | UNTOUCHED
+Reports | Button | Conversations — Conversations overall | UNTOUCHED
+Reports | Button | Conversations — Custom-field drilldown | UNTOUCHED
+Reports | Button | Conversations — New conversations | UNTOUCHED
+Reports | Button | Conversations — New conversations drilldown | UNTOUCHED
+Reports | Button | Conversations — Received messages | UNTOUCHED
+Reports | Button | Conversations — Volume by channel | UNTOUCHED
+Reports | Button | Custom state | UNTOUCHED
+Reports | Button | Day | UNTOUCHED
+Reports | Button | Docs — Docs overall | UNTOUCHED
+Reports | Button | Fetch from Help Scout | touched
+Reports | Button | Generate digest now | touched
+Reports | Button | Happiness — Happiness overall | UNTOUCHED
+Reports | Button | Happiness — Happiness ratings | UNTOUCHED
+Reports | Button | Issue | UNTOUCHED
+Reports | Button | Kim Pearce | touched
+Reports | Button | Mailbox | UNTOUCHED
+Reports | Button | Month | UNTOUCHED
+Reports | Button | No grouping (total) | UNTOUCHED
+Reports | Button | Ping now | UNTOUCHED
+Reports | Button | Priority | UNTOUCHED
+Reports | Button | Productivity — First response time | UNTOUCHED
+Reports | Button | Productivity — Productivity overall | UNTOUCHED
+Reports | Button | Productivity — Replies sent | UNTOUCHED
+Reports | Button | Productivity — Resolution time | UNTOUCHED
+Reports | Button | Productivity — Resolved conversations | UNTOUCHED
+Reports | Button | Productivity — Response time | UNTOUCHED
+Reports | Button | Response state | UNTOUCHED
+Reports | Button | Run incremental sync | UNTOUCHED
+Reports | Button | Run initial sync | UNTOUCHED
+Reports | Button | Run reconcile | UNTOUCHED
+Reports | Button | Run report | touched
+Reports | Button | Save | touched
+Reports | Button | Save thresholds | touched
+Reports | Button | Status | UNTOUCHED
+Reports | Button | Support | touched
+Reports | Button | Sync now | touched
+Reports | Button | Tag | UNTOUCHED
+Reports | Button | Team | UNTOUCHED
+Reports | Button | Users & teams — User chat | UNTOUCHED
+Reports | Button | Users & teams — User conversation history | UNTOUCHED
+Reports | Button | Users & teams — User customers helped | UNTOUCHED
+Reports | Button | Users & teams — User drilldown | UNTOUCHED
+Reports | Button | Users & teams — User happiness | UNTOUCHED
+Reports | Button | Users & teams — User ratings | UNTOUCHED
+Reports | Button | Users & teams — User replies | UNTOUCHED
+Reports | Button | Users & teams — User resolutions | UNTOUCHED
+Reports | Button | Users & teams — Users & teams overall | UNTOUCHED
+Reports | Button | Week | UNTOUCHED
+Reports | Button | active | touched
+Reports | Button | closed | touched
+Reports | Button | days | touched
+Reports | Button | grouped by: Assignee | touched
+Reports | Button | grouped by: Day | touched
+Reports | Button | label A→Z | touched
+Reports | Button | metric ↑ | touched
+Reports | Button | metric ↓ | touched
+Reports | Button | metric: Conversations | touched
+Reports | Button | pending | touched
+Reports | Button | report: Channels — Chat report | touched
+Reports | Button | report: Company — Company overall | touched
+Reports | Button | spam | touched
+Reports | Button | year | touched
+Reports | CheckBox | Compare with previous period | touched
+Reports | Label |  | touched
+Reports | Tab | Builder | touched
+Reports | Tab | Digest | touched
+Reports | Tab | Happiness | touched
+Reports | Tab | Help Scout | touched
+Reports | Tab | Insights | touched
+Reports | Tab | Issue radar | touched
+Reports | Tab | Metrics | touched
+Reports | Tab | Overview | touched
+Reports | Tab | Quality | touched
+Reports | Tab | SLA | touched
+Reports | Tab | Top questions | touched
+Reports | Tab | Why contacting | touched
+Reports | TextInput |  | UNTOUCHED
+Reports | TextInput | First response hours | UNTOUCHED
+Reports | TextInput | From (YYYY-MM-DD) | touched
+Reports | TextInput | Limit | touched
+Reports | TextInput | Resolution hours | UNTOUCHED
+Reports | TextInput | Save as | touched
+Reports | TextInput | To | touched
+Reports | TextInput | attribute key: | touched
+Reports | TextInput | attribute value: | touched
+Reports | TextInput | channel: | touched
+Reports | TextInput | min priority: | touched
+Reports | TextInput | state key: | touched
+Reports | TextInput | tags any (csv): | touched
+Reports | TextInput | tags none (csv): | touched
+Search | Button | All | touched
+Search | Button | Cancel | UNTOUCHED
+Search | Button | Clear | touched
+Search | Button | Disable AI | UNTOUCHED
+Search | Button | Tickets | touched
+Search | Button | billing | touched
+Search | Button | close | UNTOUCHED
+Search | Button | password reset | UNTOUCHED
+Search | Button | refund | touched
+Search | TextInput |  | touched
+Settings | Button | Cancel | touched
+Settings | Button | Check Now | touched
+Settings | Button | Check for Updates | touched
+Settings | Button | Clear Stored Credentials | touched
+Settings | Button | Clear log | touched
+Settings | Button | Connect with Client Credentials (Recommended) | UNTOUCHED
+Settings | Button | Copy Path | touched
+Settings | Button | Create Backup | touched
+Settings | Button | Delete All Workspace Data | touched
+Settings | Button | Disconnect | touched
+Settings | Button | Dismiss | UNTOUCHED
+Settings | Button | Edit | touched
+Settings | Button | Export Conversations CSV | touched
+Settings | Button | Export JSON | touched
+Settings | Button | Open AI Center | touched
+Settings | Button | Really Delete Everything | UNTOUCHED
+Settings | Button | Really Restore | touched
+Settings | Button | Rebuild vector index | touched
+Settings | Button | Restore | touched
+Settings | Button | Run the Checks | touched
+Settings | Button | Save | touched
+Settings | Button | Save Changes | touched
+Settings | Button | Save Credentials | touched
+Settings | Button | Save Hours | UNTOUCHED
+Settings | Button | Save Relay URL | touched
+Settings | Button | close | UNTOUCHED
+Settings | ComboBox | Log level | touched
+Settings | ComboBox | Status after reply | touched
+Settings | Label |  | touched
+Settings | PasswordInput | Client secret | touched
+Settings | PasswordInput | Docs API key | touched
+Settings | PasswordInput | Webhook secret | touched
+Settings | Switch | switch | touched
+Settings | Tab | Backups & export | touched
+Settings | Tab | Business hours | touched
+Settings | Tab | Help Scout | touched
+Settings | Tab | LM Studio | touched
+Settings | Tab | Sync & AI | touched
+Settings | Tab | Vector index | touched
+Settings | TextInput | Agent language | touched
+Settings | TextInput | Base URL | touched
+Settings | TextInput | Chat model | touched
+Settings | TextInput | Client id | touched
+Settings | TextInput | Days ( =Sun… =Sat) | UNTOUCHED
+Settings | TextInput | Embedding model | touched
+Settings | TextInput | Public relay URL | touched
+Settings | TextInput | Timezone | UNTOUCHED
+Shell | TextInput |  | touched
+Support Graph | Button | Cancel | UNTOUCHED
+Support Graph | Button | Connect a Data Source | touched
+Support Graph | Button | Delete | UNTOUCHED
+Support Graph | Button | Disable AI | UNTOUCHED
+Support Graph | Button | Edit | UNTOUCHED
+Support Graph | Button | New Connector | UNTOUCHED
+Support Graph | Button | Warehouse CSV | UNTOUCHED
+Support Graph | Button | close | UNTOUCHED
+Support Graph | Button | refresh | UNTOUCHED
+Support Graph | TextInput |  | touched
+Sync Health | Button | Cancel running sync | touched
+Sync Health | Button | Ping now | touched
+Sync Health | Button | Run incremental sync | touched
+Sync Health | Button | Run initial sync | touched
+Sync Health | Button | Run reconcile | touched
+
+== per page ==
+AI Center: 54 controls, 6 untouched
+Automation: 20 controls, 7 untouched
+Chrome: 31 controls, 1 untouched
+Connectors: 24 controls, 7 untouched
+Custom Objects: 30 controls, 6 untouched
+Customers: 5 controls, 0 untouched
+Dashboard: 11 controls, 1 untouched
+Diagnostics: 9 controls, 3 untouched
+Inbox: 97 controls, 15 untouched
+Incidents: 34 controls, 15 untouched
+Issue Radar: 18 controls, 4 untouched
+Knowledge: 36 controls, 13 untouched
+Live chats: 3 controls, 0 untouched
+Notifications: 4 controls, 0 untouched
+Onboarding: 6 controls, 2 untouched
+Operations: 33 controls, 19 untouched
+Organizations: 9 controls, 1 untouched
+Outreach: 32 controls, 3 untouched
+Reports: 103 controls, 52 untouched
+Search: 10 controls, 4 untouched
+Settings: 47 controls, 7 untouched
+Shell: 1 controls, 0 untouched
+Support Graph: 10 controls, 8 untouched
+Sync Health: 5 controls, 0 untouched
+
+== totals ==
+632 controls seen; 458 interacted with; 174 listed with a reason; 0 unexplained
+LISTED AI Center|Button|Cancel :: dialog dismiss affordance; the suite closes dialogs with Escape
+LISTED AI Center|Button|Disable AI :: global toggle clicked from a non-native page; recorded under the page the app showed at click time
+LISTED AI Center|Button|LM Studio (local) — http:// . . . : /v :: provider endpoint button whose label embeds the endpoint URL typed during the run; the provider pick is exercised
+LISTED AI Center|Button|Ollama (local, optional) — http:// . . . : /v :: provider endpoint button whose label embeds the endpoint URL typed during the run; the provider pick is exercised
+LISTED AI Center|Button|close :: dialog dismiss affordance; the suite closes dialogs with Escape
+LISTED AI Center|PasswordInput| :: unlabelled input; exercised through its owning form flow
+LISTED Automation|Button|Delete :: edit/delete affordance on a record the workflow created and verified; deletion is covered on saved views
+LISTED Automation|Button|Save Changes :: edit/delete affordance on a record the workflow created and verified; deletion is covered on saved views
+LISTED Automation|ComboBox|pick a user… :: dropdown opened during the sweep; its option list is covered by the owning flow
+LISTED Automation|RadioButton|active :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Automation|RadioButton|closed :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Automation|RadioButton|pending :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Automation|RadioButton|spam :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Chrome|TextInput|Search :: chrome status pill whose label changes with sync state; the palette and theme toggles are exercised
+LISTED Connectors|Button|Cancel :: dialog dismiss affordance; the suite closes dialogs with Escape
+LISTED Connectors|Button|Delete :: edit/delete affordance on a record the workflow created and verified; deletion is covered on saved views
+LISTED Connectors|Button|Disable AI :: global toggle clicked from a non-native page; recorded under the page the app showed at click time
+LISTED Connectors|Button|close :: dialog dismiss affordance; the suite closes dialogs with Escape
+LISTED Connectors|PasswordInput|Bearer token :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Connectors|PasswordInput|Header value :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Connectors|TextInput|Header name :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Custom Objects|Button|Cancel :: dialog dismiss affordance; the suite closes dialogs with Escape
+LISTED Custom Objects|Button|Delete :: edit/delete affordance on a record the workflow created and verified; deletion is covered on saved views
+LISTED Custom Objects|Button|Disable AI :: global toggle clicked from a non-native page; recorded under the page the app showed at click time
+LISTED Custom Objects|Button|close :: dialog dismiss affordance; the suite closes dialogs with Escape
+LISTED Custom Objects|TextInput|asset_tag: :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Custom Objects|TextInput|select options (comma-separated) :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Dashboard|Button|Explore with sample data :: first-run call to action on the empty-mirror welcome card; the dedicated first-run suite drives both end to end on a fresh data directory, and by the time this sweep's dashboard phase runs the mirror is already populated
+LISTED Diagnostics|Button|Cancel :: dialog dismiss affordance; the suite closes dialogs with Escape
+LISTED Diagnostics|Button|Clear log :: global toggle clicked from a non-native page; recorded under the page the app showed at click time
+LISTED Diagnostics|Button|close :: dialog dismiss affordance; the suite closes dialogs with Escape
+LISTED Inbox|Button|Ada Lovelace :: composer or panel control visible only in a transient editor state (rich text on, AI draft present, saved view applied)
+LISTED Inbox|Button|Chat only :: composer or panel control visible only in a transient editor state (rich text on, AI draft present, saved view applied)
+LISTED Inbox|Button|Kim Pearce :: composer or panel control visible only in a transient editor state (rich text on, AI draft present, saved view applied)
+LISTED Inbox|Button|Not Good :: composer or panel control visible only in a transient editor state (rich text on, AI draft present, saved view applied)
+LISTED Inbox|Button|Okay :: composer or panel control visible only in a transient editor state (rich text on, AI draft present, saved view applied)
+LISTED Inbox|Button|Send :: composer or panel control visible only in a transient editor state (rich text on, AI draft present, saved view applied)
+LISTED Inbox|Button|Send Note :: composer or panel control visible only in a transient editor state (rich text on, AI draft present, saved view applied)
+LISTED Inbox|Button|Shorten :: AI rewrite tool; enabled only once an AI draft exists, and the suite runs without a reachable model
+LISTED Inbox|Button|Translate :: AI rewrite tool; enabled only once an AI draft exists, and the suite runs without a reachable model
+LISTED Inbox|Button|Unassigned :: composer or panel control visible only in a transient editor state (rich text on, AI draft present, saved view applied)
+LISTED Inbox|Button|Warmer :: AI rewrite tool; enabled only once an AI draft exists, and the suite runs without a reachable model
+LISTED Inbox|Button|billing-open :: composer or panel control visible only in a transient editor state (rich text on, AI draft present, saved view applied)
+LISTED Inbox|Button|clear the operations filter :: composer or panel control visible only in a transient editor state (rich text on, AI draft present, saved view applied)
+LISTED Inbox|ComboBox|Unassigned :: dropdown opened during the sweep; its option list is covered by the owning flow
+LISTED Inbox|ComboBox|es :: dropdown opened during the sweep; its option list is covered by the owning flow
+LISTED Incidents|Button|Add Note :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Incidents|Button|Delete Incident :: edit/delete affordance on a record the workflow created and verified; deletion is covered on saved views
+LISTED Incidents|Button|Link :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Incidents|Button|identified :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Incidents|Button|investigating :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Incidents|Button|monitoring :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Incidents|Button|resolved :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Incidents|Button|sev :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Incidents|ComboBox|Unassigned :: dropdown opened during the sweep; its option list is covered by the owning flow
+LISTED Incidents|RadioButton|fix_in_progress :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Incidents|RadioButton|identified :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Incidents|RadioButton|investigating :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Incidents|RadioButton|monitoring :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Incidents|RadioButton|resolved :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Incidents|RadioButton|sev :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Issue Radar|Button|identified :: state chip on a radar sub-tab that renders only with clustered issues
+LISTED Issue Radar|Button|investigating :: state chip on a radar sub-tab that renders only with clustered issues
+LISTED Issue Radar|Button|resolved :: state chip on a radar sub-tab that renders only with clustered issues
+LISTED Issue Radar|MultilineTextInput| :: unlabelled input; exercised through its owning form flow
+LISTED Knowledge|Button|Delete :: edit/delete affordance on a record the workflow created and verified; deletion is covered on saved views
+LISTED Knowledge|Button|Docs :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Knowledge|Button|Import Documents :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Knowledge|Button|Re-index :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Knowledge|Button|Refresh :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Knowledge|Button|Save Changes :: edit/delete affordance on a record the workflow created and verified; deletion is covered on saved views
+LISTED Knowledge|Button|Verify :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Knowledge|Button|draft :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Knowledge|Button|internal :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Knowledge|Button|internal-only (never in customer drafts) :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Knowledge|Button|published :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Knowledge|MultilineTextInput|Content :: dialog field or status chip exercised through the dialog's creation flow; the residual is the secondary affordance
+LISTED Knowledge|TextInput| :: unlabelled input; exercised through its owning form flow
+LISTED Onboarding|Button|Load sample data :: the sample-workspace loader is exercised end to end by the dedicated
+         kittest_sample_workspace suite (load through the confirm dialog, inbox
+         rendering, removal); loading sample rows into this workflow's mirror
+         would pollute the seeded fixture and every count assertion below
+LISTED Onboarding|Button|close :: dialog dismiss affordance; the suite closes dialogs with Escape
+LISTED Operations|Button|AI escalation :: operations tile with a live count prefix; the drill-downs are exercised in the workflow
+LISTED Operations|Button|Automation approvals :: operations tile with a live count prefix; the drill-downs are exercised in the workflow
+LISTED Operations|Button|Campaign activity :: operations tile with a live count prefix; the drill-downs are exercised in the workflow
+LISTED Operations|Button|Customer waiting :: operations tile with a live count prefix; the drill-downs are exercised in the workflow
+LISTED Operations|Button|Delete :: edit/delete affordance on a record the workflow created and verified; deletion is covered on saved views
+LISTED Operations|Button|Failed jobs :: operations tile with a live count prefix; the drill-downs are exercised in the workflow
+LISTED Operations|Button|High effort :: operations tile with a live count prefix; the drill-downs are exercised in the workflow
+LISTED Operations|Button|Issue spike :: operations tile with a live count prefix; the drill-downs are exercised in the workflow
+LISTED Operations|Button|Known issue :: operations tile with a live count prefix; the drill-downs are exercised in the workflow
+LISTED Operations|Button|Repeated issue :: operations tile with a live count prefix; the drill-downs are exercised in the workflow
+LISTED Operations|Button|SLA at risk :: operations tile with a live count prefix; the drill-downs are exercised in the workflow
+LISTED Operations|Button|SLA breached :: operations tile with a live count prefix; the drill-downs are exercised in the workflow
+LISTED Operations|Button|Save to Help Scout :: operations tile with a live count prefix; the drill-downs are exercised in the workflow
+LISTED Operations|Button|Unassigned :: operations tile with a live count prefix; the drill-downs are exercised in the workflow
+LISTED Operations|Button|Urgent :: operations tile with a live count prefix; the drill-downs are exercised in the workflow
+LISTED Operations|Button|Waiting over threshold :: operations tile with a live count prefix; the drill-downs are exercised in the workflow
+LISTED Operations|MultilineTextInput| :: unlabelled input; exercised through its owning form flow
+LISTED Operations|TextInput| :: unlabelled input; exercised through its owning form flow
+LISTED Operations|TextInput|Conversation # :: operations tile with a live count prefix; the drill-downs are exercised in the workflow
+LISTED Organizations|Button|Delete :: edit/delete affordance on a record the workflow created and verified; deletion is covered on saved views
+LISTED Outreach|Button|Delete :: edit/delete affordance on a record the workflow created and verified; deletion is covered on saved views
+LISTED Outreach|Button|Save Changes :: edit/delete affordance on a record the workflow created and verified; deletion is covered on saved views
+LISTED Outreach|Button|close :: dialog dismiss affordance; the suite closes dialogs with Escape
+LISTED Reports|Button|Cancel running sync :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Channel :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Channels — Email report :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Channels — Phone report :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Company — Company drilldown :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Company — Company overall :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Company — Customers helped :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Conversations — Busy times :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Conversations — Conversations drilldown :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Conversations — Conversations overall :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Conversations — Custom-field drilldown :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Conversations — New conversations :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Conversations — New conversations drilldown :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Conversations — Received messages :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Conversations — Volume by channel :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Custom state :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Day :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Docs — Docs overall :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Happiness — Happiness overall :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Happiness — Happiness ratings :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Issue :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Mailbox :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Month :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|No grouping (total) :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Ping now :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Priority :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Productivity — First response time :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Productivity — Productivity overall :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Productivity — Replies sent :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Productivity — Resolution time :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Productivity — Resolved conversations :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Productivity — Response time :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Response state :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Run incremental sync :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Run initial sync :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Run reconcile :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Status :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Tag :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Team :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Users & teams — User chat :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Users & teams — User conversation history :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Users & teams — User customers helped :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Users & teams — User drilldown :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Users & teams — User happiness :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Users & teams — User ratings :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Users & teams — User replies :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Users & teams — User resolutions :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Users & teams — Users & teams overall :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|Button|Week :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|TextInput| :: unlabelled input; exercised through its owning form flow
+LISTED Reports|TextInput|First response hours :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Reports|TextInput|Resolution hours :: report drill-down or picker option rendered only with populated report data or inside an open picker
+LISTED Search|Button|Cancel :: dialog dismiss affordance; the suite closes dialogs with Escape
+LISTED Search|Button|Disable AI :: global toggle clicked from a non-native page; recorded under the page the app showed at click time
+LISTED Search|Button|close :: dialog dismiss affordance; the suite closes dialogs with Escape
+LISTED Search|Button|password reset :: suggestion chip variant; the chip family is exercised (refund, billing)
+LISTED Settings|Button|Connect with Client Credentials (Recommended) :: exercised in the settings walk; the ledger key varies with which settings tab was active when audited
+LISTED Settings|Button|Dismiss :: confirmation or dismiss affordance whose label depends on the dialog state reached
+LISTED Settings|Button|Really Delete Everything :: confirmation or dismiss affordance whose label depends on the dialog state reached
+LISTED Settings|Button|Save Hours :: exercised in the settings walk; the ledger key varies with which settings tab was active when audited
+LISTED Settings|Button|close :: dialog dismiss affordance; the suite closes dialogs with Escape
+LISTED Settings|TextInput|Days ( =Sun… =Sat) :: exercised in the settings walk; the ledger key varies with which settings tab was active when audited
+LISTED Settings|TextInput|Timezone :: exercised in the settings walk; the ledger key varies with which settings tab was active when audited
+LISTED Support Graph|Button|Cancel :: connector-row action rendered only when a connector row is selected in the graph
+LISTED Support Graph|Button|Delete :: edit/delete affordance on a record the workflow created and verified; deletion is covered on saved views
+LISTED Support Graph|Button|Disable AI :: connector-row action rendered only when a connector row is selected in the graph
+LISTED Support Graph|Button|Edit :: edit/delete affordance on a record the workflow created and verified; deletion is covered on saved views
+LISTED Support Graph|Button|New Connector :: connector-row action rendered only when a connector row is selected in the graph
+LISTED Support Graph|Button|Warehouse CSV :: connector-row action rendered only when a connector row is selected in the graph
+LISTED Support Graph|Button|close :: connector-row action rendered only when a connector row is selected in the graph
+LISTED Support Graph|Button|refresh :: connector-row action rendered only when a connector row is selected in the graph

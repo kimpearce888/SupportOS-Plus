@@ -948,11 +948,7 @@ impl ShellApp {
                 .inner
             }
             PageKey::Dashboard => {
-                design::host_standard_page(ui, |ui| {
-                    self.dashboard.ui(ui, &self.db, sync);
-                    None
-                })
-                .inner
+                design::host_standard_page(ui, |ui| self.dashboard.ui(ui, &self.db, sync)).inner
             }
             PageKey::Customers => {
                 design::host_standard_page(ui, |ui| self.customers.ui(ui, &self.db, sync)).inner
